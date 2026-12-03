@@ -580,7 +580,7 @@ it.each([
           header: "Supplier",
           type: "select",
           filterSelection,
-          options: Array.from({ length: 250 }, (_, index) => ({
+          options: Array.from({ length: 450 }, (_, index) => ({
             value: index + 1,
             label: `Supplier ${String(index + 1).padStart(3, "0")}`,
           })),
@@ -612,7 +612,7 @@ it.each([
     .trigger("click");
   await flushPromises();
   const choices = () => document.querySelectorAll(".yayaw-filter-choice");
-  expect(choices()).toHaveLength(filterSelection === "single" ? 101 : 100);
+  expect(choices()).toHaveLength(filterSelection === "single" ? 301 : 300);
   expect(document.body.textContent).toContain(
     "150 more: type to narrow the list"
   );

@@ -469,7 +469,7 @@ it("stores a single quick-filter value alone and removes the filter for All", ()
   ).toEqual([]);
 });
 
-it("draws the first 100 choices of a long quick filter and says how to reach the others", async () => {
+it("draws the first 300 choices of a long quick filter and says how to reach the others", async () => {
   const long = defineTableConfig({
     ...config,
     id: "long-filter",
@@ -480,7 +480,7 @@ it("draws the first 100 choices of a long quick filter and says how to reach the
           id: "supplier",
           header: "Supplier",
           type: "select",
-          options: Array.from({ length: 250 }, (_, index) => ({
+          options: Array.from({ length: 450 }, (_, index) => ({
             value: index + 1,
             label: `Supplier ${String(index + 1).padStart(3, "0")}`,
           })),
@@ -521,7 +521,7 @@ it("draws the first 100 choices of a long quick filter and says how to reach the
         .querySelector<HTMLButtonElement>('[aria-label="Supplier"]')
         ?.click()
     );
-    expect(choices()).toHaveLength(100);
+    expect(choices()).toHaveLength(300);
     expect(document.body.textContent).toContain(
       "150 more: type to narrow the list"
     );
