@@ -194,7 +194,7 @@ const options = (values: string[]) =>
   values.map((value) => ({ value, label: value }));
 
 export const viewsColumns = [
-  { id: "name", header: "Name", type: "text" as const, enableRawExport: false },
+  { id: "name", header: "Name", type: "text" as const },
   {
     id: "category",
     header: "Category",
@@ -227,7 +227,13 @@ export const viewsColumns = [
   },
   { id: "dueDate", header: "Due", type: "date" as const },
   // Double-click a site to edit it: address suggestions come from `geocode`.
-  { id: "site", header: "Site", type: "location" as const, inlineEdit: true },
+  {
+    id: "site",
+    header: "Site",
+    type: "location" as const,
+    inlineEdit: true,
+    enableRawExport: false,
+  },
   // Asked by the Request form's rules; hidden in the table by default and
   // never exported.
   {

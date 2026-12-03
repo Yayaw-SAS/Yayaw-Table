@@ -49,8 +49,8 @@ test("raw visible Excel export omits raw-restricted and hidden columns", async (
   await panel.getByRole("button", { name: "Export", exact: true }).click();
   const download = await saved;
   const workbook = await readFile(await download.path(), "utf8");
-  expect(workbook).not.toContain(">Name</t>");
-  expect(workbook).not.toContain(">Alpha launch</t>");
+  expect(workbook).not.toContain(">Site</t>");
+  expect(workbook).toContain(">Alpha launch</t>");
   expect(workbook).not.toContain(">Update</t>");
   expect(workbook).toContain(">Price</t>");
 });
