@@ -501,6 +501,7 @@ const exportColumn = (column: ColumnDefinition): ExportColumn => ({
   typeKey: column.typeKey,
   options: column.options,
   numberFormat: column.numberFormat as ExportColumn["numberFormat"],
+  spreadsheetNumberFormat: column.spreadsheetNumberFormat,
   dateDisplayPreset: column.dateDisplayPreset,
   dateFormat: column.dateFormat,
   timeZone: column.timeZone,

@@ -58,6 +58,7 @@ for (const file of [
   "connector-schema.ts",
   "data-destinations.ts",
   "export-model.ts",
+  "spreadsheet-format.ts",
   "field-matching.ts",
   "form-builder.ts",
   "form-conditions.ts",
@@ -232,9 +233,10 @@ const connectorsTarget = new URL(
 await mkdir(connectorsTarget, { recursive: true });
 for (const name of await readdir(connectorsSource)) {
   if (name.endsWith(".ts") && !name.includes(".test.")) {
-    await copyFile(
-      new URL(name, connectorsSource),
-      new URL(name, connectorsTarget)
+    const content = await readFile(new URL(name, connectorsSource), "utf8");
+    await writeFile(
+      new URL(name, connectorsTarget),
+      content.replaceAll("../utils/spreadsheet-format", "../spreadsheet-format")
     );
   }
 }

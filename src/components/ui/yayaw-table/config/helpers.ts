@@ -385,6 +385,8 @@ export interface ColumnDefinition {
    * @default true
    */
   enableExport?: boolean;
+  /** Native cell display format for spreadsheet exports. */
+  spreadsheetNumberFormat?: import("../utils/spreadsheet-format").SpreadsheetNumberFormat;
 
   /**
    * Translation key for the column header

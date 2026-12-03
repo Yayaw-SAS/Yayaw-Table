@@ -435,6 +435,62 @@ export function connectorsMicrosoftExcelSuite(
     ]);
   });
 
+  test("writes native Excel number formats alongside numeric values", async () => {
+    const book: Workbook = {
+      grid: [
+        ["Notes", "Amount", "ID"],
+        ["Mine", 0, "r1"],
+      ],
+    };
+    const { server, runtime } = setup(book);
+    const pattern = '#,##0.00 "€"';
+    const result = await api.pushRowsToExcel(
+      {
+        workbookId: WORKBOOK_ID,
+        token: "token",
+        columns: [
+          {
+            id: "amount",
+            header: "Amount",
+            type: "number",
+            spreadsheetNumberFormat: { sheets: "0.0", excel: pattern },
+          },
+        ],
+        rows: api.toConnectorRows([
+          { id: "r1", amount: "1200.5" },
+          { id: "r2", amount: 1_200_000 },
+          { id: "r3", amount: "=1+1" },
+        ]),
+      },
+      runtime
+    );
+    assert.deepEqual(
+      [result.updated, result.created, result.failed],
+      [1, 2, 0]
+    );
+    assert.deepEqual(book.grid, [
+      ["Notes", "Amount", "ID"],
+      ["Mine", 1200.5, "r1"],
+      ["", 1_200_000, "r2"],
+      ["", "=1+1", "r3"],
+    ]);
+    const patches = server.requests.filter(
+      (request) => request.method === "PATCH"
+    );
+    assert.deepEqual(
+      patches.map(
+        (request) => (request.body as { numberFormat: unknown }).numberFormat
+      ),
+      [
+        [[null, pattern, null]],
+        [
+          [null, pattern, null],
+          [null, null, null],
+        ],
+      ]
+    );
+  });
+
   test("replace clears below the header and rewrites every row", async () => {
     const book: Workbook = {
       grid: [

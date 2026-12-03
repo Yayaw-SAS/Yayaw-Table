@@ -1863,6 +1863,11 @@
           "target": "components/ui/yayaw-table/utils/server-kanban.ts"
         },
         {
+          "path": "registry/default/ui/yayaw-table/utils/spreadsheet-format.ts",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/utils/spreadsheet-format.ts"
+        },
+        {
           "path": "registry/default/ui/yayaw-table/utils/status-tones.ts",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/utils/status-tones.ts"
@@ -2266,6 +2271,11 @@
           "path": "registry/default/ui/yayaw-table-connectors/notion.ts",
           "type": "registry:lib",
           "target": "components/ui/yayaw-table/connectors/notion.ts"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/utils/spreadsheet-format.ts",
+          "type": "registry:lib",
+          "target": "components/ui/yayaw-table/utils/spreadsheet-format.ts"
         }
       ],
       "meta": {
@@ -2294,6 +2304,11 @@
           "path": "registry/default/ui/yayaw-table-connectors/google-sheets.ts",
           "type": "registry:lib",
           "target": "components/ui/yayaw-table/connectors/google-sheets.ts"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/utils/spreadsheet-format.ts",
+          "type": "registry:lib",
+          "target": "components/ui/yayaw-table/utils/spreadsheet-format.ts"
         }
       ],
       "meta": {
@@ -2327,6 +2342,11 @@
           "path": "registry/default/ui/yayaw-table-connectors/microsoft-excel.ts",
           "type": "registry:lib",
           "target": "components/ui/yayaw-table/connectors/microsoft-excel.ts"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/utils/spreadsheet-format.ts",
+          "type": "registry:lib",
+          "target": "components/ui/yayaw-table/utils/spreadsheet-format.ts"
         }
       ],
       "meta": {

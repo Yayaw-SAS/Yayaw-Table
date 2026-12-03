@@ -10,6 +10,7 @@
 /** The export matrix (`ExportMatrix` in `export-model.ts`). */
 export interface XlsxMatrix {
   headers: readonly string[];
+  numberFormats?: readonly (string | undefined)[];
   rows: readonly (readonly (string | number | boolean | null)[])[];
 }
 
@@ -27,6 +28,8 @@ const XML_ESCAPES: Record<string, string> = {
 const XML_UNSAFE = /[&<>"]/g;
 const MAX_SHEET_NAME = 31;
 const MAX_COLUMN_WIDTH = 60;
+const FIRST_CUSTOM_FORMAT_ID = 164;
+const FIRST_CUSTOM_STYLE = 2;
 const MIN_COLUMN_WIDTH = 8;
 
 /** Excel's rules: 1 to 31 characters, none of \ / ? * [ ] :, no edge apostrophe. */
@@ -86,7 +89,10 @@ function cell(
   return `<c r="${reference}"${style} t="inlineStr"><is><t xml:space="preserve">${xml(String(value))}</t></is></c>`;
 }
 
-function sheetXml(matrix: XlsxMatrix): string {
+function sheetXml(
+  matrix: XlsxMatrix,
+  styleIds: ReadonlyMap<string, number>
+): string {
   const lines = [matrix.headers, ...matrix.rows];
   const widths = matrix.headers.map((_, column) =>
     Math.min(
@@ -106,11 +112,20 @@ function sheetXml(matrix: XlsxMatrix): string {
   const rows = lines
     .map((line, rowIndex) => {
       // The header row uses the bold style (1).
-      const style = rowIndex === 0 ? ' s="1"' : "";
       const cells = line
-        .map((value, column) =>
-          cell(value, `${xlsxColumnName(column)}${rowIndex + 1}`, style)
-        )
+        .map((value, column) => {
+          const format = matrix.numberFormats?.[column];
+          const numberStyle =
+            typeof value === "number" && format
+              ? styleIds.get(format)
+              : undefined;
+          const style = rowIndex === 0 ? 1 : numberStyle;
+          return cell(
+            value,
+            `${xlsxColumnName(column)}${rowIndex + 1}`,
+            style ? ` s="${style}"` : ""
+          );
+        })
         .join("");
       return `<row r="${rowIndex + 1}">${cells}</row>`;
     })
@@ -126,8 +141,23 @@ const ROOT_RELS = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 const WORKBOOK_RELS = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
 // Style 0 is the default; style 1 uses the bold font.
-const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+const stylesXml = (styleIds: ReadonlyMap<string, number>) => {
+  const formats = [...styleIds];
+  const customFormats = formats
+    .map(
+      ([format, style]) =>
+        `<numFmt numFmtId="${FIRST_CUSTOM_FORMAT_ID + style - FIRST_CUSTOM_STYLE}" formatCode="${xml(format)}"/>`
+    )
+    .join("");
+  const customStyles = formats
+    .map(
+      ([, style]) =>
+        `<xf numFmtId="${FIRST_CUSTOM_FORMAT_ID + style - FIRST_CUSTOM_STYLE}" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>`
+    )
+    .join("");
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${customFormats ? `<numFmts count="${formats.length}">${customFormats}</numFmts>` : ""}<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${2 + formats.length}"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>${customStyles}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+};
 
 const workbookXml = (sheetName: string) =>
   `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -223,13 +253,19 @@ export function xlsxBytes(
   { sheetName = "Sheet1" }: { sheetName?: string } = {}
 ): Uint8Array {
   const encoder = new TextEncoder();
+  const styleIds = new Map<string, number>();
+  for (const format of matrix.numberFormats ?? []) {
+    if (format && !styleIds.has(format)) {
+      styleIds.set(format, styleIds.size + FIRST_CUSTOM_STYLE);
+    }
+  }
   const files: [string, string][] = [
     ["[Content_Types].xml", CONTENT_TYPES],
     ["_rels/.rels", ROOT_RELS],
     ["xl/workbook.xml", workbookXml(xlsxSheetName(sheetName))],
     ["xl/_rels/workbook.xml.rels", WORKBOOK_RELS],
-    ["xl/styles.xml", STYLES],
-    ["xl/worksheets/sheet1.xml", sheetXml(matrix)],
+    ["xl/styles.xml", stylesXml(styleIds)],
+    ["xl/worksheets/sheet1.xml", sheetXml(matrix, styleIds)],
   ];
   return zipStore(
     files.map(([name, text]) => ({ name, data: encoder.encode(text) }))

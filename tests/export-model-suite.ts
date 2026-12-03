@@ -97,6 +97,59 @@ export function exportModelSuite(
     );
   });
 
+  test("exports number formats as metadata and keeps spreadsheet values numeric", () => {
+    const pattern = '[>=1000000]0.0,,"M";[>=1000]0.0,"K";0.##';
+    const column = {
+      id: "amount",
+      header: "Amount",
+      type: "number",
+      numberFormat: {
+        style: "currency" as const,
+        currency: "EUR",
+        locale: "en-US",
+      },
+      spreadsheetNumberFormat: { excel: pattern, sheets: '#,##0.00 "€"' },
+      value: (row: Record<string, unknown>) => row.value,
+    };
+    const input = [
+      { value: 1_200_000 },
+      { value: "1200.5" },
+      { value: 0 },
+      { value: null },
+      { value: "9007199254740993" },
+    ];
+    const matrix = model.exportMatrix(input, [column], {
+      formatted: true,
+      format: "xlsx",
+    });
+    assert.deepEqual(matrix.numberFormats, [pattern]);
+    assert.deepEqual(matrix.rows, [
+      [1_200_000],
+      [1200.5],
+      [0],
+      [""],
+      ["9007199254740993"],
+    ]);
+    const raw = model.exportMatrix(input, [column], {
+      formatted: false,
+      format: "xlsx",
+    });
+    assert.equal(raw.numberFormats, undefined);
+    assert.deepEqual(raw.rows, [
+      [1_200_000],
+      ["1200.5"],
+      [0],
+      [null],
+      ["9007199254740993"],
+    ]);
+    const csv = model.exportMatrix(input, [column], {
+      formatted: true,
+      format: "csv",
+    });
+    assert.equal(csv.numberFormats, undefined);
+    assert.equal(csv.rows[0]?.[0], "€1,200,000.00");
+  });
+
   test("writes an `accessorFn` column's value, and never sends the function to the server", async () => {
     const contact = {
       id: "contact",
@@ -175,9 +228,16 @@ export function exportModelSuite(
       download: (file: unknown, name: string) => downloads.push([file, name]),
       print: () => undefined,
     };
+    const currencyColumn = {
+      ...columns.find((column) => column.id === "price"),
+      id: "price",
+      header: "Price",
+      spreadsheetNumberFormat: '#,##0.00 "€"',
+    };
     const requests: unknown[] = [];
     await model.runExport({
       ...base,
+      visibleColumns: [currencyColumn],
       settings: { ...settings, format: "xlsx", scope: "selection" },
       exportFile: (request) => {
         requests.push(request);
@@ -193,7 +253,7 @@ export function exportModelSuite(
         viewId: "v1",
         query,
         // Formats travel with each column, so the server can match "formatted".
-        columns: [{ id: "name", header: "Name", type: "text" }],
+        columns: [currencyColumn],
         selectedRowIds: ["1"],
       },
     ]);

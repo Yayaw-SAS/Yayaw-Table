@@ -373,7 +373,7 @@ export function connectorFlowSuite(
     const pushed: {
       settings: Model.ConnectorSettings;
       scope: string;
-      columns: string[];
+      columns: Model.ConnectorColumn[];
     }[] = [];
     const states: Model.ConnectorFlowState[] = [];
     const flow = model.createConnectorFlow({
@@ -404,18 +404,22 @@ export function connectorFlowSuite(
         },
         push: (
           settings,
-          context: { scope: string; columns: { id: string }[] }
+          context: { scope: string; columns: Model.ConnectorColumn[] }
         ) => {
           pushed.push({
             settings,
             scope: context.scope,
-            columns: context.columns.map((column) => column.id),
+            columns: context.columns,
           });
           return result({ created: 3 });
         },
       },
       context: {},
-      columns,
+      columns: columns.map((column) =>
+        column.id === "price"
+          ? { ...column, visible: true, spreadsheetNumberFormat: "0.0%" }
+          : column
+      ),
       selectedCount: 0,
       t: en,
       pushContext: (scope, sent) => ({ scope, columns: sent }),
@@ -435,13 +439,18 @@ export function connectorFlowSuite(
     assert.equal(flow.state.phase, "result");
     assert.equal(flow.state.result?.created, 3);
     assert.equal(saved.length, 1);
-    assert.deepEqual(pushed[0]?.columns, ["name", "due"]);
+    assert.deepEqual(
+      pushed[0]?.columns.map((column) => column.id),
+      ["name", "due", "price"]
+    );
+    assert.equal(pushed[0]?.columns.at(-1)?.spreadsheetNumberFormat, "0.0%");
     assert.equal(pushed[0]?.settings.keyField, "ID");
     assert.ok(states.some((state) => state.phase === "sending"));
 
     flow.edit();
     flow.setField("name", model.CONNECTOR_SKIP);
     flow.setField("due", model.CONNECTOR_SKIP);
+    flow.setField("price", model.CONNECTOR_SKIP);
     await flow.send();
     assert.equal(flow.state.error, "Choose at least one column to send.");
     assert.equal(pushed.length, 1);

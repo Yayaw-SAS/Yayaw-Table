@@ -123,6 +123,7 @@ export function connectorColumnFormats(
 ): Omit<ColumnValueFormat, "type"> {
   const formats = {
     numberFormat: column.numberFormat,
+    spreadsheetNumberFormat: column.spreadsheetNumberFormat,
     dateDisplayPreset: column.dateDisplayPreset,
     dateFormat: column.dateFormat,
     timeZone: column.timeZone,
@@ -3552,9 +3553,14 @@ const sentColumns = (
         (entry) => entry.columnId === column.id && entry.field
       )
     )
-    .map(({ id, header, type }) =>
-      type ? { id, header, type } : { id, header }
-    );
+    .map(({ id, header, type, spreadsheetNumberFormat }) => ({
+      id,
+      header,
+      ...(type ? { type } : {}),
+      ...(spreadsheetNumberFormat === undefined
+        ? {}
+        : { spreadsheetNumberFormat }),
+    }));
 
 /** A target field to a column: the column takes the field, whoever had it lets it go. */
 const assignTargetField = (

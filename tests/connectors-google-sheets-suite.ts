@@ -563,6 +563,98 @@ export function connectorsGoogleSheetsSuite(
     ]);
   });
 
+  test("formats only the numeric cells written, at the actual append position", async () => {
+    const { credentials, runtime, server } = await setup({
+      header: ["Notes", "ID", "Amount"],
+      keys: ["r1"],
+      columnCount: 3,
+      onAppend: () => json({ updates: { updatedRange: "'Data'!A23:C24" } }),
+    });
+    const pattern = '0.0,,"M"';
+    const result = await api.pushRowsToSheet(
+      {
+        credentials,
+        spreadsheetId: SPREADSHEET_ID,
+        sheetTitle: "Data",
+        columns: [
+          {
+            id: "amount",
+            header: "Amount",
+            type: "number",
+            spreadsheetNumberFormat: { sheets: pattern, excel: "0.0" },
+          },
+        ],
+        rows: api.toConnectorRows([
+          { id: "r1", amount: "1200.5" },
+          { id: "r2", amount: 1_200_000 },
+          { id: "r3", amount: "=1+1" },
+        ]),
+      },
+      runtime
+    );
+    assert.deepEqual(
+      [result.updated, result.created, result.failed, result.warningCount],
+      [1, 2, 0, 0]
+    );
+    const range = (startRowIndex: number) => ({
+      startRowIndex,
+      endRowIndex: startRowIndex + 1,
+      sheetId: 7,
+      startColumnIndex: 2,
+      endColumnIndex: 3,
+    });
+    const request = (startRowIndex: number) => ({
+      requests: [
+        {
+          repeatCell: {
+            range: range(startRowIndex),
+            cell: {
+              userEnteredFormat: { numberFormat: { type: "NUMBER", pattern } },
+            },
+            fields: "userEnteredFormat.numberFormat",
+          },
+        },
+      ],
+    });
+    assert.deepEqual(
+      server.requests
+        .filter((item) => kind(item) === "batchUpdate")
+        .map((item) => item.body),
+      [request(1), request(22)]
+    );
+    const append = server.requests.find((item) => kind(item) === "append");
+    assert.equal(append?.url.searchParams.get("valueInputOption"), "RAW");
+    assert.deepEqual((append?.body as { values: unknown[] }).values, [
+      [null, "r2", 1_200_000],
+      [null, "r3", "=1+1"],
+    ]);
+  });
+
+  test("an unknown append range reports a format warning without retrying the append", async () => {
+    const { credentials, runtime, server } = await setup({
+      header: ["ID", "Amount"],
+      columnCount: 2,
+    });
+    const result = await api.pushRowsToSheet(
+      {
+        credentials,
+        spreadsheetId: SPREADSHEET_ID,
+        columns: [
+          { id: "amount", header: "Amount", spreadsheetNumberFormat: "0.00%" },
+        ],
+        rows: api.toConnectorRows([{ id: "r1", amount: 0.25 }]),
+      },
+      runtime
+    );
+    assert.equal(result.created, 1);
+    assert.equal(result.failed, 0);
+    assert.deepEqual(result.warnings, [{ reason: "number_format_failed" }]);
+    assert.equal(
+      server.requests.filter((item) => kind(item) === "append").length,
+      1
+    );
+  });
+
   test("writes the header of an empty sheet before appending", async () => {
     const { credentials, runtime, server } = await setup();
     const result = await api.pushRowsToSheet(

@@ -1,5 +1,15 @@
 # React and Vue parity
 
+## Spreadsheet number formats
+
+Both editions support a column's `spreadsheetNumberFormat` as a native format
+string or `{ excel, sheets }`. The formatted XLSX writer and one-way Sheets and
+Excel connector pushes keep numeric values numeric and apply styling separately.
+CSV/PDF and raw XLSX exports retain their existing contract. Server export
+requests and connector push contexts carry the optional column metadata.
+Shared tests exercise the workbook styles, numeric values and provider requests,
+and Playwright verifies downloads from the React and Vue demos.
+
 ## Action appearance
 
 Both editions accept `table.rowActionAppearance` and `table.bulkActionAppearance`

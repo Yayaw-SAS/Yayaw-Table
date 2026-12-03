@@ -30,6 +30,7 @@ const HTTP_DATE_RETRY_AFTER = /[a-z]/i;
 
 /** A table column as a connector sees it. `type` is the table column type. */
 export interface ConnectorColumn {
+  spreadsheetNumberFormat?: import("../spreadsheet-format").SpreadsheetNumberFormat;
   header: string;
   id: string;
   type?: string;
@@ -93,6 +94,7 @@ export type ConnectorWarningReason =
   | "duplicate_target_key"
   | "invalid_row_id"
   | "property_in_use"
+  | "number_format_failed"
   | "property_missing"
   | "row_limit"
   | "unconvertible_value"

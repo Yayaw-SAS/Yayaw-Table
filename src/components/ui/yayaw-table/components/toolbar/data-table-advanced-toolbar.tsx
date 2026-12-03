@@ -1815,6 +1815,7 @@ export function DataTableAdvancedToolbar<TData>({
             typeKey: column.typeKey,
             options: (column as { options?: unknown }).options,
             numberFormat: column.numberFormat,
+            spreadsheetNumberFormat: column.spreadsheetNumberFormat,
             dateDisplayPreset: column.dateDisplayPreset,
             dateFormat: column.dateFormat,
             timeZone: column.timeZone,

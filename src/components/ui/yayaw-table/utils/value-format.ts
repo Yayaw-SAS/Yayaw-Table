@@ -525,6 +525,7 @@ export function formatDateValue(
  * both fit, so every surface formats a field from the same declaration.
  */
 export interface ColumnValueFormat {
+  spreadsheetNumberFormat?: import("./spreadsheet-format").SpreadsheetNumberFormat;
   type?: string;
   /** A date column whose values are a date and a time (ISO 8601 instants). */
   withTime?: boolean;

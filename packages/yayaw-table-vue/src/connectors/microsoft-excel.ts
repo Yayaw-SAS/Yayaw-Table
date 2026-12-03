@@ -14,6 +14,7 @@
  *
  * Server-only: call it from the host's server actions, routes or workers.
  */
+import { spreadsheetNumber } from "../spreadsheet-format";
 import {
   acceptRows,
   addFailure,
@@ -38,8 +39,10 @@ import {
   resolveSheetColumns,
   type SheetColumnHints,
   type SheetHeaderPlan,
+  type SheetNumberFormat,
   type SheetSchemaField,
   type SheetSchemaFix,
+  sheetNumberFormats,
   sheetTargetSchema,
   sheetValuesToRecords,
   toSheetCell,
@@ -676,7 +679,8 @@ async function readGrid(context: SheetContext): Promise<unknown[][]> {
 async function writeBlock(
   context: SheetContext,
   firstRow: number,
-  values: ExcelCell[][]
+  values: ExcelCell[][],
+  formats?: ReadonlyMap<number, SheetNumberFormat>
 ) {
   const width = values[0]?.length ?? 0;
   if (values.length === 0 || width === 0) {
@@ -689,7 +693,20 @@ async function writeBlock(
       context,
       `A${firstRow}:${columnLetter(width - 1)}${lastRow}`
     ),
-    body: { values },
+    body: {
+      values,
+      ...(formats?.size
+        ? {
+            numberFormat: values.map((row) =>
+              row.map((cell, index) =>
+                typeof cell === "number"
+                  ? (formats.get(index)?.pattern ?? null)
+                  : null
+              )
+            ),
+          }
+        : {}),
+    },
   });
 }
 
@@ -800,7 +817,8 @@ export interface ExcelPushResult extends ConnectorPushResult {
 function rowCells(
   plan: SheetHeaderPlan,
   row: ConnectorRow,
-  result: ConnectorPushResult
+  result: ConnectorPushResult,
+  formats: ReadonlyMap<number, SheetNumberFormat>
 ): ExcelCell[] {
   const cells = Array.from(
     { length: plan.header.length },
@@ -808,7 +826,11 @@ function rowCells(
   );
   cells[plan.keyIndex] = toExcelCell(row.id).cell;
   for (const [columnId, index] of plan.indexes) {
-    const { cell, truncated } = toExcelCell(row.values[columnId]);
+    const value = row.values[columnId];
+    const format = formats.get(index);
+    const { cell, truncated } = toExcelCell(
+      (format ? spreadsheetNumber(value, format.type) : undefined) ?? value
+    );
     cells[index] = cell;
     if (truncated) {
       addWarning(result, {
@@ -862,7 +884,8 @@ function appendSteps(
   plan: SheetHeaderPlan,
   rows: readonly ConnectorRow[],
   firstRow: number,
-  result: ConnectorPushResult
+  result: ConnectorPushResult,
+  formats: ReadonlyMap<number, SheetNumberFormat>
 ): WriteStep[] {
   let nextRow = firstRow;
   return chunks(rows, chunkSize(plan.header.length)).map((chunk) => {
@@ -874,7 +897,8 @@ function appendSteps(
         writeBlock(
           context,
           start,
-          chunk.map((row) => rowCells(plan, row, result))
+          chunk.map((row) => rowCells(plan, row, result, formats)),
+          formats
         ),
     };
   });
@@ -885,7 +909,8 @@ async function upsertRows(
   plan: SheetHeaderPlan,
   used: UsedRange,
   rows: readonly ConnectorRow[],
-  result: ConnectorPushResult
+  result: ConnectorPushResult,
+  formats: ReadonlyMap<number, SheetNumberFormat>
 ) {
   // A key column added by this push has no keys to read yet.
   const keyAdded = plan.added.includes(plan.header[plan.keyIndex] ?? "");
@@ -905,7 +930,8 @@ async function upsertRows(
       writeBlock(
         context,
         run[0]?.rowNumber ?? FIRST_DATA_ROW,
-        run.map(({ row }) => rowCells(plan, row, result))
+        run.map(({ row }) => rowCells(plan, row, result, formats)),
+        formats
       ),
   }));
   const updated = await writeInOrder(updateSteps, result, (count) => {
@@ -923,7 +949,7 @@ async function upsertRows(
   }
   const firstFree = Math.max(used.lastRow, 1) + 1;
   await writeInOrder(
-    appendSteps(context, plan, upsert.appends, firstFree, result),
+    appendSteps(context, plan, upsert.appends, firstFree, result, formats),
     result,
     (count) => {
       result.created += count;
@@ -936,7 +962,8 @@ async function replaceRows(
   plan: SheetHeaderPlan,
   used: UsedRange,
   rows: readonly ConnectorRow[],
-  result: ConnectorPushResult
+  result: ConnectorPushResult,
+  formats: ReadonlyMap<number, SheetNumberFormat>
 ) {
   if (used.lastRow >= FIRST_DATA_ROW) {
     const width = Math.max(plan.header.length, used.width);
@@ -950,7 +977,7 @@ async function replaceRows(
     });
   }
   await writeInOrder(
-    appendSteps(context, plan, rows, FIRST_DATA_ROW, result),
+    appendSteps(context, plan, rows, FIRST_DATA_ROW, result, formats),
     result,
     (count) => {
       result.created += count;
@@ -997,10 +1024,11 @@ export async function pushRowsToExcel(
     result
   );
   await writeHeader(context, plan);
+  const formats = sheetNumberFormats(plan, input.columns, "excel");
   if (input.mode === "replace") {
-    await replaceRows(context, plan, used, rows, result);
+    await replaceRows(context, plan, used, rows, result, formats);
   } else {
-    await upsertRows(context, plan, used, rows, result);
+    await upsertRows(context, plan, used, rows, result, formats);
   }
   return result;
 }

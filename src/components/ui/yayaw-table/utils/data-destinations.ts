@@ -26,6 +26,7 @@ export interface DataDestinationQuery {
 }
 
 export interface DataDestinationColumn {
+  spreadsheetNumberFormat?: import("./spreadsheet-format").SpreadsheetNumberFormat;
   id: string;
   header: string;
   /** The table column type (text, number, date, select…). */
