@@ -149,6 +149,34 @@ export function xlsxWriterSuite(
     );
   });
 
+  test("adds escaped custom formats and reuses their styles on numeric cells", () => {
+    const files = unzipStored(
+      writer.xlsxBytes({
+        headers: ["Thousands", "Millions", "Same format", "No format"],
+        numberFormats: ['0.0,"K&€"', '0.0,,"M"', '0.0,"K&€"'],
+        rows: [
+          [1200, 1_200_000, -1200, 17],
+          ["=SUM(A1)", null, null, null],
+        ],
+      }),
+      writer.crc32
+    );
+    const styles = files.get("xl/styles.xml") ?? "";
+    const sheet = files.get("xl/worksheets/sheet1.xml") ?? "";
+    assert.ok(styles.includes('<numFmts count="2">'));
+    assert.ok(
+      styles.includes('numFmtId="164" formatCode="0.0,&quot;K&amp;€&quot;"')
+    );
+    assert.ok(
+      styles.includes('numFmtId="165" formatCode="0.0,,&quot;M&quot;"')
+    );
+    assert.ok(sheet.includes('<c r="A2" s="2"><v>1200</v></c>'));
+    assert.ok(sheet.includes('<c r="B2" s="3"><v>1200000</v></c>'));
+    assert.ok(sheet.includes('<c r="C2" s="2"><v>-1200</v></c>'));
+    assert.ok(sheet.includes('<c r="D2"><v>17</v></c>'));
+    assert.ok(sheet.includes('<c r="A3" t="inlineStr">'));
+  });
+
   test("returns an .xlsx Blob", () => {
     const file = writer.writeXlsx(matrix, { sheetName: "Projects" });
     assert.equal(file.type, writer.XLSX_MIME_TYPE);

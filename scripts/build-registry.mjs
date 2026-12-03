@@ -491,6 +491,11 @@ for (const connector of CONNECTOR_ITEMS) {
       target: `${targetDir}/${CONNECTORS_DIR}/${name}`,
     };
   });
+  item.files.push({
+    path: "registry/default/ui/yayaw-table/utils/spreadsheet-format.ts",
+    type: "registry:lib",
+    target: `${targetDir}/utils/spreadsheet-format.ts`,
+  });
   assertUnversionedRegistryDependencies(item);
 }
 

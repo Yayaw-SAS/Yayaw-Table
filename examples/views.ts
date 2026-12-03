@@ -213,6 +213,8 @@ export const viewsColumns = [
     header: "Price",
     type: "number" as const,
     numberFormat: { currency: "EUR", locale: "en-US" },
+    spreadsheetNumberFormat:
+      '[>=1000000]0.0,," M€";[>=1000]0.0," K€";#,##0.00" €"',
   },
   {
     id: "progress",

@@ -9,6 +9,10 @@
  * Server-only: call it from the host's server actions, routes or workers.
  */
 import {
+  spreadsheetNumber,
+  spreadsheetNumberPattern,
+} from "../spreadsheet-format";
+import {
   acceptRows,
   addFailure,
   addWarning,
@@ -889,6 +893,31 @@ export function planSheetUpsert<Row extends { id: string }>(
 
 export type SheetCell = string | number | boolean | null;
 
+export interface SheetNumberFormat {
+  pattern: string;
+  type?: string;
+}
+
+/** Resolve formats by target index, using the same mapping as the data write. */
+export function sheetNumberFormats(
+  plan: SheetHeaderPlan,
+  columns: readonly ConnectorColumn[],
+  target: "excel" | "sheets"
+): ReadonlyMap<number, SheetNumberFormat> {
+  const formats = new Map<number, SheetNumberFormat>();
+  for (const column of columns) {
+    const index = plan.indexes.get(column.id);
+    const pattern = spreadsheetNumberPattern(
+      column.spreadsheetNumberFormat,
+      target
+    );
+    if (index !== undefined && pattern) {
+      formats.set(index, { pattern, type: column.type });
+    }
+  }
+  return formats;
+}
+
 function textOf(value: unknown): string {
   if (value instanceof Date) {
     return Number.isNaN(value.getTime()) ? "" : value.toISOString();
@@ -984,7 +1013,8 @@ interface RowWriter {
  */
 function rowWriter(
   plan: SheetHeaderPlan,
-  result: ConnectorPushResult
+  result: ConnectorPushResult,
+  formats: ReadonlyMap<number, SheetNumberFormat>
 ): RowWriter {
   const width = plan.header.length;
   return {
@@ -993,7 +1023,11 @@ function rowWriter(
       const cells = Array.from({ length: width }, (): SheetCell => null);
       cells[plan.keyIndex] = row.id;
       for (const [columnId, index] of plan.indexes) {
-        const { cell, truncated } = toSheetCell(row.values[columnId]);
+        const value = row.values[columnId];
+        const format = formats.get(index);
+        const { cell, truncated } = toSheetCell(
+          (format ? spreadsheetNumber(value, format.type) : undefined) ?? value
+        );
         cells[index] = cell;
         if (truncated) {
           addWarning(result, {
@@ -1146,16 +1180,88 @@ async function writeInOrder(
   return true;
 }
 
+interface PositionedCells {
+  rowNumber: number;
+  cells: SheetCell[];
+}
+
+const MAX_FORMAT_RANGES_PER_REQUEST = 500;
+const APPENDED_FIRST_ROW = /![A-Z]+([1-9]\d*)(?::[A-Z]+[1-9]\d*)?$/;
+
+/**
+ * Format exactly the numeric cells written, in runs per column. A provider
+ * error here must not make an already successful append look unwritten.
+ */
+async function formatWrittenCells(
+  context: PushContext,
+  formats: ReadonlyMap<number, SheetNumberFormat>,
+  rows: PositionedCells[],
+  result: ConnectorPushResult
+) {
+  if (formats.size === 0) {
+    return;
+  }
+  rows.sort((a, b) => a.rowNumber - b.rowNumber);
+  const requests = [...formats].flatMap(([column, { pattern }]) => {
+    const ranges: { startRowIndex: number; endRowIndex: number }[] = [];
+    for (const { rowNumber, cells } of rows) {
+      if (typeof cells[column] !== "number") {
+        continue;
+      }
+      const last = ranges.at(-1);
+      if (last?.endRowIndex === rowNumber - 1) {
+        last.endRowIndex = rowNumber;
+      } else {
+        ranges.push({ startRowIndex: rowNumber - 1, endRowIndex: rowNumber });
+      }
+    }
+    return ranges.map((range) => ({
+      repeatCell: {
+        range: {
+          ...range,
+          sheetId: context.tab.sheetId,
+          startColumnIndex: column,
+          endColumnIndex: column + 1,
+        },
+        cell: {
+          userEnteredFormat: { numberFormat: { type: "NUMBER", pattern } },
+        },
+        fields: "userEnteredFormat.numberFormat",
+      },
+    }));
+  });
+  for (const batch of chunks(requests, MAX_FORMAT_RANGES_PER_REQUEST)) {
+    try {
+      await context.client.request({
+        method: "POST",
+        path: `${spreadsheetPath(context.spreadsheetId)}:batchUpdate`,
+        body: { requests: batch },
+      });
+    } catch (error) {
+      if (!(error instanceof ConnectorError)) {
+        throw error;
+      }
+      addWarning(result, { reason: "number_format_failed" });
+      return;
+    }
+  }
+}
+
 function appendStep(
   context: PushContext,
   writer: RowWriter,
-  chunk: readonly ConnectorRow[]
+  chunk: readonly ConnectorRow[],
+  formats: ReadonlyMap<number, SheetNumberFormat>,
+  result: ConnectorPushResult
 ): WriteStep {
   const range = `${context.quoted}!A1:${columnLetter(writer.width - 1)}1`;
   return {
     rows: chunk.length,
-    run: () =>
-      context.client.request({
+    run: async () => {
+      const values = chunk.map((row) => writer.cells(row));
+      const response = await context.client.request<{
+        updates?: { updatedRange?: string };
+      }>({
         method: "POST",
         path: `${valuesPath(context.spreadsheetId, range)}:append`,
         query: {
@@ -1165,10 +1271,34 @@ function appendStep(
         },
         body: {
           majorDimension: "ROWS",
-          values: chunk.map((row) => writer.cells(row)),
+          values,
         },
         retry: "rate_limit_only",
-      }),
+      });
+      if (
+        formats.size === 0 ||
+        !values.some((row) =>
+          row.some(
+            (value, column) => typeof value === "number" && formats.has(column)
+          )
+        )
+      ) {
+        return;
+      }
+      const firstRow = Number(
+        APPENDED_FIRST_ROW.exec(response.updates?.updatedRange ?? "")?.[1]
+      );
+      if (!Number.isSafeInteger(firstRow) || firstRow < FIRST_DATA_ROW) {
+        addWarning(result, { reason: "number_format_failed" });
+        return;
+      }
+      await formatWrittenCells(
+        context,
+        formats,
+        values.map((cells, index) => ({ cells, rowNumber: firstRow + index })),
+        result
+      );
+    },
   };
 }
 
@@ -1176,9 +1306,10 @@ async function upsertRows(
   context: PushContext,
   plan: SheetHeaderPlan,
   rows: readonly ConnectorRow[],
-  result: ConnectorPushResult
+  result: ConnectorPushResult,
+  formats: ReadonlyMap<number, SheetNumberFormat>
 ) {
-  const writer = rowWriter(plan, result);
+  const writer = rowWriter(plan, result, formats);
   // A key column added by this push has no keys to read yet.
   const sheetKeys = plan.added.includes(plan.header[plan.keyIndex] ?? "")
     ? []
@@ -1192,16 +1323,22 @@ async function upsertRows(
   const updateSteps: WriteStep[] = chunks(upsert.updates, size).map(
     (chunk, index) => ({
       rows: chunk.length,
-      run: () =>
-        batchUpdateValues(context, [
+      run: async () => {
+        const cells = chunk.map(({ row, rowNumber }) => ({
+          rowNumber,
+          cells: writer.cells(row),
+        }));
+        await batchUpdateValues(context, [
           // The header change rides along with the first write.
           ...(index === 0 && header ? [header] : []),
-          ...chunk.map(({ row, rowNumber }) => ({
+          ...cells.map(({ rowNumber, cells: values }) => ({
             range: rowRange(context, rowNumber, 1, writer.width),
             majorDimension: "ROWS" as const,
-            values: [writer.cells(row)],
+            values: [values],
           })),
-        ]),
+        ]);
+        await formatWrittenCells(context, formats, cells, result);
+      },
     })
   );
   if (updateSteps.length === 0 && header) {
@@ -1222,7 +1359,7 @@ async function upsertRows(
     return;
   }
   const appendSteps = chunks(upsert.appends, size).map((chunk) =>
-    appendStep(context, writer, chunk)
+    appendStep(context, writer, chunk, formats, result)
   );
   await writeInOrder(appendSteps, result, (count) => {
     result.created += count;
@@ -1233,9 +1370,10 @@ async function replaceRows(
   context: PushContext,
   plan: SheetHeaderPlan,
   rows: readonly ConnectorRow[],
-  result: ConnectorPushResult
+  result: ConnectorPushResult,
+  formats: ReadonlyMap<number, SheetNumberFormat>
 ) {
-  const writer = rowWriter(plan, result);
+  const writer = rowWriter(plan, result, formats);
   const header = headerRange(context, plan);
   if (header) {
     await batchUpdateValues(context, [header]);
@@ -1261,14 +1399,25 @@ async function replaceRows(
       nextRow += chunk.length;
       return {
         rows: chunk.length,
-        run: () =>
-          batchUpdateValues(context, [
+        run: async () => {
+          const values = chunk.map((row) => writer.cells(row));
+          await batchUpdateValues(context, [
             {
               range: rowRange(context, firstRow, chunk.length, writer.width),
               majorDimension: "ROWS",
-              values: chunk.map((row) => writer.cells(row)),
+              values,
             },
-          ]),
+          ]);
+          await formatWrittenCells(
+            context,
+            formats,
+            values.map((cells, index) => ({
+              cells,
+              rowNumber: firstRow + index,
+            })),
+            result
+          );
+        },
       };
     }
   );
@@ -1325,10 +1474,11 @@ export async function pushRowsToSheet(
     "COLUMNS",
     plan.header.length - tab.columnCount
   );
+  const formats = sheetNumberFormats(plan, input.columns, "sheets");
   if (input.mode === "replace") {
-    await replaceRows(context, plan, rows, result);
+    await replaceRows(context, plan, rows, result, formats);
   } else {
-    await upsertRows(context, plan, rows, result);
+    await upsertRows(context, plan, rows, result, formats);
   }
   return result;
 }

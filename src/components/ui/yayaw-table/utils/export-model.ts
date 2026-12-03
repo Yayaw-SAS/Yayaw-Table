@@ -5,6 +5,11 @@
  */
 import { locationToText } from "./location-model";
 import {
+  type SpreadsheetNumberFormat,
+  spreadsheetNumber,
+  spreadsheetNumberPattern,
+} from "./spreadsheet-format";
+import {
   fieldText,
   resolveDataType,
   TOO_MANY_ROWS_MESSAGE,
@@ -39,6 +44,7 @@ export interface ExportColumn {
   typeKey?: string;
   options?: unknown;
   numberFormat?: NumberFormatConfig;
+  spreadsheetNumberFormat?: SpreadsheetNumberFormat;
   dateDisplayPreset?: ColumnDateFormat["preset"];
   dateFormat?: string;
   timeZone?: string;
@@ -59,6 +65,8 @@ export type ExportCell = string | number | boolean | null;
 export interface ExportMatrix {
   headers: string[];
   rows: ExportCell[][];
+  /** Native Excel number format codes, in exported column order. */
+  numberFormats?: (string | undefined)[];
   /**
    * Per row and column, whether the cell was written from a number (even as
    * displayed): CSV leaves such cells as they are.
@@ -328,17 +336,44 @@ export function exportMatrix(
     formatted,
     locale,
     labels = exportLabels(locale),
-  }: { formatted: boolean; locale?: string; labels?: ExportT }
+    format: exportFormat,
+  }: {
+    formatted: boolean;
+    locale?: string;
+    labels?: ExportT;
+    format?: ExportFormat;
+  }
 ): ExportMatrix {
   const format = { locale, t: labels };
+  const numberFormats =
+    formatted && exportFormat === "xlsx"
+      ? columns.map((column) =>
+          spreadsheetNumberPattern(column.spreadsheetNumberFormat, "excel")
+        )
+      : undefined;
   return {
     headers: columns.map((column) => column.header),
+    ...(numberFormats?.some(Boolean) ? { numberFormats } : {}),
     rows: rows.map((row) =>
-      columns.map((column) =>
-        formatted
-          ? formattedCell(cellValue(row, column), column, format, row)
-          : rawCell(cellValue(row, column), column)
-      )
+      columns.map((column, index) => {
+        const value = cellValue(row, column);
+        if (!formatted) {
+          return rawCell(value, column);
+        }
+        if (numberFormats?.[index] && !hasOptions(column)) {
+          const number = spreadsheetNumber(
+            value,
+            resolveDataType(column.type, row, column.typeKey)
+          );
+          if (number !== undefined) {
+            return number;
+          }
+          if (typeof value === "string") {
+            return value;
+          }
+        }
+        return formattedCell(value, column, format, row);
+      })
     ),
     // Option labels are text, even for numbers; raw places are coordinates.
     numeric: rows.map((row) =>
@@ -482,6 +517,7 @@ const exportRequestColumn = (column: ExportColumn): ExportRequestColumn => {
     typeKey,
     options,
     numberFormat,
+    spreadsheetNumberFormat: column.spreadsheetNumberFormat,
     dateDisplayPreset,
     dateFormat,
     timeZone,
@@ -648,6 +684,7 @@ export async function runExport(runtime: ExportRuntime): Promise<void> {
     return;
   }
   const matrix = exportMatrix(rows, columns, {
+    format: settings.format,
     formatted: settings.values === "formatted",
     locale: runtime.locale,
     labels,

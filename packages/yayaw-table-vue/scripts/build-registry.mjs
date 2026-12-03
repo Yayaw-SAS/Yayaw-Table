@@ -166,9 +166,12 @@ const excelItem = {
 
 const connectorFiles = (name) =>
   toRegistryFiles(
-    ["connector-model.ts", "sync-engine.ts", name].map((file) =>
-      join(connectorsRoot, file)
-    ),
+    [
+      ...["connector-model.ts", "sync-engine.ts", name].map((file) =>
+        join(connectorsRoot, file)
+      ),
+      join(sourceRoot, "spreadsheet-format.ts"),
+    ],
     "registry:lib"
   );
 
@@ -207,11 +210,14 @@ const connectorItems = [
     // The Excel connector reuses the grid planning of google-sheets.ts.
     files: await toRegistryFiles(
       [
-        "connector-model.ts",
-        "sync-engine.ts",
-        "google-sheets.ts",
-        "microsoft-excel.ts",
-      ].map((file) => join(connectorsRoot, file)),
+        ...[
+          "connector-model.ts",
+          "sync-engine.ts",
+          "google-sheets.ts",
+          "microsoft-excel.ts",
+        ].map((file) => join(connectorsRoot, file)),
+        join(sourceRoot, "spreadsheet-format.ts"),
+      ],
       "registry:lib"
     ),
   },
