@@ -1,9 +1,11 @@
+import type { ComponentType } from "react";
 import type { GenericModeTableConfigs } from "../utils/display-modes";
 import {
   resolveDisplayMode,
   resolveDisplayModes,
 } from "../utils/display-modes";
 import type { RecordPresentationConfig } from "../utils/record-presentation";
+import type { ActionAppearanceConfig } from "../utils/table-contracts";
 /**
  * Helper functions for defining and working with table configurations
  */
@@ -540,7 +542,9 @@ export interface ColumnDefinition {
  * Configuration for the table behavior
  */
 /** Per-mode defaults (`list`, …) come from the display mode registry. */
-export interface TableBehaviorConfig extends GenericModeTableConfigs {
+export interface TableBehaviorConfig
+  extends GenericModeTableConfigs,
+    ActionAppearanceConfig<ComponentType<{ className?: string; size?: number }>> {
   /** Use neutral badges when false; columns can override this setting. */
   coloredTags?: boolean;
   /**

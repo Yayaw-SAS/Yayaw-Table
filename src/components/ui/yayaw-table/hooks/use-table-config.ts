@@ -16,6 +16,7 @@ import type { TableFormConfig } from "../config/form-config";
 import type {
   ColumnDefinition,
   InlineEditColumnConfig,
+  TableBehaviorConfig,
   TableConfig,
   TableEmptyStateConfig,
   TableInlineEditConfig,
@@ -84,7 +85,9 @@ export interface TableCatalogueColumnConfig extends ColumnDefinition {
 /**
  * Configuration for table behavior in the catalogue
  */
-export interface TableCatalogueTableConfig extends GenericModeTableConfigs {
+export interface TableCatalogueTableConfig
+  extends GenericModeTableConfigs,
+    Pick<TableBehaviorConfig, "rowActionAppearance" | "bulkActionAppearance"> {
   coloredTags?: boolean;
   /** Offer "Manage tags" on tags columns when `actions.tags` can; default true. */
   canManageTags?: boolean;
@@ -382,6 +385,8 @@ function resolveTablePermissionConfig(
   | "canEditRow"
   | "canSelectRow"
   | "deleteConfirmation"
+  | "rowActionAppearance"
+  | "bulkActionAppearance"
 > {
   return {
     allowCreate: mergedConfig.allowCreate ?? true,
@@ -398,6 +403,8 @@ function resolveTablePermissionConfig(
     canDuplicateRow: mergedConfig.canDuplicateRow,
     canSelectRow: mergedConfig.canSelectRow,
     deleteConfirmation: mergedConfig.deleteConfirmation,
+    rowActionAppearance: mergedConfig.rowActionAppearance,
+    bulkActionAppearance: mergedConfig.bulkActionAppearance,
   };
 }
 

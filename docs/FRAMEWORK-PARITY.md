@@ -1,5 +1,17 @@
 # React and Vue parity
 
+## Action appearance
+
+Both editions accept `table.rowActionAppearance` and `table.bulkActionAppearance`
+for the built-in actions. The maps share keys and options. Icons are native
+components for each framework. The defaults come from the existing translated
+labels and theme. Application-defined row and bulk actions accept `color`.
+Confirmations can override the title, description and button label, and use an
+outline button when a custom color is supplied. Handler selection, permissions
+and typed confirmation rules keep their existing behavior. The shared browser
+test checks custom labels, icons, colors and typed row and bulk deletion in the
+React and Vue record examples.
+
 ## Column-header query ownership
 
 In both editions, column-header sorting updates the parent table state without

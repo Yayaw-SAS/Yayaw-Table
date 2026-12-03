@@ -589,6 +589,7 @@ export function useDataTable<TData extends Record<string, unknown>>(
         canDuplicateRow: config.table.canDuplicateRow,
         canEditRow: config.table.canEditRow,
         deleteConfirmation: config.table.deleteConfirmation,
+        rowActionAppearance: config.table.rowActionAppearance,
         recordTitle,
         formType: config.form?.editFormType || formType,
         onDelete: async (row: TData) => {
@@ -624,6 +625,7 @@ export function useDataTable<TData extends Record<string, unknown>>(
       config.table.canDuplicateRow,
       config.table.canEditRow,
       config.table.deleteConfirmation,
+      config.table.rowActionAppearance,
       recordTitle,
       enhancedRefetch,
       formType,

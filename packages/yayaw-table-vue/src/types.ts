@@ -28,9 +28,13 @@ import type { TableDisplayMode as RegisteredDisplayMode } from "./display-modes"
 
 export type TableDisplayMode = RegisteredDisplayMode;
 
-import type { TableDensity } from "./table-contracts";
+import type { ActionAppearanceConfig, TableDensity } from "./table-contracts";
 
-export type { TableDensity } from "./table-contracts";
+export type {
+  ActionAppearance,
+  ActionAppearanceConfig,
+  TableDensity,
+} from "./table-contracts";
 export type TableLayoutPreset = "admin" | "catalog" | "default" | "preview";
 export type TableRowClickMode =
   | "activate"
@@ -335,7 +339,8 @@ export interface TableGalleryRenderContext {
 
 /** Per-mode defaults (`list`, …) come from the display mode registry. */
 export interface TableBehaviorConfig<TData extends TableRecord = TableRecord>
-  extends GenericModeTableConfigs {
+  extends GenericModeTableConfigs,
+    ActionAppearanceConfig<Component> {
   coloredTags?: boolean;
   /**
    * Offer "Manage tags" (rename, recolor, merge, delete) on tags columns when
@@ -1225,6 +1230,7 @@ export interface BulkAction<TData extends TableRecord = TableRecord> {
   icon?: Component;
   variant?: "danger" | "default" | "outline";
   disabled?: boolean | ((context: BulkActionContext<TData>) => boolean);
+  color?: string;
   confirm?: { title: string; description?: string; confirmLabel?: string };
   handler: (
     context: BulkActionContext<TData>
@@ -1410,6 +1416,7 @@ export interface RowActionItem<TData extends TableRecord = TableRecord> {
   icon?: Component;
   className?: string;
   disabled?: boolean | ((row: TData) => boolean);
+  color?: string;
   onClick?: (row: TData) => MaybePromise<boolean | undefined>;
 }
 

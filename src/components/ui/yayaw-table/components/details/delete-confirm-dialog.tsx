@@ -3,6 +3,7 @@
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import type { ActionAppearance } from "../../utils/table-contracts";
 import {
   type DeleteConfirmationConfig,
   type DetailLabels,
@@ -16,6 +17,7 @@ import "./record-details.css";
  * the typed text matches. The typed field takes the initial focus.
  */
 export function TypedDeleteDialog({
+  appearance,
   busy,
   confirmation,
   expected,
@@ -25,6 +27,7 @@ export function TypedDeleteDialog({
   open,
   title,
 }: {
+  appearance?: ActionAppearance<unknown>;
   busy?: boolean;
   confirmation?: DeleteConfirmationConfig;
   expected: string;
@@ -62,9 +65,9 @@ export function TypedDeleteDialog({
           className="yayaw-detail-surface yayaw-detail-confirm-surface"
           initialFocus={input}
         >
-          <AlertDialog.Title>{labels.confirmDelete}</AlertDialog.Title>
+          <AlertDialog.Title>{appearance?.confirmTitle ?? labels.confirmDelete}</AlertDialog.Title>
           <AlertDialog.Description>
-            {labels.deleteDescription}
+            {appearance?.confirmDescription ?? labels.deleteDescription}
           </AlertDialog.Description>
           <strong>{title}</strong>
           <TypedConfirmation
@@ -90,9 +93,10 @@ export function TypedDeleteDialog({
               disabled={busy || !confirmed}
               onClick={confirm}
               type="button"
-              variant="destructive"
+              style={{ color: appearance?.color }}
+              variant={appearance?.color ? "outline" : (appearance?.variant ?? "destructive")}
             >
-              {busy ? labels.deleting : labels.delete}
+              {busy ? labels.deleting : (appearance?.confirmLabel ?? appearance?.label ?? labels.delete)}
             </Button>
           </div>
         </AlertDialog.Popup>

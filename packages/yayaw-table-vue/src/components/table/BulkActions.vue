@@ -38,6 +38,7 @@ import type {
 } from "../../types";
 
 const context = useTableContext();
+const appearance = computed(() => context.config.table.bulkActionAppearance);
 const isTopPosition = computed(
   () => context.config.table.bulkActionsPosition === "top"
 );
@@ -63,6 +64,8 @@ const confirmation = ref<{
   title: string;
   description?: string;
   confirmLabel?: string;
+  color?: string;
+  destructive?: boolean;
   /** The value to type first (`table.deleteConfirmation`). */
   expected?: string;
   execute: () => Promise<void>;
@@ -229,6 +232,7 @@ const runCustom = (id: string): void => {
   if (action.confirm) {
     confirmation.value = {
       ...action.confirm,
+      color: action.color,
       execute: () => executeCustom(id),
     };
     return;
@@ -319,13 +323,15 @@ const requestBulkDelete = (): void => {
   const selectedRows = [...context.selectedRows.value];
   typedValue.value = "";
   confirmation.value = {
-    title: countedBulkFeedback(
+    title: appearance.value?.delete?.confirmTitle ?? countedBulkFeedback(
       feedback.value.deleteTitleOne,
       feedback.value.deleteTitleMany,
       selectedIds.length
     ),
-    description: feedback.value.deleteDescription,
-    confirmLabel: translate("delete", "Delete"),
+    description: appearance.value?.delete?.confirmDescription ?? feedback.value.deleteDescription,
+    confirmLabel: appearance.value?.delete?.confirmLabel ?? appearance.value?.delete?.label ?? translate("delete", "Delete"),
+    color: appearance.value?.delete?.color,
+    destructive: appearance.value?.delete?.variant !== "default",
     expected: deleteConfirmationValue(context.config.table.deleteConfirmation, { count: selectedIds.length }, typedLabels.value),
     execute: () => executeBulkDelete(selectedIds, selectedRows),
   };
@@ -532,9 +538,9 @@ const bulkExport = async (): Promise<void> => {
       </div>
 
       <TableTooltip
-        :label="selectAllLimited ? selectAllLimitLabel : `${translate('selectAll', 'Select all')} ${
+        :label="appearance?.selectAll?.label ?? (selectAllLimited ? selectAllLimitLabel : `${translate('selectAll', 'Select all')} ${
           context.matchingRowCount.value
-        }`"
+        }`)"
       >
         <button
           v-if="
@@ -543,10 +549,12 @@ const bulkExport = async (): Promise<void> => {
           "
           type="button"
           class="yayaw-bulk-action-tab"
+          :class="{ 'yayaw-bulk-action-danger': appearance?.selectAll?.variant === 'destructive' }"
+          :style="{ color: appearance?.selectAll?.color }"
           :disabled="isBusy || selectAllLimited"
-          :aria-label="selectAllLimited ? selectAllLimitLabel : `${translate('selectAll', 'Select all')} ${
+          :aria-label="appearance?.selectAll?.label ?? (selectAllLimited ? selectAllLimitLabel : `${translate('selectAll', 'Select all')} ${
             context.matchingRowCount.value
-          }`"
+          }`)"
           @click="selectAllMatching"
         >
           <LoaderCircle
@@ -555,86 +563,89 @@ const bulkExport = async (): Promise<void> => {
             class="yayaw-spin"
             aria-hidden="true"
           />
-          <CheckCheck v-else :size="20" aria-hidden="true" />
+          <component :is="appearance?.selectAll?.icon ?? CheckCheck" v-else :size="20" aria-hidden="true" />
           <span class="yayaw-bulk-action-label">
-            {{ translate("selectAll", "Select all") }}
-            {{ context.matchingRowCount.value }}
+            {{ appearance?.selectAll?.label ?? `${translate("selectAll", "Select all")} ${context.matchingRowCount.value}` }}
           </span>
         </button>
       </TableTooltip>
 
       <TableTooltip
         v-if="context.config.table.bulkExport"
-        :label="translate('export', 'Export')"
+        :label="appearance?.export?.label ?? translate('export', 'Export')"
       >
         <button
           type="button"
           class="yayaw-bulk-action-tab"
+          :class="{ 'yayaw-bulk-action-danger': appearance?.export?.variant === 'destructive' }"
+          :style="{ color: appearance?.export?.color }"
           :disabled="isBusy"
-          :aria-label="translate('export', 'Export')"
+          :aria-label="appearance?.export?.label ?? translate('export', 'Export')"
           @click="bulkExport"
         >
-          <Download :size="20" aria-hidden="true" />
-          <span class="yayaw-bulk-action-label">{{
-            translate("export", "Export")
-          }}</span>
+          <component :is="appearance?.export?.icon ?? Download" :size="20" aria-hidden="true" />
+          <span class="yayaw-bulk-action-label">{{ appearance?.export?.label ?? translate('export', 'Export') }}</span>
         </button>
       </TableTooltip>
 
-      <TableTooltip v-if="canBulkEdit" :label="translate('bulkEdit', 'Bulk edit')">
+      <TableTooltip v-if="canBulkEdit" :label="appearance?.edit?.label ?? translate('bulkEdit', 'Bulk edit')">
         <button
           type="button"
           class="yayaw-bulk-action-tab"
+          :class="{ 'yayaw-bulk-action-danger': appearance?.edit?.variant === 'destructive' }"
+          :style="{ color: appearance?.edit?.color }"
           :disabled="isBusy"
-          :aria-label="translate('bulkEdit', 'Bulk edit')"
+          :aria-label="appearance?.edit?.label ?? translate('bulkEdit', 'Bulk edit')"
           @click="bulkEdit"
         >
-          <Pencil :size="20" aria-hidden="true" />
-          <span class="yayaw-bulk-action-label">{{
-            translate("bulkEdit", "Bulk edit")
-          }}</span>
+          <component :is="appearance?.edit?.icon ?? Pencil" :size="20" aria-hidden="true" />
+          <span class="yayaw-bulk-action-label">{{ appearance?.edit?.label ?? translate('bulkEdit', 'Bulk edit') }}</span>
         </button>
       </TableTooltip>
 
       <template v-if="canBulkTag && context.tags">
-        <TableTooltip :label="context.tags.labels.value.addTags">
+        <TableTooltip :label="appearance?.addTags?.label ?? context.tags.labels.value.addTags">
           <button
             type="button"
             class="yayaw-bulk-action-tab"
+          :class="{ 'yayaw-bulk-action-danger': appearance?.addTags?.variant === 'destructive' }"
+          :style="{ color: appearance?.addTags?.color }"
             :disabled="isBusy"
-            :aria-label="context.tags.labels.value.addTags"
+            :aria-label="appearance?.addTags?.label ?? context.tags.labels.value.addTags"
             @click="openBulkTags('add')"
           >
-            <BadgePlus :size="20" aria-hidden="true" />
-            <span class="yayaw-bulk-action-label">{{ context.tags.labels.value.addTags }}</span>
+            <component :is="appearance?.addTags?.icon ?? BadgePlus" :size="20" aria-hidden="true" />
+            <span class="yayaw-bulk-action-label">{{ appearance?.addTags?.label ?? context.tags.labels.value.addTags }}</span>
           </button>
         </TableTooltip>
-        <TableTooltip :label="context.tags.labels.value.removeTags">
+        <TableTooltip :label="appearance?.removeTags?.label ?? context.tags.labels.value.removeTags">
           <button
             type="button"
             class="yayaw-bulk-action-tab"
+          :class="{ 'yayaw-bulk-action-danger': appearance?.removeTags?.variant === 'destructive' }"
+          :style="{ color: appearance?.removeTags?.color }"
             :disabled="isBusy"
-            :aria-label="context.tags.labels.value.removeTags"
+            :aria-label="appearance?.removeTags?.label ?? context.tags.labels.value.removeTags"
             @click="openBulkTags('remove')"
           >
-            <BadgeMinus :size="20" aria-hidden="true" />
-            <span class="yayaw-bulk-action-label">{{ context.tags.labels.value.removeTags }}</span>
+            <component :is="appearance?.removeTags?.icon ?? BadgeMinus" :size="20" aria-hidden="true" />
+            <span class="yayaw-bulk-action-label">{{ appearance?.removeTags?.label ?? context.tags.labels.value.removeTags }}</span>
           </button>
         </TableTooltip>
       </template>
 
-      <TableTooltip v-if="canBulkCopy" :label="translate('copy', 'Copy')">
+      <TableTooltip v-if="canBulkCopy" :label="appearance?.copy?.label ?? translate('copy', 'Copy')">
         <button
           type="button"
           class="yayaw-bulk-action-tab"
+          :class="{ 'yayaw-bulk-action-danger': appearance?.copy?.variant === 'destructive' }"
+          :style="{ color: appearance?.copy?.color }"
           :disabled="isBusy"
-          :aria-label="translate('copy', 'Copy')"
+          :aria-label="appearance?.copy?.label ?? translate('copy', 'Copy')"
           @click="bulkCopy"
         >
-          <Copy :size="20" aria-hidden="true" />
-          <span class="yayaw-bulk-action-label">{{
-            translate("copy", "Copy")
-          }}</span>
+          <component :is="appearance?.copy?.icon ?? Copy" :size="20" aria-hidden="true" />
+          <span class="yayaw-bulk-action-label">{{ appearance?.copy?.label ?? translate('copy', 'Copy') }}</span>
         </button>
       </TableTooltip>
 
@@ -647,6 +658,7 @@ const bulkExport = async (): Promise<void> => {
           type="button"
           class="yayaw-bulk-action-tab"
           :class="{ 'yayaw-bulk-action-danger': action.variant === 'danger' }"
+          :style="{ color: action.color }"
           :disabled="customActionDisabled(action)"
           :aria-label="action.label"
           @click="runCustom(action.id)"
@@ -670,18 +682,18 @@ const bulkExport = async (): Promise<void> => {
         </button>
       </TableTooltip>
 
-      <TableTooltip v-if="canBulkDelete" :label="translate('delete', 'Delete')">
+      <TableTooltip v-if="canBulkDelete" :label="appearance?.delete?.label ?? translate('delete', 'Delete')">
         <button
           type="button"
-          class="yayaw-bulk-action-tab yayaw-bulk-action-danger"
+          class="yayaw-bulk-action-tab"
+          :class="{ 'yayaw-bulk-action-danger': appearance?.delete?.variant !== 'default' }"
+          :style="{ color: appearance?.delete?.color }"
           :disabled="isBusy"
-          :aria-label="translate('delete', 'Delete')"
+          :aria-label="appearance?.delete?.label ?? translate('delete', 'Delete')"
           @click="requestBulkDelete"
         >
-          <Trash2 :size="20" aria-hidden="true" />
-          <span class="yayaw-bulk-action-label">{{
-            translate("delete", "Delete")
-          }}</span>
+          <component :is="appearance?.delete?.icon ?? Trash2" :size="20" aria-hidden="true" />
+          <span class="yayaw-bulk-action-label">{{ appearance?.delete?.label ?? translate('delete', 'Delete') }}</span>
         </button>
       </TableTooltip>
 
@@ -739,7 +751,9 @@ const bulkExport = async (): Promise<void> => {
         </button>
         <button
           type="button"
-          class="yayaw-button yayaw-button-danger"
+          class="yayaw-button"
+          :class="{ 'yayaw-button-danger': !confirmation.color && confirmation.destructive !== false, 'yayaw-button-outline': confirmation.color }"
+          :style="{ color: confirmation.color }"
           :disabled="!typedConfirmed"
           @click="confirmPendingAction"
         >

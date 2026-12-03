@@ -53,6 +53,8 @@ import {
   detailLabels,
 } from "../../utils/record-details";
 import { TypedConfirmation } from "../details/typed-confirmation";
+import type { TableBehaviorConfig } from "../../config/helpers";
+import type { BulkActionId } from "../../utils/table-contracts";
 
 export interface BulkActionContext<TData> {
   selectedRows: Row<TData>[];
@@ -78,6 +80,7 @@ export type BulkActionHandler<TData> = (
 
 export interface BulkAction<TData> {
   confirm?: BulkActionConfirmConfig<TData>;
+  color?: string;
   disabled?: boolean | ((ctx: BulkActionContext<TData>) => boolean);
   icon: ComponentType<{ className?: string; size?: number }>;
   id: string;
@@ -209,6 +212,7 @@ export interface BulkActionsMenuProps<TData> {
 
   /** Typed confirmation of bulk deletion: the number of records or a fixed word. */
   deleteConfirmation?: DeleteConfirmationConfig;
+  bulkActionAppearance?: TableBehaviorConfig["bulkActionAppearance"];
 }
 
 /** The bulk menu's tag actions and their labels. */
@@ -220,6 +224,7 @@ export interface BulkTagActions {
 }
 
 export interface BuiltInBulkActionTab {
+  color?: string;
   disabled?: boolean;
   icon: ComponentType<{ className?: string; size?: number }>;
   id: MenuActionId;
@@ -232,6 +237,7 @@ export interface BuiltInBulkActionTab {
 }
 
 export interface CustomBulkActionTab<TData> {
+  color?: string;
   action: BulkAction<TData>;
   disabled: boolean;
   icon: ComponentType<{ className?: string; size?: number }>;
@@ -246,6 +252,7 @@ export type BulkActionsMenuActionTab<TData> =
   | CustomBulkActionTab<TData>;
 
 interface BulkActionsMenuActionTabsOptions<TData> {
+  bulkActionAppearance?: TableBehaviorConfig["bulkActionAppearance"];
   canSelectAll: boolean;
   customBulkActions?: CustomBulkActionsInput<TData>;
   isSelectingAll: boolean;
@@ -258,14 +265,7 @@ interface BulkActionsMenuActionTabsOptions<TData> {
   tagActions?: BulkTagActions;
 }
 
-type MenuActionId =
-  | "addTags"
-  | "copy"
-  | "delete"
-  | "edit"
-  | "export"
-  | "removeTags"
-  | "selectAll";
+type MenuActionId = BulkActionId;
 type ConfirmableMenuActionId = "copy" | "delete";
 type ExecutableBulkActionId = Exclude<
   MenuActionId,
@@ -472,6 +472,7 @@ export function resolveBulkActionDisabled<TData>({
 }
 
 export function buildBulkActionsMenuActionTabs<TData>({
+  bulkActionAppearance,
   canSelectAll,
   customBulkActions,
   isSelectingAll,
@@ -490,6 +491,7 @@ export function buildBulkActionsMenuActionTabs<TData>({
     customBulkActions,
   }).map((action) => ({
     action,
+    color: action.color,
     disabled: resolveBulkActionDisabled({ action, context }),
     icon: action.icon,
     id: action.id,
@@ -498,7 +500,7 @@ export function buildBulkActionsMenuActionTabs<TData>({
     variant: action.variant ?? "default",
   }));
 
-  return [
+  const tabs: BulkActionsMenuActionTab<TData>[] = [
     ...(canSelectAll
       ? [
           {
@@ -580,6 +582,23 @@ export function buildBulkActionsMenuActionTabs<TData>({
         ]
       : []),
   ];
+
+  return tabs.map((tab) => {
+    if (tab.kind === "custom") {
+      return tab;
+    }
+    const appearance = bulkActionAppearance?.[tab.id];
+    return {
+      ...tab,
+      color: appearance?.color,
+      icon:
+        tab.id === "selectAll" && isSelectingAll
+          ? tab.icon
+          : (appearance?.icon ?? tab.icon),
+      label: appearance?.label ?? tab.label,
+      variant: appearance?.variant ?? tab.variant,
+    };
+  });
 }
 
 export async function executeCustomBulkAction<TData>({
@@ -802,7 +821,9 @@ export function BulkActionsMenu<TData>({
   viewportTopOffset,
   tagActions,
   deleteConfirmation,
+  bulkActionAppearance,
 }: BulkActionsMenuProps<TData>) {
+
   const [selectedAction, setSelectedAction] = useState<string | null>(null);
   const [hoveredAction, setHoveredAction] = useState<string | null>(null);
   const [showConfirmation, setShowConfirmation] = useState(false);
@@ -829,6 +850,7 @@ export function BulkActionsMenu<TData>({
   const actionTabs = useMemo(
     () =>
       buildBulkActionsMenuActionTabs({
+        bulkActionAppearance,
         canSelectAll: showSelectAllAction,
         customBulkActions,
         isSelectingAll,
@@ -842,6 +864,7 @@ export function BulkActionsMenu<TData>({
       }),
     [
       selectAllLimit,
+      bulkActionAppearance,
       customBulkActions,
       isSelectingAll,
       selectAllCount,
@@ -1065,74 +1088,48 @@ export function BulkActionsMenu<TData>({
     return typeof value === "function" ? value(actionContext) : value;
   };
 
-  const getConfirmationTitle = () => {
-    const currentAction = getSelectedAction();
-    if (currentAction?.kind === "custom") {
-      const customTitle = resolveConfirmText(currentAction.action.confirm?.title);
-      if (customTitle) {
-        return customTitle;
-      }
-    }
+  const selectedActionTab = getSelectedAction();
+  const builtInConfirmation =
+    selectedActionTab?.kind === "built-in"
+      ? bulkActionAppearance?.[selectedActionTab.id]
+      : undefined;
+  const customConfirmation =
+    selectedActionTab?.kind === "custom"
+      ? selectedActionTab.action.confirm
+      : undefined;
+  const hasDeleteDescription =
+    selectedActionTab?.kind === "built-in"
+      ? selectedActionTab.id === "delete"
+      : selectedActionTab?.variant === "destructive";
 
-    return t("bulk.confirm_title", {
-      action: getActionLabel(currentAction),
-      count: selectedCount,
-    });
-  };
+  const getConfirmationTitle = () =>
+    builtInConfirmation?.confirmTitle ??
+    (resolveConfirmText(customConfirmation?.title) ||
+      t("bulk.confirm_title", {
+        action: getActionLabel(selectedActionTab),
+        count: selectedCount,
+      }));
 
-  const getConfirmationDescription = () => {
-    const currentAction = getSelectedAction();
-    if (currentAction?.kind === "custom") {
-      const customDescription = resolveConfirmText(
-        currentAction.action.confirm?.description
-      );
-      if (customDescription) {
-        return customDescription;
-      }
-    }
+  const getConfirmationDescription = () =>
+    builtInConfirmation?.confirmDescription ??
+    (resolveConfirmText(customConfirmation?.description) ||
+      (hasDeleteDescription
+        ? t("bulk.confirm_delete_description")
+        : t("bulk.confirm_copy_description", { count: selectedCount })));
 
-    if (currentAction?.variant === "destructive") {
-      return t("bulk.confirm_delete_description");
-    }
-
-    return t("bulk.confirm_copy_description", {
-      count: selectedCount,
-    });
-  };
-
-  const getCancelLabel = () => {
-    const currentAction = getSelectedAction();
-    if (currentAction?.kind === "custom") {
-      const cancelLabel = resolveConfirmText(
-        currentAction.action.confirm?.cancelLabel
-      );
-      if (cancelLabel) {
-        return cancelLabel;
-      }
-    }
-
-    return t("actions.cancel");
-  };
+  const getCancelLabel = () =>
+    resolveConfirmText(customConfirmation?.cancelLabel) || t("actions.cancel");
 
   const getConfirmLabel = () => {
-    const currentAction = getSelectedAction();
     if (isConfirmingAction) {
       return t("common.loading");
     }
-
-    if (currentAction?.kind === "custom") {
-      const confirmLabel = resolveConfirmText(
-        currentAction.action.confirm?.confirmLabel
-      );
-      if (confirmLabel) {
-        return confirmLabel;
-      }
-    }
-
-    return t("actions.confirm");
+    return (
+      builtInConfirmation?.confirmLabel ??
+      builtInConfirmation?.label ??
+      (resolveConfirmText(customConfirmation?.confirmLabel) || t("actions.confirm"))
+    );
   };
-
-  const selectedActionTab = getSelectedAction();
 
   return (
     <LazyMotion features={domAnimation}>
@@ -1191,7 +1188,7 @@ export function BulkActionsMenu<TData>({
                 </AlertDialogCancel>
                 <AlertDialogAction
                   className={
-                    selectedActionTab?.variant === "destructive"
+                    !selectedActionTab?.color && selectedActionTab?.variant === "destructive"
                       ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
                       : undefined
                   }
@@ -1200,6 +1197,8 @@ export function BulkActionsMenu<TData>({
                     (selectedAction === "delete" && !typedConfirmed)
                   }
                   onClick={handleConfirmAction}
+                  style={{ color: selectedActionTab?.color }}
+                  variant={selectedActionTab?.color ? "outline" : "default"}
                 >
                   {getConfirmLabel()}
                 </AlertDialogAction>
@@ -1250,6 +1249,7 @@ export function BulkActionsMenu<TData>({
                   onFocus={() => setHoveredAction(tab.id)}
                   onMouseEnter={() => setHoveredAction(tab.id)}
                   onMouseLeave={() => setHoveredAction(null)}
+                  style={{ color: tab.color }}
                   type="button"
                   transition={transition}
                   variants={buttonVariants}

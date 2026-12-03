@@ -15,6 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import type { TableBehaviorConfig } from "../../config/helpers";
 import { useLocale, useTranslations } from "../../providers/table-provider";
 import type { Row } from "../../tanstack";
 import {
@@ -45,6 +46,9 @@ interface ActionsCellProps<TData> {
   deleteConfirmation?: DeleteConfirmationConfig;
   /** The built-in delete action the typed confirmation applies to. */
   confirmedDelete?: ActionItem<TData>;
+  deleteAppearance?: NonNullable<
+    TableBehaviorConfig["rowActionAppearance"]
+  >["delete"];
   /** The record's title, as its record view names it. */
   recordTitle?: (row: TData) => string;
 }
@@ -81,6 +85,7 @@ function ActionsCellBase<TData>({
   tableId,
   deleteConfirmation,
   confirmedDelete,
+  deleteAppearance,
   recordTitle,
 }: ActionsCellProps<TData>) {
   const { t } = useTranslations();
@@ -283,15 +288,24 @@ function ActionsCellBase<TData>({
 
           return (
             <DropdownMenuItem
-              className={action.className}
+              className={cn(
+                action.variant === "destructive" && "text-destructive",
+                action.className
+              )}
               disabled={isDisabled}
               key={`standard-${action.type}-${action.label}`}
               onClick={() => handleActionClick(action)}
+              style={{ color: action.color }}
             >
               {action.icon && (
-                <span className="mr-2 shrink-0">{action.icon}</span>
+                <span className="mr-2 shrink-0" style={{ color: action.color }}>
+                  {action.icon}
+                </span>
               )}
-              <span className="min-w-0 [overflow-wrap:anywhere]">
+              <span
+                className="min-w-0 [overflow-wrap:anywhere]"
+                style={{ color: action.color }}
+              >
                 {action.label}
               </span>
             </DropdownMenuItem>
@@ -316,15 +330,24 @@ function ActionsCellBase<TData>({
 
           return (
             <DropdownMenuItem
-              className={action.className}
+              className={cn(
+                action.variant === "destructive" && "text-destructive",
+                action.className
+              )}
               disabled={isDisabled}
               key={`custom-${action.label}`}
               onClick={() => handleActionClick(action)}
+              style={{ color: action.color }}
             >
               {action.icon && (
-                <span className="mr-2 shrink-0">{action.icon}</span>
+                <span className="mr-2 shrink-0" style={{ color: action.color }}>
+                  {action.icon}
+                </span>
               )}
-              <span className="min-w-0 [overflow-wrap:anywhere]">
+              <span
+                className="min-w-0 [overflow-wrap:anywhere]"
+                style={{ color: action.color }}
+              >
                 {action.label}
               </span>
             </DropdownMenuItem>
@@ -349,15 +372,24 @@ function ActionsCellBase<TData>({
 
           return (
             <DropdownMenuItem
-              className={cn("text-destructive", action.className)}
+              className={cn(
+                action.variant !== "default" && "text-destructive",
+                action.className
+              )}
               disabled={isDisabled}
               key={`destructive-${action.label}`}
               onClick={() => handleActionClick(action)}
+              style={{ color: action.color }}
             >
               {action.icon && (
-                <span className="mr-2 shrink-0">{action.icon}</span>
+                <span className="mr-2 shrink-0" style={{ color: action.color }}>
+                  {action.icon}
+                </span>
               )}
-              <span className="min-w-0 [overflow-wrap:anywhere]">
+              <span
+                className="min-w-0 [overflow-wrap:anywhere]"
+                style={{ color: action.color }}
+              >
                 {action.label || "Delete"}
               </span>
             </DropdownMenuItem>
@@ -412,6 +444,7 @@ function ActionsCellBase<TData>({
       </DropdownMenu>
       {deleteExpected === undefined ? null : (
         <TypedDeleteDialog
+          appearance={deleteAppearance}
           busy={deleting}
           confirmation={deleteConfirmation}
           expected={deleteExpected}
@@ -454,6 +487,7 @@ export function ActionsCellWithTranslations<
     canDuplicateRow?: (rowData: TData) => boolean;
     canEditRow?: (rowData: TData) => boolean;
     deleteConfirmation?: DeleteConfirmationConfig;
+    rowActionAppearance?: TableBehaviorConfig["rowActionAppearance"];
     recordTitle?: (rowData: TData) => string;
     formType?: string;
     onDelete?: (rowData: TData) => Promise<boolean | undefined> | undefined;
@@ -471,6 +505,11 @@ export function ActionsCellWithTranslations<
 }) {
   const { t } = useTranslations();
   const allActions: ActionItem<TData>[] = [...actions];
+  const appearance = standardActions.rowActionAppearance;
+  const ViewIcon = appearance?.view?.icon;
+  const EditIcon = appearance?.edit?.icon;
+  const DuplicateIcon = appearance?.duplicate?.icon;
+  const DeleteIcon = appearance?.delete?.icon;
   // Get the setAtom function for the catalogue form
   const setFormState = useSetAtom(catalogueFormAtom);
   // Get the query client for invalidating queries
@@ -483,8 +522,14 @@ export function ActionsCellWithTranslations<
   // Add standard view action if requested
   if (standardActions.includeView && standardActions.onView) {
     allActions.unshift({
-      icon: <Info aria-hidden="true" className="size-4" strokeWidth={1.5} />,
-      label: t("actions.view"),
+      color: appearance?.view?.color,
+      icon: ViewIcon ? (
+        <ViewIcon aria-hidden="true" size={16} />
+      ) : (
+        <Info aria-hidden="true" className="size-4" strokeWidth={1.5} />
+      ),
+      label: appearance?.view?.label ?? t("actions.view"),
+      variant: appearance?.view?.variant,
       onClick: standardActions.onView,
       type: "view",
     });
@@ -582,8 +627,14 @@ export function ActionsCellWithTranslations<
     allActions.unshift({
       disabled: (rowData) =>
         !isStandardActionAllowed(rowData, standardActions.canEditRow),
-      icon: <Pencil aria-hidden="true" className="size-4" strokeWidth={1.5} />,
-      label: t("actions.edit"),
+      color: appearance?.edit?.color,
+      icon: EditIcon ? (
+        <EditIcon aria-hidden="true" size={16} />
+      ) : (
+        <Pencil aria-hidden="true" className="size-4" strokeWidth={1.5} />
+      ),
+      label: appearance?.edit?.label ?? t("actions.edit"),
+      variant: appearance?.edit?.variant,
       onClick: handleEdit,
       type: "edit",
     });
@@ -594,8 +645,14 @@ export function ActionsCellWithTranslations<
     allActions.push({
       disabled: (rowData) =>
         !isStandardActionAllowed(rowData, standardActions.canDuplicateRow),
-      icon: <Copy aria-hidden="true" className="size-4" strokeWidth={1.5} />,
-      label: t("actions.duplicate"),
+      color: appearance?.duplicate?.color,
+      icon: DuplicateIcon ? (
+        <DuplicateIcon aria-hidden="true" size={16} />
+      ) : (
+        <Copy aria-hidden="true" className="size-4" strokeWidth={1.5} />
+      ),
+      label: appearance?.duplicate?.label ?? t("actions.duplicate"),
+      variant: appearance?.duplicate?.variant,
       onClick: (rowData) => {
         if (
           !isStandardActionAllowed(rowData, standardActions.canDuplicateRow)
@@ -614,8 +671,14 @@ export function ActionsCellWithTranslations<
     builtInDelete = {
       disabled: (rowData) =>
         !isStandardActionAllowed(rowData, standardActions.canDeleteRow),
-      icon: <Trash aria-hidden="true" className="size-4" strokeWidth={1.5} />,
-      label: t("actions.delete"),
+      color: appearance?.delete?.color,
+      icon: DeleteIcon ? (
+        <DeleteIcon aria-hidden="true" size={16} />
+      ) : (
+        <Trash aria-hidden="true" className="size-4" strokeWidth={1.5} />
+      ),
+      label: appearance?.delete?.label ?? t("actions.delete"),
+      variant: appearance?.delete?.variant,
       onClick: (rowData) => {
         if (!isStandardActionAllowed(rowData, standardActions.canDeleteRow)) {
           return;
@@ -645,6 +708,7 @@ export function ActionsCellWithTranslations<
     <ActionsCell
       actions={processedActions}
       confirmedDelete={builtInDelete}
+      deleteAppearance={appearance?.delete}
       deleteConfirmation={standardActions.deleteConfirmation}
       onRefresh={onRefresh}
       recordTitle={standardActions.recordTitle}

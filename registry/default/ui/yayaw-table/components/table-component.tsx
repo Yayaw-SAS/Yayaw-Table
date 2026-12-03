@@ -3270,6 +3270,7 @@ function ModernDataTable<
 
           {bulkActions.showBulkActions && (
             <BulkActionsMenu
+              bulkActionAppearance={tableConfig.table.bulkActionAppearance}
               canSelectAll={bulkActions.canSelectAll}
               customBulkActions={customBulkActions}
               deleteConfirmation={tableConfig.table.deleteConfirmation}

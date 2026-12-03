@@ -1195,3 +1195,31 @@ export function dataTypeValueError(
     }
   }
 }
+
+/** Appearance overrides for a built-in action. Colors accept CSS values. */
+export interface ActionAppearance<TIcon> {
+  label?: string;
+  icon?: TIcon;
+  color?: string;
+  variant?: "default" | "destructive";
+  confirmLabel?: string;
+  confirmTitle?: string;
+  confirmDescription?: string;
+}
+
+export type RowActionId = "view" | "edit" | "duplicate" | "delete";
+export type BulkActionId =
+  | "addTags"
+  | "copy"
+  | "delete"
+  | "edit"
+  | "export"
+  | "removeTags"
+  | "selectAll";
+
+export interface ActionAppearanceConfig<TIcon> {
+  /** Overrides for built-in row menu actions. */
+  rowActionAppearance?: Partial<Record<RowActionId, ActionAppearance<TIcon>>>;
+  /** Overrides for built-in selection bar actions. */
+  bulkActionAppearance?: Partial<Record<BulkActionId, ActionAppearance<TIcon>>>;
+}
