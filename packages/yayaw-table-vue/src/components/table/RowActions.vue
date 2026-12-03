@@ -29,6 +29,8 @@ const mediaLabels = computed(() => mediaViewerLabels(context.locale));
 const hasMedia = computed(() => context.config.table.gallery?.media?.enabled === true);
 const mediaSource = computed(() => resolveGalleryMedia(props.row, context.config.table.gallery?.media, context.config.table.gallery?.imageColumn));
 const customActions = computed(() => context.rowActions?.value ?? []);
+const appearance = computed(() => context.config.table.rowActionAppearance);
+const deleteLabel = computed(() => appearance.value?.delete?.label ?? translate("delete", "Delete"));
 let viewer: ReturnType<typeof openMediaViewer> | undefined;
 onBeforeUnmount(() => viewer?.destroy());
 const openPreview = () => {
@@ -223,7 +225,7 @@ const confirmDelete = async (): Promise<void> => {
           :aria-label="translate('actions', 'Actions')" @click.stop
           @close-auto-focus="closeMenuFocus">
           <DropdownMenuItem v-if="context.openDetails" as-child @select="() => { openingDetails = true; menuOpen = false; }">
-            <button type="button" class="yayaw-row-action-item"><Info :size="16" aria-hidden="true" />{{ translate("view", context.locale.startsWith('fr') ? 'Infos' : 'Info') }}</button>
+            <button type="button" class="yayaw-row-action-item" :class="{ 'yayaw-row-action-danger': appearance?.view?.variant === 'destructive' }" :style="{ color: appearance?.view?.color }"><component :is="appearance?.view?.icon ?? Info" :size="16" aria-hidden="true" />{{ appearance?.view?.label ?? translate("view", context.locale.startsWith('fr') ? 'Infos' : 'Info') }}</button>
           </DropdownMenuItem>
           <DropdownMenuItem v-if="hasMedia" as-child @select="() => { openingPreview = true; menuOpen = false; }">
             <button type="button" class="yayaw-row-action-item"><Eye :size="16" aria-hidden="true" />{{ mediaLabels.preview }}</button>
@@ -232,29 +234,31 @@ const confirmDelete = async (): Promise<void> => {
             <button type="button" class="yayaw-row-action-item" :disabled="!mediaSource"><Link :size="16" aria-hidden="true" />{{ mediaLabels.copyLink }}</button>
           </DropdownMenuItem>
           <DropdownMenuItem v-for="action in customActions" :key="action.label" as-child :disabled="actionDisabled(action)" @select="runCustom(action)">
-            <button type="button" class="yayaw-row-action-item" :class="[action.className, { 'yayaw-row-action-danger': action.type === 'delete' }]" :disabled="actionDisabled(action)"><component :is="action.icon" v-if="action.icon" :size="16" aria-hidden="true" />{{ action.label }}</button>
+            <button type="button" class="yayaw-row-action-item" :class="[action.className, { 'yayaw-row-action-danger': action.type === 'delete' }]" :style="{ color: action.color }" :disabled="actionDisabled(action)"><component :is="action.icon" v-if="action.icon" :size="16" aria-hidden="true" />{{ action.label }}</button>
           </DropdownMenuItem>
           <DropdownMenuItem v-if="includeEdit" as-child :disabled="!canEdit" @select="run('edit')">
-            <button type="button" class="yayaw-row-action-item" :disabled="!canEdit"><Pencil :size="16" aria-hidden="true" />{{ translate("edit", "Edit") }}</button>
+            <button type="button" class="yayaw-row-action-item" :class="{ 'yayaw-row-action-danger': appearance?.edit?.variant === 'destructive' }" :style="{ color: appearance?.edit?.color }" :disabled="!canEdit"><component :is="appearance?.edit?.icon ?? Pencil" :size="16" aria-hidden="true" />{{ appearance?.edit?.label ?? translate("edit", "Edit") }}</button>
           </DropdownMenuItem>
           <DropdownMenuItem v-if="includeDuplicate" as-child :disabled="!canDuplicate" @select="run('duplicate')">
-            <button type="button" class="yayaw-row-action-item" :disabled="!canDuplicate"><Copy :size="16" aria-hidden="true" />{{ translate("duplicate", "Duplicate") }}</button>
+            <button type="button" class="yayaw-row-action-item" :class="{ 'yayaw-row-action-danger': appearance?.duplicate?.variant === 'destructive' }" :style="{ color: appearance?.duplicate?.color }" :disabled="!canDuplicate"><component :is="appearance?.duplicate?.icon ?? Copy" :size="16" aria-hidden="true" />{{ appearance?.duplicate?.label ?? translate("duplicate", "Duplicate") }}</button>
           </DropdownMenuItem>
           <DropdownMenuSeparator v-if="includeDelete && (includeEdit || includeDuplicate)" class="yayaw-row-actions-divider" />
           <DropdownMenuItem v-if="includeDelete" as-child :disabled="!canDelete" @select="requestDelete">
-            <button type="button" class="yayaw-row-action-item yayaw-row-action-danger" :disabled="!canDelete"><Trash2 :size="16" aria-hidden="true" />{{ translate("delete", "Delete") }}</button>
+            <button type="button" class="yayaw-row-action-item" :class="{ 'yayaw-row-action-danger': appearance?.delete?.variant !== 'default' }" :style="{ color: appearance?.delete?.color }" :disabled="!canDelete"><component :is="appearance?.delete?.icon ?? Trash2" :size="16" aria-hidden="true" />{{ deleteLabel }}</button>
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenuPortal>
     </DropdownMenuRoot>
     <FormDialog v-if="confirmingDelete" :open="confirmingDelete" role="alertdialog" presentation="modal" width="min(460px, 94vw)"
-      :title="translate('deleteRow', 'Delete row?')" :description="translate('deleteRowDescription', 'This action cannot be undone.')"
+      :title="appearance?.delete?.confirmTitle ?? translate('deleteRow', 'Delete row?')" :description="appearance?.delete?.confirmDescription ?? translate('deleteRowDescription', 'This action cannot be undone.')"
       :close-label="translate('close', 'Close')" :return-focus="trigger" :busy="Boolean(pending)" @close="confirmingDelete = false" @open-auto-focus="focusTypedDelete">
       <div class="yayaw-confirm-body">
         <template v-if="deleteExpected !== undefined"><strong>{{ deleteTitle }}</strong><TypedConfirmation ref="typedField" v-model="typedDelete" :expected="deleteExpected" :labels="typedLabels" :confirmation="context.config.table.deleteConfirmation" :disabled="Boolean(pending)" @submit="confirmDelete" /></template>
         <p v-if="deleteError" class="yayaw-error" role="alert">{{ deleteError }}</p>
         <button type="button" class="yayaw-button yayaw-button-outline" :disabled="Boolean(pending)" @click="confirmingDelete = false">{{ translate("cancel", "Cancel") }}</button>
-        <button type="button" class="yayaw-button yayaw-button-danger" :disabled="Boolean(pending) || !deleteConfirmed" @click="confirmDelete">{{ translate("delete", "Delete") }}</button>
+        <button type="button" class="yayaw-button"
+          :class="{ 'yayaw-button-danger': !appearance?.delete?.color && appearance?.delete?.variant !== 'default', 'yayaw-button-outline': appearance?.delete?.color }"
+          :style="{ color: appearance?.delete?.color }" :disabled="Boolean(pending) || !deleteConfirmed" @click="confirmDelete">{{ appearance?.delete?.confirmLabel ?? deleteLabel }}</button>
       </div>
     </FormDialog>
   </div>

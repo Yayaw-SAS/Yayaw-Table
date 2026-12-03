@@ -215,3 +215,31 @@ export const presentationGallery = {
     hoverPreview: true,
   },
 };
+
+/** The appearance demo uses the same labels and colors in React and Vue. */
+export const presentationActionAppearance = {
+  defaultDisplayMode: "table",
+  deleteConfirmation: {
+    type: "typed",
+    match: "text",
+    bulkMatch: "text",
+    text: "ARCHIVE",
+  },
+  rowActionAppearance: {
+    edit: { label: "Update product" },
+    delete: {
+      label: "Archive product",
+      color: "#2563eb",
+      confirmTitle: "Archive this product?",
+      confirmLabel: "Confirm archive",
+    },
+  },
+  bulkActionAppearance: {
+    delete: {
+      label: "Archive selection",
+      color: "#7c3aed",
+      confirmTitle: "Archive selected products?",
+      confirmLabel: "Confirm bulk archive",
+    },
+  },
+} as const;

@@ -1,16 +1,29 @@
 <script setup lang="ts">
+import { Archive } from "lucide-vue-next";
 import { computed, ref } from "vue";
 import { DataTable, defineTableConfig, type RecordPresentation, type TableActions, type TableRecord } from "../src";
-import { presentationColumns, presentationDetails, presentationForm, presentationGallery, presentationRows } from "../../../examples/record-presentation";
+import { presentationActionAppearance, presentationColumns, presentationDetails, presentationForm, presentationGallery, presentationRows } from "../../../examples/record-presentation";
 import { createRecordActivity } from "../../../examples/record-activity";
 const params = new URLSearchParams(window.location.search);
+const customActions = params.get("actions") === "custom";
 const desktop = ref<RecordPresentation>((params.get("desktop") as RecordPresentation) || "drawer");
 const mobile = ref<RecordPresentation>((params.get("mobile") as RecordPresentation) || "drawer");
 const rows = ref<TableRecord[]>(structuredClone(presentationRows));
 const config = computed(() => defineTableConfig({
   id: "record-presentation", presentation: { desktop: desktop.value, mobile: mobile.value },
   columns: { definitions: presentationColumns, order: presentationColumns.map(column => column.id), visible: ["name", "category", "status", "price", "active"], mandatory: [] },
-  table: { syncUrl: false, gallery: presentationGallery, coloredTags: false, filterBarColumns: ["category"], showFilterBar: true, defaultDisplayMode: "gallery", rowClickMode: "activate", displayModes: ["table", "gallery", "kanban"], kanban: { groupBy: "status" } },
+  table: { syncUrl: false, gallery: presentationGallery, coloredTags: false, filterBarColumns: ["category"], showFilterBar: true, defaultDisplayMode: "gallery", rowClickMode: "activate", displayModes: ["table", "gallery", "kanban"], kanban: { groupBy: "status" },
+    ...(customActions ? {
+      ...presentationActionAppearance,
+      rowActionAppearance: {
+        ...presentationActionAppearance.rowActionAppearance,
+        delete: { ...presentationActionAppearance.rowActionAppearance.delete, icon: Archive },
+      },
+      bulkActionAppearance: {
+        delete: { ...presentationActionAppearance.bulkActionAppearance.delete, icon: Archive },
+      },
+    } : {}),
+  },
   translations: { namespace: "records", keys: { title: "Products" } },
 }));
 const activity = createRecordActivity(presentationRows, next => { rows.value = next; });

@@ -93,6 +93,13 @@ export function createRecordActivity(
     invert(row, entry, "reverts");
   const redo: DetailRevertHandler = (row, entry) =>
     invert(row, entry, "redoes");
+  const bulkUpdate = async (ids: string[], values: DetailRecord) => {
+    const transactionId = crypto.randomUUID();
+    for (const id of ids) {
+      await update(id, values, transactionId);
+    }
+    return { success: true };
+  };
   return {
     history: () => history,
     revert,
@@ -123,12 +130,8 @@ export function createRecordActivity(
       return Promise.resolve({ success: true });
     },
     delete: (id: string) => update(id, { deletedAt: new Date().toISOString() }),
-    bulkUpdate: async (ids: string[], values: DetailRecord) => {
-      const transactionId = crypto.randomUUID();
-      for (const id of ids) {
-        await update(id, values, transactionId);
-      }
-      return { success: true };
-    },
+    bulkUpdate,
+    bulkDelete: (ids: string[]) =>
+      bulkUpdate(ids, { deletedAt: new Date().toISOString() }),
   };
 }

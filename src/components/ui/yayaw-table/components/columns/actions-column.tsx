@@ -7,6 +7,7 @@
 import type { Row } from "@/components/ui/yayaw-table/tanstack";
 import type { ReactNode } from "react";
 import type { DeleteConfirmationConfig } from "../../utils/record-details";
+import type { TableBehaviorConfig } from "../../config/helpers";
 
 import { ActionsCellWithTranslations } from "../cells/actions-cell";
 
@@ -15,6 +16,8 @@ export interface ActionItem<TData> {
    * CSS class for the action item
    */
   className?: string;
+  color?: string;
+  variant?: "default" | "destructive";
 
   /**
    * Custom renderer for the action
@@ -102,6 +105,7 @@ export interface ActionsColumnProps<TData> {
    * Typed confirmation of the built-in delete action
    */
   deleteConfirmation?: DeleteConfirmationConfig;
+  rowActionAppearance?: TableBehaviorConfig["rowActionAppearance"];
 
   /**
    * The record's title for a typed delete confirmation
@@ -169,6 +173,7 @@ export function createActionsColumn<TData extends Record<string, unknown>>({
   canDuplicateRow,
   canEditRow,
   deleteConfirmation,
+  rowActionAppearance,
   recordTitle,
   formType,
   onDelete,
@@ -210,6 +215,7 @@ export function createActionsColumn<TData extends Record<string, unknown>>({
             canDuplicateRow,
             canEditRow,
             deleteConfirmation,
+            rowActionAppearance,
             recordTitle,
             formType,
             onDelete,

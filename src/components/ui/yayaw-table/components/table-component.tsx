@@ -3271,6 +3271,7 @@ function ModernDataTable<
               canSelectAll={bulkActions.canSelectAll}
               customBulkActions={customBulkActions}
               deleteConfirmation={tableConfig.table.deleteConfirmation}
+              bulkActionAppearance={tableConfig.table.bulkActionAppearance}
               isSelectingAll={bulkActions.isSelectingAll}
               onBulkCopy={bulkActions.handleBulkCopy}
               onBulkDelete={bulkActions.handleBulkDelete}

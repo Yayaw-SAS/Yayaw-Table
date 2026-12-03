@@ -2,12 +2,14 @@ import { createRecordActivity } from "./record-activity";
 
 ("use client");
 
+import { Archive } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { DataTable } from "../src/components/ui/yayaw-table/components/data-table";
 import { defineTableConfig } from "../src/components/ui/yayaw-table/config/helpers";
 import type { TableActions } from "../src/components/ui/yayaw-table/providers/table-provider";
 import type { RecordPresentation } from "../src/components/ui/yayaw-table/utils/record-presentation";
 import {
+  presentationActionAppearance,
   presentationColumns,
   presentationDetails,
   presentationForm,
@@ -18,6 +20,7 @@ import {
 /** Open a record, edit it in place, or select several rows for the shared bulk surface. */
 export function RecordPresentationExample() {
   const params = new URLSearchParams(window.location.search);
+  const customActions = params.get("actions") === "custom";
   const [desktop, setDesktop] = useState<RecordPresentation>(
     (params.get("desktop") as RecordPresentation) || "drawer"
   );
@@ -54,10 +57,28 @@ export function RecordPresentationExample() {
             allowDragUpdate: true,
             dragFromCard: true,
           },
+          ...(customActions
+            ? {
+                ...presentationActionAppearance,
+                rowActionAppearance: {
+                  ...presentationActionAppearance.rowActionAppearance,
+                  delete: {
+                    ...presentationActionAppearance.rowActionAppearance.delete,
+                    icon: Archive,
+                  },
+                },
+                bulkActionAppearance: {
+                  delete: {
+                    ...presentationActionAppearance.bulkActionAppearance.delete,
+                    icon: Archive,
+                  },
+                },
+              }
+            : {}),
         },
         translations: { namespace: "records", keys: { title: "Products" } },
       }),
-    [desktop, mobile]
+    [customActions, desktop, mobile]
   );
   const [activity] = useState(() =>
     createRecordActivity(presentationRows, (next) => {
