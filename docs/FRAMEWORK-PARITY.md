@@ -5,8 +5,11 @@
 Both editions support a column's `spreadsheetNumberFormat` as a native format
 string or `{ excel, sheets }`. The formatted XLSX writer and one-way Sheets and
 Excel connector pushes keep numeric values numeric and apply styling separately.
-CSV/PDF and raw XLSX exports retain their existing contract. Server export
-requests and connector push contexts carry the optional column metadata.
+Formatted XLSX downloads also derive native formats from the column number
+format, including the currency resolved for each record. An explicit Excel
+pattern takes precedence. Columns with `enableRawExport: false` are skipped in
+raw file exports, including when a visible column is selected. Server export
+requests and connector push contexts carry the optional column format metadata.
 Shared tests exercise the workbook styles, numeric values and provider requests,
 and Playwright verifies downloads from the React and Vue demos.
 

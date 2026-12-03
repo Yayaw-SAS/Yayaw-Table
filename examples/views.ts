@@ -177,6 +177,7 @@ export const viewsRows = [
   category: String(category),
   status: String(status),
   price: Number(price),
+  priceCurrency: "EUR",
   progress: (Number(price) % 100) / 100,
   dueDate: String(dueDate),
   site: place(SITES[String(id)] ?? ""),
@@ -212,9 +213,11 @@ export const viewsColumns = [
     id: "price",
     header: "Price",
     type: "number" as const,
-    numberFormat: { currency: "EUR", locale: "en-US" },
-    spreadsheetNumberFormat:
-      '[>=1000000]0.0,," M€";[>=1000]0.0," K€";#,##0.00" €"',
+    numberFormat: {
+      currencyColumn: "priceCurrency",
+      locale: "en-US",
+      currency: "EUR",
+    },
   },
   {
     id: "progress",
@@ -224,7 +227,13 @@ export const viewsColumns = [
   },
   { id: "dueDate", header: "Due", type: "date" as const },
   // Double-click a site to edit it: address suggestions come from `geocode`.
-  { id: "site", header: "Site", type: "location" as const, inlineEdit: true },
+  {
+    id: "site",
+    header: "Site",
+    type: "location" as const,
+    inlineEdit: true,
+    enableRawExport: false,
+  },
   // Asked by the Request form's rules; hidden in the table by default and
   // never exported.
   {

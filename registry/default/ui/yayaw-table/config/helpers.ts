@@ -390,6 +390,8 @@ export interface ColumnDefinition {
    * @default true
    */
   enableExport?: boolean;
+  /** Set to false to omit this column from raw downloads only. */
+  enableRawExport?: boolean;
   /** Native cell display format for spreadsheet exports. */
   spreadsheetNumberFormat?: import("../utils/spreadsheet-format").SpreadsheetNumberFormat;
 

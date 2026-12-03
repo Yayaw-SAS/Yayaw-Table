@@ -150,6 +150,47 @@ export function exportModelSuite(
     assert.equal(csv.rows[0]?.[0], "€1,200,000.00");
   });
 
+  test("uses each row's native currency and keeps unformatted numbers numeric", () => {
+    const matrix = model.exportMatrix(
+      [
+        { amount: "5250", currency: "EUR", sold: 7000, share: 25, views: 1200 },
+        { amount: 25, currency: "JPY", sold: 0, share: 5, views: 1_200_000 },
+      ],
+      [
+        {
+          id: "amount",
+          header: "Fee",
+          type: "number",
+          numberFormat: { currencyColumn: "currency" },
+        },
+        { id: "sold", header: "Sold", type: "number" },
+        {
+          id: "share",
+          header: "Share",
+          type: "number",
+          numberFormat: { style: "percent", percentBase: "whole" },
+        },
+        {
+          id: "views",
+          header: "Views",
+          type: "number",
+          numberFormat: { style: "compact" },
+        },
+      ],
+      { format: "xlsx", formatted: true, locale: "en-US" }
+    );
+    assert.deepEqual(matrix.rows, [
+      [5250, 7000, 25, 1200],
+      [25, 0, 5, 1_200_000],
+    ]);
+    assert.equal(matrix.cellNumberFormats?.[0]?.[0], "[$€]#,##0.00");
+    assert.equal(matrix.cellNumberFormats?.[1]?.[0], "[$¥]#,##0");
+    assert.equal(matrix.cellNumberFormats?.[0]?.[2], '#,##0"%"');
+    assert.equal(matrix.cellNumberFormats?.[0]?.[3], '0.#,"K"');
+    assert.equal(matrix.cellNumberFormats?.[1]?.[3], '0.#,,"M"');
+    assert.equal(matrix.cellNumberFormats?.[0]?.[1], undefined);
+  });
+
   test("writes an `accessorFn` column's value, and never sends the function to the server", async () => {
     const contact = {
       id: "contact",
@@ -190,6 +231,42 @@ export function exportModelSuite(
     assert.deepEqual(requests[0]?.columns, [
       { id: "contact", header: "Contact", type: "text" },
     ]);
+  });
+
+  test("excludes restricted columns from raw visible, all and custom selections", async () => {
+    const allowed = { id: "fee", header: "Fee", type: "number" };
+    const restricted = {
+      id: "campaign",
+      header: "Campaign",
+      enableRawExport: false,
+    };
+    const hidden = { id: "hidden", header: "Hidden" };
+    const received: string[][] = [];
+    for (const columnsMode of ["visible", "all", "custom"] as const) {
+      await model.runExport({
+        settings: {
+          ...settings,
+          values: "raw",
+          columns: columnsMode,
+          columnIds: ["campaign", "fee"],
+        },
+        visibleColumns: [restricted, allowed],
+        allColumns: [restricted, allowed, hidden],
+        selectedRows: [],
+        selectedRowIds: [],
+        viewId: null,
+        query,
+        loadRows: () => Promise.resolve([]),
+        title: "Deals",
+        download: () => undefined,
+        print: () => undefined,
+        exportFile: (request) => {
+          received.push(request.columns.map((column) => column.id));
+          return Promise.resolve(undefined);
+        },
+      });
+    }
+    assert.deepEqual(received, [["fee"], ["fee", "hidden"], ["fee"]]);
   });
 
   test("escapes CSV cells and HTML", () => {

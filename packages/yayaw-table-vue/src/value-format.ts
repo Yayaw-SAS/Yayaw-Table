@@ -131,6 +131,85 @@ function intlValue(value: number, options: ColumnNumberFormat): number {
     : value;
 }
 
+const EXCEL_NUMBER_PARTS = new Set<Intl.NumberFormatPartTypes>([
+  "integer",
+  "group",
+  "decimal",
+  "fraction",
+]);
+
+/** Carry display formatting separately from the value stored in an Excel cell. */
+export function excelNumberPattern(
+  value: number,
+  config: NumberFormatConfig,
+  locale?: string
+): string {
+  const options = resolveNumberFormat(config);
+  const grouping = options.thousandsSeparator !== "none";
+  const formatter = new Intl.NumberFormat(options.locale ?? locale, {
+    ...numberStyle(options),
+    ...fractionDigits(options),
+    numberingSystem: "latn",
+    useGrouping: grouping,
+  });
+  const digits = formatter.resolvedOptions();
+  const compact = options.style === "compact";
+  const min = digits.minimumFractionDigits ?? 0;
+  const max = compact
+    ? Math.max(min, fractionDigits(options).maximumFractionDigits ?? 1)
+    : (digits.maximumFractionDigits ?? min);
+  const decimals = max ? `.${"0".repeat(min)}${"#".repeat(max - min)}` : "";
+  const parts = formatter.formatToParts(Math.abs(intlValue(value, options)));
+  const displayed = Number(
+    parts
+      .flatMap((part) => {
+        if (part.type === "decimal") {
+          return ".";
+        }
+        return part.type === "integer" || part.type === "fraction"
+          ? part.value
+          : [];
+      })
+      .join("")
+  );
+  const magnitude =
+    compact && displayed && parts.some((part) => part.type === "compact")
+      ? Math.round(Math.log10(Math.abs(value) / displayed))
+      : 0;
+  const scale = magnitude > 0 && magnitude % 3 === 0 ? magnitude / 3 : 0;
+  const base = grouping && !scale ? "#,##0" : "0";
+  const pattern = `${base}${decimals}${",".repeat(scale)}`;
+  const literal = (text: string) =>
+    text ? `"${text.replaceAll('"', '\\"')}"` : "";
+  let wroteNumber = false;
+  const formatted = parts
+    .map((part) => {
+      if (EXCEL_NUMBER_PARTS.has(part.type)) {
+        if (wroteNumber) {
+          return "";
+        }
+        wroteNumber = true;
+        return pattern;
+      }
+      if (part.type === "compact" && !scale) {
+        return "";
+      }
+      if (part.type === "percentSign" && options.percentBase !== "whole") {
+        return "%";
+      }
+      if (part.type === "currency") {
+        return `[$${part.value}]`;
+      }
+      return literal(part.value);
+    })
+    .join("");
+  const positive = `${literal(options.prefix ?? "")}${formatted}${literal(options.suffix ?? "")}`;
+  if (options.negative === "parentheses") {
+    return `${positive};(${positive})`;
+  }
+  return positive;
+}
+
 export function formatNumberValue(
   value: unknown,
   config?: NumberFormatConfig,
