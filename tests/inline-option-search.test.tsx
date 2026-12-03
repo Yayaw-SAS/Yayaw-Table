@@ -448,8 +448,8 @@ it("offers no creation for an existing label and shows a failed creation", async
   expect(writes).toEqual([]);
 });
 
-it("opens a long inline select as a searchable list that draws its first 100 matches", async () => {
-  const suppliers = Array.from({ length: 250 }, (_, index) => ({
+it("opens a long inline select as a searchable list that draws its first 300 matches", async () => {
+  const suppliers = Array.from({ length: 450 }, (_, index) => ({
     value: index + 1,
     label: `Supplier ${String(index + 1).padStart(3, "0")}`,
   }));
@@ -463,9 +463,9 @@ it("opens a long inline select as a searchable list that draws its first 100 mat
     },
     suppliers
   );
-  // More than 200 options: a searchable list rather than a select drawing all of them.
+  // More than 100 options: a searchable list rather than a select drawing all of them.
   await waitFor(() => choices().length > 0);
-  expect(choices()).toHaveLength(100);
+  expect(choices()).toHaveLength(300);
   expect(document.body.textContent).toContain(
     "150 more: type to narrow the list"
   );

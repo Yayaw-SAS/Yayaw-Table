@@ -69,7 +69,7 @@ test("a letter typed on a searchable field reached with Tab starts its search", 
   await expect(origin).toContainText("Sweden");
 });
 
-test("a select of more than 200 options is searched and draws its first matches", async ({
+test("a select of more than 100 options is searched and draws its first matches", async ({
   page,
 }) => {
   await page.goto(RECORDS);
@@ -82,9 +82,9 @@ test("a select of more than 200 options is searched and draws its first matches"
     exact: true,
   });
   await supplier.click();
-  await expect(page.getByRole("option")).toHaveCount(100);
+  await expect(page.getByRole("option")).toHaveCount(300);
   await expect(
-    page.getByText("400 more: type to narrow the list")
+    page.getByText("200 more: type to narrow the list")
   ).toBeVisible();
   await page.keyboard.type("450");
   await expect(page.getByRole("option")).toHaveText(["Supplier 450"]);

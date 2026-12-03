@@ -1109,9 +1109,9 @@ export function dataTypeFilter(type?: string, hasOptions = false) {
 }
 
 /** A select with more options than this opens a searchable list instead: a plain select draws every option. */
-export const LONG_OPTION_LIST = 200;
+export const LONG_OPTION_LIST = 100;
 /** A list of options draws at most this many matches; typing reaches the others. */
-export const OPTION_RENDER_LIMIT = 100;
+export const OPTION_RENDER_LIMIT = 300;
 /** The options a list draws, and how many matches it leaves for the search to narrow. */
 export function limitOptions<T>(
   options: readonly T[],
