@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.47.2
+
+### Patch Changes
+
+- 22fbeed: Preserve numeric cells in formatted Excel downloads and apply native number formats, including per-row currencies. Allow columns to opt out of raw file exports with `enableRawExport: false`.
+
 ## 3.47.1
 
 ### Patch Changes
