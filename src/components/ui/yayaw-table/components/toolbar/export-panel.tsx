@@ -6,11 +6,12 @@ import { StackMenuContent } from "@/components/ui/custom/stack-menu";
 import { Button } from "@/src/components/ui/button";
 import { Checkbox } from "@/src/components/ui/checkbox";
 import { Input } from "@/src/components/ui/input";
-import type {
-  ExportColumnChoice,
-  ExportFormat,
-  ExportSettings,
-  ExportT,
+import {
+  canExportColumnValues,
+  type ExportColumnChoice,
+  type ExportFormat,
+  type ExportSettings,
+  type ExportT,
 } from "../../utils/export-model";
 import { ViewSettingsPanel } from "./view-settings-panel";
 
@@ -127,7 +128,15 @@ export function ExportPanel({
     setSettings((current) => ({ ...current, ...patch }));
   const scope = selectedCount > 0 ? settings.scope : "view";
   const custom = settings.columns === "custom";
-  const noColumns = custom && !settings.columnIds?.length;
+  const allowed = columns.filter((column) =>
+    canExportColumnValues(column, settings.values)
+  );
+  const chosen = (settings.columnIds ?? []).filter((id) =>
+    allowed.some((column) => column.id === id)
+  );
+  const hasVisible = allowed.some((column) => column.visible);
+  const scopeHasColumns = settings.columns === "all" ? allowed.length > 0 : hasVisible;
+  const noColumns = custom ? chosen.length === 0 : !scopeHasColumns;
 
   return (
     <StackMenuContent className="p-3" data-export-panel>
@@ -177,8 +186,8 @@ export function ExportPanel({
               }),
             after: custom ? (
               <ExportColumnList
-                chosen={settings.columnIds ?? []}
-                columns={columns}
+                chosen={chosen}
+                columns={allowed}
                 hintId={`${id}-hint`}
                 label={label}
                 onChange={(columnIds) => update({ columnIds })}
@@ -208,6 +217,7 @@ export function ExportPanel({
             value={settings.fileName}
           />
         </div>
+        {!custom && noColumns ? <p id={`${id}-hint`}>{label("columnsEmpty")}</p> : null}
         <Button
           aria-describedby={noColumns ? `${id}-hint` : undefined}
           className="w-full"

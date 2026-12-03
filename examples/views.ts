@@ -177,6 +177,7 @@ export const viewsRows = [
   category: String(category),
   status: String(status),
   price: Number(price),
+  priceCurrency: "EUR",
   progress: (Number(price) % 100) / 100,
   dueDate: String(dueDate),
   site: place(SITES[String(id)] ?? ""),
@@ -193,7 +194,7 @@ const options = (values: string[]) =>
   values.map((value) => ({ value, label: value }));
 
 export const viewsColumns = [
-  { id: "name", header: "Name", type: "text" as const },
+  { id: "name", header: "Name", type: "text" as const, enableRawExport: false },
   {
     id: "category",
     header: "Category",
@@ -212,9 +213,11 @@ export const viewsColumns = [
     id: "price",
     header: "Price",
     type: "number" as const,
-    numberFormat: { currency: "EUR", locale: "en-US" },
-    spreadsheetNumberFormat:
-      '[>=1000000]0.0,," M€";[>=1000]0.0," K€";#,##0.00" €"',
+    numberFormat: {
+      currencyColumn: "priceCurrency",
+      locale: "en-US",
+      currency: "EUR",
+    },
   },
   {
     id: "progress",

@@ -502,6 +502,7 @@ const exportColumn = (column: ColumnDefinition): ExportColumn => ({
   options: column.options,
   numberFormat: column.numberFormat as ExportColumn["numberFormat"],
   spreadsheetNumberFormat: column.spreadsheetNumberFormat,
+  enableRawExport: column.enableRawExport,
   dateDisplayPreset: column.dateDisplayPreset,
   dateFormat: column.dateFormat,
   timeZone: column.timeZone,
@@ -515,7 +516,7 @@ const exportableDefinitions = computed(() => context.config.columns.definitions.
 const exportChoices = computed((): ExportColumnChoice[] => {
   const visible = new Set(exportColumns(exportableDefinitions.value, context.state.visibility.value, context.state.order.value).map((column) => column.id));
   return exportColumns(exportableDefinitions.value, {}, context.state.order.value)
-    .map((column) => ({ id: column.id, header: column.header, visible: visible.has(column.id) }));
+    .map((column) => ({ id: column.id, header: column.header, visible: visible.has(column.id), enableRawExport: column.enableRawExport }));
 });
 // The active saved view names the file, as in React.
 const exportDefaultName = (): string =>

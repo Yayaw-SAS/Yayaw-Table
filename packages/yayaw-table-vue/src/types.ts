@@ -188,6 +188,8 @@ export interface ColumnDefinition<TData extends TableRecord = TableRecord> {
    * Connect destinations (`columns`) or connector mappings. Default true.
    */
   enableExport?: boolean;
+  /** Set to false to omit this column from raw downloads only. */
+  enableRawExport?: boolean;
   /** Native cell display format for spreadsheet exports. */
   spreadsheetNumberFormat?: import("./spreadsheet-format").SpreadsheetNumberFormat;
   /** Allow the native column menu to change this column's pinned position. */

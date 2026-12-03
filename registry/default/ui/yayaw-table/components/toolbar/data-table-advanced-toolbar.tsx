@@ -1823,6 +1823,7 @@ export function DataTableAdvancedToolbar<TData>({
             options: (column as { options?: unknown }).options,
             numberFormat: column.numberFormat,
             spreadsheetNumberFormat: column.spreadsheetNumberFormat,
+            enableRawExport: column.enableRawExport,
             dateDisplayPreset: column.dateDisplayPreset,
             dateFormat: column.dateFormat,
             timeZone: column.timeZone,
@@ -1837,18 +1838,21 @@ export function DataTableAdvancedToolbar<TData>({
   // The Export screen's columns: the exportable ones in display order.
   const exportChoices = useMemo((): ExportColumnChoice[] => {
     const visible = new Set(csvExportColumns.map((column) => column.id));
+    const definitions =
+      tableConfig.columns.definitions.filter(isExportableColumn);
+    const rawExcluded = new Set(
+      definitions
+        .filter((column) => column.enableRawExport === false)
+        .map((column) => column.id)
+    );
     return buildCsvExportColumns({
-      columnDefinitions: tableConfig.columns.definitions
-        .filter(isExportableColumn)
-        .map((definition) => ({
-          header: definition.header,
-          id: definition.id,
-        })),
+      columnDefinitions: definitions.map(({ header, id }) => ({ header, id })),
       columnOrder: normalizedColumnOrder,
     }).map((column) => ({
       id: column.id,
       header: column.label,
       visible: visible.has(column.id),
+      enableRawExport: !rawExcluded.has(column.id),
     }));
   }, [
     csvExportColumns,

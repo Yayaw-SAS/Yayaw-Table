@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Download } from "lucide-vue-next";
 import { computed, ref, useId } from "vue";
-import type { ExportColumnChoice, ExportFormat, ExportSettings, ExportT } from "../../export-model";
+import { canExportColumnValues, type ExportColumnChoice, type ExportFormat, type ExportSettings, type ExportT } from "../../export-model";
 import TableCheckbox from "../controls/TableCheckbox.vue";
 import ViewSettingsPanel from "../controls/ViewSettingsPanel.vue";
 
@@ -29,8 +29,13 @@ const settings = ref<ExportSettings>({
 });
 const scope = computed(() => (props.selectedCount > 0 ? settings.value.scope : "view"));
 const custom = computed(() => settings.value.columns === "custom");
-const chosen = computed(() => new Set(settings.value.columnIds));
-const noColumns = computed(() => custom.value && chosen.value.size === 0);
+const allowed = computed(() => props.columns.filter(column => canExportColumnValues(column, settings.value.values)));
+const chosen = computed(() => new Set(allowed.value.filter(column => settings.value.columnIds?.includes(column.id)).map(column => column.id)));
+const noColumns = computed(() => {
+  if (custom.value) return chosen.value.size === 0;
+  if (settings.value.columns === "all") return allowed.value.length === 0;
+  return !allowed.value.some(column => column.visible);
+});
 // The checklist keeps the display order whatever the order of the clicks.
 const toggle = (columnId: string, on: boolean): void => {
   settings.value.columnIds = props.columns
@@ -93,12 +98,12 @@ const fields = computed(() => [
           <legend class="yayaw-sr-only">{{ label("columnsChoice") }}</legend>
           <div class="yayaw-export-columns-actions">
             <button type="button" class="yayaw-button yayaw-button-outline"
-              @click="settings.columnIds = columns.map((column) => column.id)">{{ label("columnsSelectAll") }}</button>
+              @click="settings.columnIds = allowed.map((column) => column.id)">{{ label("columnsSelectAll") }}</button>
             <button type="button" class="yayaw-button yayaw-button-outline" @click="settings.columnIds = []">
               {{ label("columnsSelectNone") }}
             </button>
           </div>
-          <label v-for="column in columns" :key="column.id" class="yayaw-settings-choice">
+          <label v-for="column in allowed" :key="column.id" class="yayaw-settings-choice">
             <TableCheckbox :model-value="chosen.has(column.id)" :label="column.header"
               @update:model-value="toggle(column.id, $event)" /><span>{{ column.header }}</span>
           </label>
@@ -109,6 +114,7 @@ const fields = computed(() => [
         <label :for="id">{{ label("fileName") }}</label>
         <input :id="id" v-model="settings.fileName" class="yayaw-input" />
       </div>
+      <p v-if="!custom && noColumns" :id="hintId">{{ label("columnsEmpty") }}</p>
       <button type="button" class="yayaw-button yayaw-export-run" :disabled="busy || noColumns" :aria-busy="busy"
         :aria-describedby="noColumns ? hintId : undefined" @click="emit('export', { ...settings, scope })">
         <span v-if="busy" class="yayaw-spinner" aria-hidden="true" />

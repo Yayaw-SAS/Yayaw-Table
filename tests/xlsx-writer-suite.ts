@@ -177,6 +177,25 @@ export function xlsxWriterSuite(
     assert.ok(sheet.includes('<c r="A3" t="inlineStr">'));
   });
 
+  test("writes different native currencies in one numeric column", () => {
+    const files = unzipStored(
+      writer.xlsxBytes({
+        headers: ["Fee"],
+        rows: [[5250], [7000], [25]],
+        cellNumberFormats: [
+          { 0: "#,##0.00 [$€]" },
+          undefined,
+          { 0: "#,##0 [$¥]" },
+        ],
+      }),
+      writer.crc32
+    );
+    const sheet = files.get("xl/worksheets/sheet1.xml") ?? "";
+    assert.ok(sheet.includes('<c r="A2" s="2"><v>5250</v></c>'));
+    assert.ok(sheet.includes('<c r="A3"><v>7000</v></c>'));
+    assert.ok(sheet.includes('<c r="A4" s="3"><v>25</v></c>'));
+  });
+
   test("returns an .xlsx Blob", () => {
     const file = writer.writeXlsx(matrix, { sheetName: "Projects" });
     assert.equal(file.type, writer.XLSX_MIME_TYPE);

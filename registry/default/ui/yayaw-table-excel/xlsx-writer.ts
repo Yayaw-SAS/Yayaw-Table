@@ -11,6 +11,7 @@
 export interface XlsxMatrix {
   headers: readonly string[];
   numberFormats?: readonly (string | undefined)[];
+  cellNumberFormats?: readonly (Readonly<Record<number, string>> | undefined)[];
   rows: readonly (readonly (string | number | boolean | null)[])[];
 }
 
@@ -114,7 +115,9 @@ function sheetXml(
       // The header row uses the bold style (1).
       const cells = line
         .map((value, column) => {
-          const format = matrix.numberFormats?.[column];
+          const format =
+            matrix.cellNumberFormats?.[rowIndex - 1]?.[column] ??
+            matrix.numberFormats?.[column];
           const numberStyle =
             typeof value === "number" && format
               ? styleIds.get(format)
@@ -257,6 +260,13 @@ export function xlsxBytes(
   for (const format of matrix.numberFormats ?? []) {
     if (format && !styleIds.has(format)) {
       styleIds.set(format, styleIds.size + FIRST_CUSTOM_STYLE);
+    }
+  }
+  for (const row of matrix.cellNumberFormats ?? []) {
+    for (const format of Object.values(row ?? {})) {
+      if (!styleIds.has(format)) {
+        styleIds.set(format, styleIds.size + FIRST_CUSTOM_STYLE);
+      }
     }
   }
   const files: [string, string][] = [

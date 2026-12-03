@@ -14,7 +14,12 @@ import {
   resolveDataType,
   TOO_MANY_ROWS_MESSAGE,
 } from "./table-contracts";
-import type { ColumnDateFormat, NumberFormatConfig } from "./value-format";
+import {
+  type ColumnDateFormat,
+  excelNumberPattern,
+  type NumberFormatConfig,
+  rowNumberFormat,
+} from "./value-format";
 
 export type ExportFormat = "csv" | "xlsx" | "pdf";
 export type ExportScope = "view" | "selection";
@@ -45,6 +50,8 @@ export interface ExportColumn {
   options?: unknown;
   numberFormat?: NumberFormatConfig;
   spreadsheetNumberFormat?: SpreadsheetNumberFormat;
+  /** Omit this column in raw downloads. */
+  enableRawExport?: boolean;
   dateDisplayPreset?: ColumnDateFormat["preset"];
   dateFormat?: string;
   timeZone?: string;
@@ -67,6 +74,8 @@ export interface ExportMatrix {
   rows: ExportCell[][];
   /** Native Excel number format codes, in exported column order. */
   numberFormats?: (string | undefined)[];
+  /** Per-cell Excel number format overrides, indexed by data row and column. */
+  cellNumberFormats?: (Record<number, string> | undefined)[];
   /**
    * Per row and column, whether the cell was written from a number (even as
    * displayed): CSV leaves such cells as they are.
@@ -76,6 +85,7 @@ export interface ExportMatrix {
 
 /** A column of the Export screen's "Choose columns" list. */
 export interface ExportColumnChoice {
+  enableRawExport?: boolean;
   id: string;
   header: string;
   /** Shown in the table: checked at first. */
@@ -325,6 +335,31 @@ function rawCell(value: unknown, column: ExportColumn): ExportCell {
   return Array.isArray(value) ? value.join(", ") : JSON.stringify(value);
 }
 
+function nativeExcelCell(
+  value: unknown,
+  column: ExportColumn,
+  row: Record<string, unknown>,
+  explicit: string | undefined,
+  locale?: string
+): { value: ExportCell; pattern?: string } | undefined {
+  const type = resolveDataType(column.type, row, column.typeKey);
+  if (hasOptions(column) || !(type === "number" || explicit)) {
+    return;
+  }
+  const number = spreadsheetNumber(value, type);
+  if (number === undefined) {
+    return typeof value === "string" ? { value } : undefined;
+  }
+  const config = rowNumberFormat(column.numberFormat, row);
+  return {
+    value: number,
+    pattern:
+      !explicit && config
+        ? excelNumberPattern(number, config, locale)
+        : undefined,
+  };
+}
+
 /**
  * Header and values, in column order, as displayed or as stored. Yes/no
  * values read with `labels` (the locale's built-in ones by default).
@@ -345,36 +380,38 @@ export function exportMatrix(
   }
 ): ExportMatrix {
   const format = { locale, t: labels };
-  const numberFormats =
-    formatted && exportFormat === "xlsx"
-      ? columns.map((column) =>
-          spreadsheetNumberPattern(column.spreadsheetNumberFormat, "excel")
-        )
-      : undefined;
+  const nativeExcel = formatted && exportFormat === "xlsx";
+  const numberFormats = nativeExcel
+    ? columns.map((column) =>
+        spreadsheetNumberPattern(column.spreadsheetNumberFormat, "excel")
+      )
+    : undefined;
+  const cellNumberFormats: (Record<number, string> | undefined)[] = [];
+  const values = rows.map((row, rowIndex) =>
+    columns.map((column, index) => {
+      const value = cellValue(row, column);
+      if (!formatted) {
+        return rawCell(value, column);
+      }
+      const native = nativeExcel
+        ? nativeExcelCell(value, column, row, numberFormats?.[index], locale)
+        : undefined;
+      if (native) {
+        if (native.pattern) {
+          const overrides = cellNumberFormats[rowIndex] ?? {};
+          overrides[index] = native.pattern;
+          cellNumberFormats[rowIndex] = overrides;
+        }
+        return native.value;
+      }
+      return formattedCell(value, column, format, row);
+    })
+  );
   return {
     headers: columns.map((column) => column.header),
+    rows: values,
     ...(numberFormats?.some(Boolean) ? { numberFormats } : {}),
-    rows: rows.map((row) =>
-      columns.map((column, index) => {
-        const value = cellValue(row, column);
-        if (!formatted) {
-          return rawCell(value, column);
-        }
-        if (numberFormats?.[index] && !hasOptions(column)) {
-          const number = spreadsheetNumber(
-            value,
-            resolveDataType(column.type, row, column.typeKey)
-          );
-          if (number !== undefined) {
-            return number;
-          }
-          if (typeof value === "string") {
-            return value;
-          }
-        }
-        return formattedCell(value, column, format, row);
-      })
-    ),
+    ...(cellNumberFormats.length ? { cellNumberFormats } : {}),
     // Option labels are text, even for numbers; raw places are coordinates.
     numeric: rows.map((row) =>
       columns.map((column) =>
@@ -506,7 +543,7 @@ export interface ExportFileRequest {
 
 /** A column as `actions.exportFile` receives it: only the fields it sets. */
 export type ExportRequestColumn = Pick<ExportColumn, "id" | "header"> &
-  Partial<Omit<ExportColumn, "id" | "header" | "value">>;
+  Partial<Omit<ExportColumn, "id" | "header" | "value" | "enableRawExport">>;
 
 const exportRequestColumn = (column: ExportColumn): ExportRequestColumn => {
   const { id, header, type, typeKey, options } = column;
@@ -592,21 +629,33 @@ export function availableExportFormats(
   return offered.filter((format) => !allowed || allowed.has(format));
 }
 
+export function canExportColumnValues(
+  column: { enableRawExport?: boolean },
+  values?: ExportSettings["values"]
+): boolean {
+  return values !== "raw" || column.enableRawExport !== false;
+}
+
 /** The columns an export writes: visible, all, or the chosen ones in order. */
 export function exportedColumns(
-  settings: Pick<ExportSettings, "columns" | "columnIds">,
+  settings: Pick<ExportSettings, "columns" | "columnIds"> &
+    Partial<Pick<ExportSettings, "values">>,
   {
     allColumns,
     visibleColumns,
   }: Pick<ExportRuntime, "allColumns" | "visibleColumns">
 ): ExportColumn[] {
+  const allowed = (column: ExportColumn) =>
+    canExportColumnValues(column, settings.values);
   if (settings.columns === "all") {
-    return allColumns;
+    return allColumns.filter(allowed);
   }
   if (settings.columns !== "custom") {
-    return visibleColumns;
+    return visibleColumns.filter(allowed);
   }
-  const byId = new Map(allColumns.map((column) => [column.id, column]));
+  const byId = new Map(
+    allColumns.filter(allowed).map((column) => [column.id, column])
+  );
   return (settings.columnIds ?? []).flatMap((id) => byId.get(id) ?? []);
 }
 
@@ -655,6 +704,9 @@ export async function runExport(runtime: ExportRuntime): Promise<void> {
   const columns = exportedColumns(settings, runtime);
   const fileName = exportFileName(settings);
   const labels = runtime.labels ?? exportLabels(runtime.locale);
+  if (columns.length === 0) {
+    throw new Error(labels("columnsEmpty"));
+  }
   if (runtime.exportFile) {
     const result = await runtime.exportFile({
       format: settings.format,
