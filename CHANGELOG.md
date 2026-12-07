@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.47.5
+
+### Patch Changes
+
+- ef41782: Keep bulk action buttons fixed and show their labels after 150 ms of pointer hover. Keep clicks and keyboard focus immediate.
+
 ## 3.47.4
 
 ### Patch Changes
