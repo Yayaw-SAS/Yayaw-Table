@@ -31,8 +31,8 @@
   ],
   "meta": {
     "registryUrl": "https://table.yayaw.app/r/yayaw-table-connector-notion.json",
-    "version": "3.48.0",
-    "versionedRegistryUrl": "https://table.yayaw.app/r/v3.48.0/yayaw-table-connector-notion.json"
+    "version": "3.48.1",
+    "versionedRegistryUrl": "https://table.yayaw.app/r/v3.48.1/yayaw-table-connector-notion.json"
   },
   "type": "registry:lib"
 }

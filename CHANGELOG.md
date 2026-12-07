@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.48.1
+
+### Patch Changes
+
+- 229ace0: Center the fallback icon for missing or broken images in Vue table cells.
+
 ## 3.48.0
 
 ### Minor Changes
