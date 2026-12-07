@@ -10,6 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useDataTable } from "../../../hooks/use-data-table";
 import {
+  useLocale,
   useTableActions,
   useTranslations,
 } from "../../../providers/table-provider";
@@ -25,6 +26,7 @@ import {
   MANUAL_ORDER_SORT_ID,
   manualOrderSorting,
 } from "../../../utils/manual-order";
+import { sortByLabel } from "../../../utils/table-contracts";
 import { translateWithFallback } from "../../filters/i18n-utils";
 
 export interface TableSortMenuProps {
@@ -85,6 +87,7 @@ export function TableSortMenu({
   tableType,
 }: TableSortMenuProps) {
   const { t } = useTranslations();
+  const locale = useLocale();
   const stackMenu = useStackMenu();
 
   // Get table configuration to access column headers with translations
@@ -127,9 +130,12 @@ export function TableSortMenu({
     ...sorting.flatMap((sort) =>
       sortableColumns.filter((column) => column.id === sort.id)
     ),
-    ...sortableColumns.filter(
-      (column) => !sorting.some((sort) => sort.id === column.id)
-    ),
+    ...sortByLabel(
+      sortableColumns,
+      columnLabel,
+      locale,
+      config?.table?.fieldChoiceOrder
+    ).filter((column) => !sorting.some((sort) => sort.id === column.id)),
   ];
 
   return (

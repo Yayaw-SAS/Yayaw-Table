@@ -1,5 +1,13 @@
 # React and Vue parity
 
+## Alphabetical field choices
+
+Filter, sort, grouping and visibility-only pickers alphabetize choices in the
+table locale when more than 12 choices are available. Hosts can set
+`table.fieldChoiceOrder` to a different threshold, `"alphabetical"` or
+`"configured"`. The threshold applies before searching. Reorderable lists
+follow the column order, and active rules retain their priority.
+
 ## Spreadsheet number formats
 
 Both editions support a column's `spreadsheetNumberFormat` as a native format

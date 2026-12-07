@@ -56,7 +56,7 @@ import ConnectorPanel from "./ConnectorPanel.vue";
 import ImportPanel from "./ImportPanel.vue";
 import { importColumnsFrom, importLabels, isImportEnabled } from "../../import-flow";
 import { existingLookupFromRows, type ImportAdapters } from "../../import-model";
-import { fetchAllContractRows, viewSettingsBadgeCount } from "../../table-contracts";
+import { fetchAllContractRows, sortByLabel, viewSettingsBadgeCount } from "../../table-contracts";
 import {
   type ConnectorViewColumn,
   connectorColumnFormats,
@@ -194,6 +194,9 @@ const dataColumns = computed(() =>
     (column) => column.id !== "select" && column.type !== "actions"
   )
 );
+const byHeader = <T extends { header: string }>(columns: readonly T[]) =>
+  sortByLabel(columns, (column) => column.header, context.locale, context.config.table.fieldChoiceOrder);
+const visibilityChoices = computed(() => byHeader(dataColumns.value));
 const filterableColumns = computed(() =>
   dataColumns.value.filter((column) => column.enableFiltering !== false)
 );
@@ -204,6 +207,8 @@ const sortableColumns = computed(() =>
 const groupableColumns = computed(() =>
   dataColumns.value.filter((column) => column.enableGrouping !== false)
 );
+const sortChoices = computed(() => byHeader(sortableColumns.value).map(({ id, header }) => ({ value: id, label: header })));
+const groupChoices = computed(() => byHeader(groupableColumns.value).map(({ id, header }) => ({ value: id, label: header })));
 const visibleColumnCount = computed(
   () =>
     dataColumns.value.filter(
@@ -389,9 +394,9 @@ const toolbarDateColumn = computed(() => {
   const column = id ? dataColumns.value.find((item) => item.id === id) : undefined;
   return props.enableAdvancedFilters && column?.type === "date" && column.enableFiltering !== false ? column : undefined;
 });
-const panelFilterColumns = computed(() => filterableColumns.value.filter(column =>
+const panelFilterColumns = computed(() => byHeader(filterableColumns.value.filter(column =>
   Boolean(column.filterRenderer) || (compact.value && quickFilterIds.value.has(column.id))
-));
+)));
 const FilterContent = defineComponent({ props: { node: { type: null as unknown as PropType<VNodeChild> } }, setup: props => () => props.node });
 const setColumnFilter = (columnId: string, value: unknown): void => {
   const otherFilters = context.state.filters.value.filter(
@@ -927,7 +932,7 @@ const viewResetInToolbar = computed(() => context.config.table.viewResetPlacemen
               @update:model-value="(density) => (context.state.density.value = density as TableDensity)" />
             <div v-else-if="optionsView === 'columns'" class="yayaw-options-content">
               <label
-                v-for="column in dataColumns"
+                v-for="column in visibilityChoices"
                 :key="column.id"
                 class="yayaw-checkbox-label yayaw-options-check"
               >
@@ -985,7 +990,7 @@ const viewResetInToolbar = computed(() => context.config.table.viewResetPlacemen
                 :key="`${sort.id}-${index}`"
                 class="yayaw-options-rule"
               >
-                <TableSelect :model-value="sort.id" :label="`${translate('sort', 'Sort')} ${index + 1}`" hide-label :options="sortableColumns.map(column => ({ value: column.id, label: column.header }))" @update:model-value="updateSortColumn(index, $event)" />
+                <TableSelect :model-value="sort.id" :label="`${translate('sort', 'Sort')} ${index + 1}`" hide-label :options="sortChoices" @update:model-value="updateSortColumn(index, $event)" />
                 <button
                   type="button"
                   class="yayaw-button yayaw-button-outline"
@@ -1026,7 +1031,7 @@ const viewResetInToolbar = computed(() => context.config.table.viewResetPlacemen
                 :key="`${columnId}-${index}`"
                 class="yayaw-options-rule"
               >
-                <TableSelect :model-value="columnId" :label="`${translate('group', 'Group')} ${index + 1}`" hide-label :options="groupableColumns.map(column => ({ value: column.id, label: column.header }))" @update:model-value="updateGrouping(index, $event)" />
+                <TableSelect :model-value="columnId" :label="`${translate('group', 'Group')} ${index + 1}`" hide-label :options="groupChoices" @update:model-value="updateGrouping(index, $event)" />
                 <button
                   type="button"
                   class="yayaw-icon-button"

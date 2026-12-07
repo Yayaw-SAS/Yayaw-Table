@@ -18,6 +18,7 @@ import {
   filterOperatorNeedsValue,
   filterRuleSummary,
 } from "../../../utils/filter-menu";
+import { sortByLabel } from "../../../utils/table-contracts";
 import { FILTER_POPOVER } from "./filter-chip";
 import { FilterValueEditor } from "./filter-value-editor";
 
@@ -31,6 +32,12 @@ const SELECT =
  */
 export function AdvancedFilterEditor({ menu }: { menu: FilterMenu }) {
   const { text } = menu;
+  const properties = sortByLabel(
+    menu.columns,
+    (column) => column.header,
+    menu.locale,
+    menu.fieldChoiceOrder
+  );
   const typeOf = (rule: AdvancedFilterModel) =>
     menu.column(rule.columnId)?.type ?? "text";
   const changeColumn = (rule: AdvancedFilterModel, columnId: string) => {
@@ -173,7 +180,7 @@ export function AdvancedFilterEditor({ menu }: { menu: FilterMenu }) {
                   {rule.columnId}
                 </option>
               )}
-              {menu.columns.map((item) => (
+              {properties.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.header}
                 </option>

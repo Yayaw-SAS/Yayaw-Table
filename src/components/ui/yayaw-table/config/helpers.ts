@@ -5,6 +5,7 @@ import {
   resolveDisplayModes,
 } from "../utils/display-modes";
 import type { RecordPresentationConfig } from "../utils/record-presentation";
+import type { FieldChoiceOrder } from "../utils/table-contracts";
 import type { ActionAppearanceConfig } from "../utils/table-contracts";
 /**
  * Helper functions for defining and working with table configurations
@@ -795,6 +796,8 @@ export interface TableBehaviorConfig
    * Enable the column drag-and-drop feature and its controls.
    */
   enableColumnDnd?: boolean;
+  /** Order for field choosers. A number sorts lists longer than that threshold (default 12). */
+  fieldChoiceOrder?: FieldChoiceOrder;
 
   /**
    * Enable drag and drop for columns

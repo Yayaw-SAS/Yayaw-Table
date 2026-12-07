@@ -32,7 +32,8 @@ import { useDataTable } from "../../../hooks/use-data-table";
 import { useTableConfig } from "../../../hooks/use-table-config";
 import { useTableUIConfig } from "../../../hooks/use-table-ui-config";
 import { useTableUrlState } from "../../../hooks/use-table-url-state";
-import { useTranslations } from "../../../providers/table-provider";
+import { useLocale, useTranslations } from "../../../providers/table-provider";
+import { sortByLabel } from "../../../utils/table-contracts";
 import { resolveColumnOrder } from "../../../utils/table-view-state";
 import { useColumnDnd } from "../../columns/hooks/use-column-dnd";
 
@@ -174,8 +175,7 @@ const SortableItem = ({
   column,
   isVisible,
   onToggle,
-  tableId: _tableId,
-  featureEnabled,
+  dragEnabled,
 }: {
   column: {
     canSort?: boolean;
@@ -185,8 +185,7 @@ const SortableItem = ({
   };
   isVisible: boolean;
   onToggle: () => void;
-  tableId: string;
-  featureEnabled: boolean;
+  dragEnabled: boolean;
 }) => {
   // Utiliser le hook useSortable de dnd-kit
   const {
@@ -199,10 +198,6 @@ const SortableItem = ({
   } = useSortable({
     id: column.id,
   });
-
-  // Respect the column drag enabled state for this table
-  const [isDragEnabled] = useAtom(columnDragEnabledAtom(_tableId));
-  const effectiveDragEnabled = featureEnabled && isDragEnabled;
 
   // Style pour l'animation du glisser-déposer
   const style = {
@@ -219,7 +214,7 @@ const SortableItem = ({
     >
       {/* Grip icon rendu draggable */}
       <div className="px-2">
-        {effectiveDragEnabled ? (
+        {dragEnabled ? (
           <div
             className="cursor-grab touch-none active:cursor-grabbing"
             {...attributes}
@@ -271,6 +266,7 @@ export function TableColumnsMenu({
   tableType,
 }: TableColumnsMenuProps) {
   const { t } = useTranslations();
+  const locale = useLocale();
   const [globalTableId] = useAtom(tableIdAtom);
 
   // Get the table ID to use
@@ -281,8 +277,10 @@ export function TableColumnsMenu({
   const { columnsConfig: _columnsConfig, tableConfig: _tableConfig } =
     useTableUIConfig(effectiveTableId);
   const tableConfigRes = useTableConfig(effectiveTableType);
+  const [columnDragEnabled] = useAtom(columnDragEnabledAtom(effectiveTableId));
   const dndFeatureEnabled =
     tableConfigRes.config?.table?.enableColumnDnd !== false;
+  const dragEnabled = dndFeatureEnabled && columnDragEnabled;
 
   // Local state to force re-render when visibility changes
   const [visibilityVersion, setVisibilityVersion] = useState(0);
@@ -405,22 +403,34 @@ export function TableColumnsMenu({
     [orderedColumnIds]
   );
 
-  // Split columns into visible and hidden, respecting the order
-  const { hiddenColumns, visibleColumns } = useMemo(() => {
-    // Filtrer d'abord les colonnes visibles et cachées
-    const visible = hideableColumns.filter(
-      (col) => currentVisibility[col.id] !== false
-    );
-    const hidden = hideableColumns.filter(
-      (col) => currentVisibility[col.id] === false
-    );
+  const fieldChoiceOrder = tableConfigRes.config?.table?.fieldChoiceOrder;
 
-    // Puis trier chaque groupe selon l'ordre des colonnes
+  // Reorderable lists reflect table order. Visibility-only lists are field choices.
+  const { hiddenColumns, visibleColumns } = useMemo(() => {
+    const columns = dragEnabled
+      ? sortColumnsByOrder(hideableColumns)
+      : sortByLabel(
+          hideableColumns,
+          (column) => column.label,
+          locale,
+          fieldChoiceOrder
+        );
     return {
-      hiddenColumns: sortColumnsByOrder(hidden),
-      visibleColumns: sortColumnsByOrder(visible),
+      hiddenColumns: columns.filter(
+        (column) => currentVisibility[column.id] === false
+      ),
+      visibleColumns: columns.filter(
+        (column) => currentVisibility[column.id] !== false
+      ),
     };
-  }, [hideableColumns, currentVisibility, sortColumnsByOrder]);
+  }, [
+    hideableColumns,
+    currentVisibility,
+    sortColumnsByOrder,
+    dragEnabled,
+    locale,
+    fieldChoiceOrder,
+  ]);
 
   // Handle direct column order change
   const handleColumnOrderChange = useCallback(
@@ -680,11 +690,10 @@ export function TableColumnsMenu({
               {visibleColumns.map((column) => (
                 <SortableItem
                   column={column}
-                  featureEnabled={dndFeatureEnabled}
+                  dragEnabled={dragEnabled}
                   isVisible={true}
                   key={`${column.id}-${visibilityVersion}-visible`}
                   onToggle={() => handleToggleColumnVisibility(column.id)}
-                  tableId={effectiveTableId}
                 />
               ))}
             </div>
@@ -717,11 +726,10 @@ export function TableColumnsMenu({
                 {hiddenColumns.map((column) => (
                   <SortableItem
                     column={column}
-                    featureEnabled={dndFeatureEnabled}
+                    dragEnabled={dragEnabled}
                     isVisible={false}
                     key={`${column.id}-${visibilityVersion}-hidden`}
                     onToggle={() => handleToggleColumnVisibility(column.id)}
-                    tableId={effectiveTableId}
                   />
                 ))}
               </div>

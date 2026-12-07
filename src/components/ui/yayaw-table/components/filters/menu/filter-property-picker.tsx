@@ -16,6 +16,7 @@ import {
   filterPropertyCounts,
   type FilterMenuType,
 } from "../../../utils/filter-menu";
+import { sortByLabel } from "../../../utils/table-contracts";
 
 const ICONS: Record<FilterMenuType, typeof Type> = {
   text: Type,
@@ -45,7 +46,12 @@ export function FilterPropertyPicker({
   const [query, setQuery] = useState("");
   const counts = filterPropertyCounts(menu.rules);
   const search = query.trim().toLocaleLowerCase();
-  const visible = menu.columns.filter(
+  const visible = sortByLabel(
+    menu.columns,
+    (column) => column.header,
+    menu.locale,
+    menu.fieldChoiceOrder
+  ).filter(
     (column) => !search || column.header.toLocaleLowerCase().includes(search)
   );
   return (

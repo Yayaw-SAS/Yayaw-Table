@@ -4,6 +4,8 @@ import { computed, onMounted, ref } from "vue";
 import { useTableContext } from "../../context";
 import { filterMenuText, filterPropertyCounts, type FilterMenuTextKey, type FilterMenuType } from "../../filter-menu";
 
+import { sortByLabel } from "../../table-contracts";
+
 /** The properties a new filter can use, searchable; "Add advanced filter" below. */
 withDefaults(defineProps<{ advanced?: boolean }>(), { advanced: true });
 const emit = defineEmits<{ pick: [columnId: string]; advanced: [] }>();
@@ -18,7 +20,12 @@ const text = (key: FilterMenuTextKey): string => filterMenuText(key, context.loc
 const query = ref("");
 const visible = computed(() => {
   const search = query.value.trim().toLocaleLowerCase();
-  return menu.columns.value.filter((column) => !search || column.header.toLocaleLowerCase().includes(search));
+  return sortByLabel(
+    menu.columns.value,
+    (column) => column.header,
+    context.locale,
+    context.config.table.fieldChoiceOrder,
+  ).filter((column) => !search || column.header.toLocaleLowerCase().includes(search));
 });
 const ICONS: Record<FilterMenuType, unknown> = {
   text: Type, number: Hash, date: Calendar, select: CircleDot, multiSelect: Tags, boolean: CircleDot, location: MapPin,

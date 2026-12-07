@@ -48,7 +48,7 @@ import type {
 } from "../types/toolbar-types";
 import type { NumberFormatConfig } from "../utils/number-format";
 import type { RecordPresentationConfig } from "../utils/record-presentation";
-import { isTableDensity } from "../utils/table-contracts";
+import { type FieldChoiceOrder, isTableDensity } from "../utils/table-contracts";
 import { useTableTranslations } from "./use-table-translations";
 
 export interface TableCatalogueColumnConfig extends ColumnDefinition {
@@ -197,6 +197,7 @@ export interface TableCatalogueTableConfig
   enableViews?: boolean;
   /** Gate for column DnD feature and UI */
   enableColumnDnd?: boolean;
+  fieldChoiceOrder?: FieldChoiceOrder;
   enableColumnDragDropByDefault?: boolean;
   enableColumnResizing?: boolean;
   enableMultiRowSelection?: boolean;
@@ -485,6 +486,7 @@ function resolveTableBehaviorConfig(
     groupingMaxRows: mergedConfig.groupingMaxRows,
     enableViews: mergedConfig.enableViews !== false,
     enableColumnDnd: mergedConfig.enableColumnDnd ?? true,
+    fieldChoiceOrder: mergedConfig.fieldChoiceOrder,
     enableColumnDragDropByDefault: mergedConfig.enableColumnDragDropByDefault,
     enableColumnResizing: Boolean(mergedConfig.enableColumnResizing),
     enableMultiRowSelection: mergedConfig.enableMultiRowSelection,

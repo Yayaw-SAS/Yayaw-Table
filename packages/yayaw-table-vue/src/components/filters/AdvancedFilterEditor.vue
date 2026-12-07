@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ChevronDown, Plus, Trash2, X } from "lucide-vue-next";
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from "reka-ui";
+import { computed } from "vue";
 import { useTableContext } from "../../context";
 import {
   changeFilterOperator,
@@ -12,6 +13,7 @@ import {
   filterOperatorNeedsValue,
   filterRuleSummary,
 } from "../../filter-menu";
+import { sortByLabel } from "../../table-contracts";
 import type { AdvancedFilter, AdvancedFilterOperator } from "../../types";
 import FilterValueEditor from "./FilterValueEditor.vue";
 
@@ -22,6 +24,7 @@ import FilterValueEditor from "./FilterValueEditor.vue";
  */
 const context = useTableContext();
 const menu = context.filterMenu;
+const properties = computed(() => sortByLabel(menu.columns.value, (column) => column.header, context.locale, context.config.table.fieldChoiceOrder));
 const translate = (key: string): string | undefined => {
   const value = context.translations.value[key];
   return typeof value === "string" ? value : undefined;
@@ -72,7 +75,7 @@ const join = (event: Event): void => menu.setJoin((event.target as HTMLSelectEle
       <span v-else class="yayaw-advanced-join">{{ context.state.advancedFilters.value.joinOperator === 'or' ? text('or') : text('and') }}</span>
       <select class="yayaw-select" :value="rule.columnId" :aria-label="text('property')" @change="changeColumn(rule, $event)">
         <option v-if="!columnOf(rule)" :value="rule.columnId" disabled>{{ rule.columnId }}</option>
-        <option v-for="column in menu.columns.value" :key="column.id" :value="column.id">{{ column.header }}</option>
+        <option v-for="column in properties" :key="column.id" :value="column.id">{{ column.header }}</option>
       </select>
       <select v-if="!menu.isFolderColumn(columnOf(rule))" class="yayaw-select" :value="rule.operator" :aria-label="text('operator')" @change="changeOperator(rule, $event)">
         <option v-for="operator in filterMenuOperators(typeOf(rule), rule.operator, columnOf(rule)?.filterOperators)" :key="operator" :value="operator">{{ filterOperatorLabel(typeOf(rule), operator, context.locale, translate) }}</option>
