@@ -2482,6 +2482,10 @@
   width: var(--yayaw-density-control);
   height: var(--yayaw-density-control);
 }
+/* The empty image keeps its icon centered: `display: block` above beat the placeholder's flex box. */
+.yayaw-data-grid .yayaw-image-placeholder {
+  display: flex;
+}
 .yayaw-data-grid .yayaw-inline-editor {
   min-height: var(--yayaw-density-control);
   padding-block: 0;

@@ -65,9 +65,23 @@ test("broken image cells keep their fallback without a preview trigger", async (
     route.fulfill({ contentType: "image/png", body: "not an image" })
   );
   await page.goto("/?example=products");
-  await expect(
-    page.getByRole("row").filter({ hasText: "Workspace Pro" })
-  ).toBeVisible();
+  const row = page.getByRole("row").filter({ hasText: "Workspace Pro" });
+  await expect(row).toBeVisible();
   await expect(page.locator("[data-image-preview-trigger]")).toHaveCount(0);
+  const icon = row.locator('[data-column-id="image"] svg');
+  await expect(icon).toBeVisible();
+  const offset = await icon.evaluate((element) => {
+    const parent = element.parentElement?.getBoundingClientRect();
+    const glyph = element.getBoundingClientRect();
+    if (!parent) {
+      throw new Error("The placeholder must contain the fallback icon");
+    }
+    return {
+      x: Math.abs(glyph.x + glyph.width / 2 - (parent.x + parent.width / 2)),
+      y: Math.abs(glyph.y + glyph.height / 2 - (parent.y + parent.height / 2)),
+    };
+  });
+  expect(offset.x).toBeLessThan(1);
+  expect(offset.y).toBeLessThan(1);
   await expect(page.locator("[data-image-preview]")).toHaveCount(0);
 });
