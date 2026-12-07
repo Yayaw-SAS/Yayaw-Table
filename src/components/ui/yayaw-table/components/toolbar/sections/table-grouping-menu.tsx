@@ -5,7 +5,8 @@ import { useMemo } from "react";
 import { StackMenuContent, StackMenuView } from "@/components/ui/custom/stack-menu";
 import { useTableConfig } from "../../../hooks/use-table-config";
 import { useTableUrlState } from "../../../hooks/use-table-url-state";
-import { useTranslations } from "../../../providers/table-provider";
+import { useLocale, useTranslations } from "../../../providers/table-provider";
+import { sortByLabel } from "../../../utils/table-contracts";
 import { GroupPicker } from "./group-picker";
 
 export interface TableGroupingMenuProps {
@@ -38,6 +39,7 @@ export function TableGroupingMenu({
   const { config } = useTableConfig(tableType || _tableId);
 
   // Get groupable columns with types from config
+  const locale = useLocale();
   const groupableColumns = useMemo(() => {
     // Exclude system/action columns and those that explicitly disable grouping
     const filteredColumns = columns.filter(
@@ -62,11 +64,12 @@ export function TableGroupingMenu({
     <StackMenuView name="group">
       <StackMenuContent>
         <GroupPicker
-          columns={groupableColumns.map((c) => ({
-            id: c.id,
-            label: c.label,
-            type: c.type || "text",
-          }))}
+          columns={sortByLabel(
+            groupableColumns,
+            (column) => column.label,
+            locale,
+            config.table.fieldChoiceOrder
+          )}
           grouping={grouping as string[]}
           maxGroups={maxGroups}
           onChange={(next) => setGrouping(next as typeof grouping)}

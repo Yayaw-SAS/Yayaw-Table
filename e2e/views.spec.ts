@@ -6,6 +6,8 @@ const DISPLAY_PARAM = "views-display";
 const SETTINGS = "View settings";
 const FILTERS = /^filters?/i;
 const SORT = /^sort/i;
+const FIELD_LABELS = /^(Category|Name|Price|Status)$/;
+const VISIBILITY_SETTINGS = /^(columns|properties)/i;
 const DENSITY = /density/i;
 const NAME_HEADER = /^\s*Name\s*$/;
 const ALPHA_TITLE = /^Alpha launch$/;
@@ -165,6 +167,82 @@ test("a display mode the table does not offer falls back to the default", async 
   await page.goto(`${EXAMPLE}&${DISPLAY_PARAM}=gantt`);
   await expect(page.getByText("Alpha launch").first()).toBeVisible();
   await expectMode(page, MODE.table);
+});
+
+test("field pickers sort labels without reordering table columns", async ({
+  page,
+}) => {
+  const columnOrder = ["status", "name", "category"];
+  await page.addInitScript(() => {
+    localStorage.setItem("views-column-drag-enabled", "false");
+  });
+  await page.goto(
+    `${EXAMPLE}&${ORDER_PARAM}=${encodeURIComponent(JSON.stringify(columnOrder))}`
+  );
+  await expect.poll(() => leadColumns(page)).toEqual(columnOrder);
+
+  await page.locator("[data-filter-chip-add]").click();
+  await expect(
+    page
+      .locator("[data-filter-property-picker] [data-filter-property] span")
+      .filter({ hasText: FIELD_LABELS })
+  ).toHaveText(["Category", "Name", "Price", "Status"]);
+  await page.locator("[data-filter-add-advanced]").click();
+  await expect(
+    page
+      .locator("[data-advanced-rule] select")
+      .first()
+      .locator("option")
+      .filter({ hasText: FIELD_LABELS })
+  ).toHaveText(["Category", "Name", "Price", "Status"]);
+  await page.goto(page.url());
+
+  const settings = await openViewMenu(page);
+  await settings.getByRole("button", { name: VISIBILITY_SETTINGS }).click();
+  await expect(page.getByRole("dialog").getByText(FIELD_LABELS)).toHaveText([
+    "Category",
+    "Name",
+    "Price",
+    "Status",
+  ]);
+  await expect.poll(() => leadColumns(page)).toEqual(columnOrder);
+});
+
+test("sort field choices retain the priority of active sorts", async ({
+  page,
+}, testInfo) => {
+  const sorting = [
+    { id: "price", desc: false },
+    { id: "status", desc: true },
+  ];
+  await page.goto(
+    `${EXAMPLE}&views-sort=${encodeURIComponent(JSON.stringify(sorting))}`
+  );
+  const settings = await openViewMenu(page);
+  await settings.getByRole("button", { name: SORT }).click();
+
+  if (testInfo.project.name === "vue") {
+    const first = page.getByRole("combobox", { name: "Sort 1" });
+    await expect(first).toHaveText("Price");
+    await expect(page.getByRole("combobox", { name: "Sort 2" })).toHaveText(
+      "Status"
+    );
+    await first.click();
+    await expect(page.getByRole("option", { name: FIELD_LABELS })).toHaveText([
+      "Category",
+      "Name",
+      "Price",
+      "Status",
+    ]);
+  } else {
+    await expect(page.getByRole("dialog").getByText(FIELD_LABELS)).toHaveText([
+      "Price",
+      "Status",
+      "Category",
+      "Name",
+    ]);
+  }
+  expect(JSON.parse(urlParam(page, "views-sort") ?? "[]")).toEqual(sorting);
 });
 
 test("a link naming only a saved view opens it with its settings", async ({

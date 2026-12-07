@@ -52,6 +52,7 @@ export interface FilterMenuColumnDef extends FilterMenuColumn {
  * date periods share it through the table's atoms.
  */
 export interface FilterMenu {
+  fieldChoiceOrder?: import("../utils/table-contracts").FieldChoiceOrder;
   /** Columns the menu offers, in the table's order. */
   columns: FilterMenuColumnDef[];
   column: (id: string) => FilterMenuColumnDef | undefined;
@@ -346,6 +347,7 @@ export function useFilterMenu({
   };
   return {
     rememberOptions,
+    fieldChoiceOrder: config.table.fieldChoiceOrder,
     columns,
     column,
     rules,

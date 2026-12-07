@@ -28,7 +28,11 @@ import type { TableDisplayMode as RegisteredDisplayMode } from "./display-modes"
 
 export type TableDisplayMode = RegisteredDisplayMode;
 
-import type { ActionAppearanceConfig, TableDensity } from "./table-contracts";
+import type {
+  ActionAppearanceConfig,
+  FieldChoiceOrder,
+  TableDensity,
+} from "./table-contracts";
 
 export type {
   ActionAppearance,
@@ -468,6 +472,8 @@ export interface TableBehaviorConfig<TData extends TableRecord = TableRecord>
   defaultPageSize: number;
   /** Enable the column drag-and-drop feature and its controls. */
   enableColumnDnd?: boolean;
+  /** Order for field choosers. A number sorts lists longer than that threshold (default 12). */
+  fieldChoiceOrder?: FieldChoiceOrder;
   /** Initial column drag-and-drop preference when no saved preference exists. */
   enableColumnDragDropByDefault: boolean;
   /** Enable interactive column resizing and persist widths in views. */

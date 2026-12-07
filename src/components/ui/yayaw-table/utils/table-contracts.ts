@@ -17,6 +17,29 @@ import {
   parseDateValue,
 } from "./value-format";
 
+/** A numeric threshold alphabetizes lists strictly longer than the given size. */
+export type FieldChoiceOrder = "configured" | "alphabetical" | number;
+
+/** Sort independent choices by their displayed label without changing the source order. */
+export function sortByLabel<T>(
+  choices: readonly T[],
+  label: (choice: T) => string,
+  locale?: string,
+  order: FieldChoiceOrder = 12
+): T[] {
+  if (
+    order === "configured" ||
+    (typeof order === "number" && choices.length <= order)
+  ) {
+    return [...choices];
+  }
+  const { compare } = new Intl.Collator(locale || undefined, {
+    numeric: true,
+    sensitivity: "base",
+  });
+  return [...choices].sort((a, b) => compare(label(a), label(b)));
+}
+
 const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 export type ContractRecord = Record<string, unknown>;
 export type ContractColumnSizing = Record<string, number>;

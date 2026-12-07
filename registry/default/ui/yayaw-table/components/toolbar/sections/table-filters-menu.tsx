@@ -2,9 +2,11 @@
 
 import { useFilterMenu } from "../../../hooks/use-filter-menu";
 import { useTableConfig } from "../../../hooks/use-table-config";
+import { useLocale } from "../../../providers/table-provider";
 import type { ColumnFiltersState } from "../../../tanstack";
 import type { ColumnsFilterConfig } from "../../../types/filter-types";
 import { StackMenuContent, StackMenuView } from "../../../ui-custom/stack-menu";
+import { sortByLabel } from "../../../utils/table-contracts";
 import { FilterPropertyPicker } from "../../filters/menu/filter-property-picker";
 
 /**
@@ -60,29 +62,33 @@ export function TableFiltersMenu({
   onDone,
 }: TableFiltersMenuProps) {
   const { config } = useTableConfig(tableType);
-  const customFilters = config.columns.definitions
-    .filter(
+  const locale = useLocale();
+  const customFilters = sortByLabel(
+    config.columns.definitions.filter(
       (column) => column.enableFiltering !== false && column.filterRenderer
-    )
-    .map((column) => (
-      <div key={column.id}>
-        {column.filterRenderer?.({
-          value: columnFilters.find((filter) => filter.id === column.id)?.value,
-          onChange: (value) => {
-            const rest = columnFilters.filter(
-              (filter) => filter.id !== column.id
-            );
-            setColumnFilters(
-              value === undefined ||
-                value === "" ||
-                (Array.isArray(value) && !value.length)
-                ? rest
-                : [...rest, { id: column.id, value }]
-            );
-          },
-        })}
-      </div>
-    ));
+    ),
+    (column) => column.header,
+    locale,
+    config.table.fieldChoiceOrder
+  ).map((column) => (
+    <div key={column.id}>
+      {column.filterRenderer?.({
+        value: columnFilters.find((filter) => filter.id === column.id)?.value,
+        onChange: (value) => {
+          const rest = columnFilters.filter(
+            (filter) => filter.id !== column.id
+          );
+          setColumnFilters(
+            value === undefined ||
+              value === "" ||
+              (Array.isArray(value) && !value.length)
+              ? rest
+              : [...rest, { id: column.id, value }]
+          );
+        },
+      })}
+    </div>
+  ));
   return (
     <StackMenuView name="filters">
       <StackMenuContent>
