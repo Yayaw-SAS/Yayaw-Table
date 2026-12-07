@@ -1,5 +1,11 @@
 # React and Vue parity
 
+## Image placeholders in grid cells
+
+React and Vue center the fallback icon within the image cell when the source
+is missing or fails to load. Chromium checks the icon's position in both
+editions after an image fails to load.
+
 ## Display limits in saved views
 
 New saved charts default to 10 categories. Both editions report how many groups
