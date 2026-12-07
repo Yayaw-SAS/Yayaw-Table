@@ -407,10 +407,11 @@ export function TableColumnsMenu({
 
   // Reorderable lists reflect table order. Visibility-only lists are field choices.
   const { hiddenColumns, visibleColumns } = useMemo(() => {
+    const configuredColumns = sortColumnsByOrder(hideableColumns);
     const columns = dragEnabled
-      ? sortColumnsByOrder(hideableColumns)
+      ? configuredColumns
       : sortByLabel(
-          hideableColumns,
+          configuredColumns,
           (column) => column.label,
           locale,
           fieldChoiceOrder
