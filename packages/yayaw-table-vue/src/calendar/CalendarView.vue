@@ -49,7 +49,6 @@ const LAYOUT_LABELS: Record<CalendarLayout, string> = {
   list: "List",
 };
 const LAYOUTS = Object.keys(LAYOUT_LABELS) as CalendarLayout[];
-const MAX_EVENTS_PER_DAY = 4;
 
 const label = (key: string, fallback: string): string =>
   props.context.translate(`calendar.${key}`, fallback);
@@ -194,7 +193,7 @@ const options = computed<CalendarOptions>(() => ({
   locale: props.context.locale.startsWith("fr") ? frLocale : props.context.locale,
   firstDay: settings.value.weekStartsOn,
   weekends: settings.value.showWeekends,
-  dayMaxEvents: MAX_EVENTS_PER_DAY,
+  dayMaxEvents: settings.value.eventsPerDay,
   events: events.value,
   eventClass: "yayaw-calendar-event",
   eventDrop: moveEvent,

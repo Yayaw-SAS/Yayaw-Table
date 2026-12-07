@@ -1267,6 +1267,10 @@ function ChartMessages({
   if (state.result?.truncated) {
     messages.push({ key: "truncated", text: label("truncated") });
   }
+  if (model?.categoryOverflow) {
+    const { count, grouped } = model.categoryOverflow;
+    messages.push({ key: "categoryOverflow", text: label(grouped ? "groupedCategories" : "omittedCategories", { count }) });
+  }
   if (!model && state.loading) {
     messages.push({ key: "loading", text: label("loading") });
   }

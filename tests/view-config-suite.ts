@@ -12,6 +12,7 @@ export type ViewConfigApi = Pick<
   | "canonicalViewConfig"
   | "copyJson"
   | "jsonPath"
+  | "newViewDisplayConfig"
   | "sanitizeViewConfig"
   | "VIEW_CONFIG_KEYS"
   | "VIEW_CONFIG_LIMITS"
@@ -403,6 +404,36 @@ function canonicalSuite(test: Test, api: ViewConfigApi) {
 }
 
 export function viewConfigSuite(test: Test, api: ViewConfigApi) {
+  test("seeds limits only for new views and keeps explicit settings", () => {
+    const original: ViewConfig.ViewConfig = { displayMode: "chart" };
+    assert.deepEqual(api.canonicalViewConfig(original), original);
+    assert.deepEqual(api.newViewDisplayConfig(original), {
+      ...original,
+      chart: { topN: 10 },
+    });
+    assert.deepEqual(
+      api.newViewDisplayConfig({ chart: { topN: 0 } }, "chart"),
+      { displayMode: "chart", chart: { topN: 0 } }
+    );
+    assert.deepEqual(
+      api.canonicalViewConfig(
+        api.newViewDisplayConfig({}, "kanban", {
+          kanban: { maxVisibleLanes: 12 },
+        })
+      ),
+      {
+        displayMode: "kanban",
+        kanban: { maxVisibleLanes: 12, cardsPerLane: 20, maxProperties: 5 },
+      }
+    );
+    assert.deepEqual(
+      api.canonicalViewConfig(api.newViewDisplayConfig({}, "calendar")),
+      {
+        displayMode: "calendar",
+        calendar: { maxProperties: 3 },
+      }
+    );
+  });
   knownSuite(test, api);
   strictSuite(test, api);
   copySuite(test, api);

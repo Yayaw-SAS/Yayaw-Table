@@ -5,6 +5,9 @@ const CHART = "/?example=views&views-display=chart";
 const SETTINGS_PARAM = "views-chart";
 const CHART_SETTINGS = /^chart settings/i;
 const SHOW_TABLE = "Show as table";
+const GROUPED_CATEGORIES = /categories grouped into Other/;
+const OMITTED_CATEGORIES = /additional categories omitted/;
+const CATEGORY_OVERFLOW = /grouped into Other|categories omitted/;
 const ACTIVE_THREE = /^Active\s*3$/;
 const DRAFT_TWO = /^Draft\s*2$/;
 const ARCHIVED_ONE = /^Archived\s*1$/;
@@ -181,4 +184,22 @@ test("the Projects over time view counts projects by due month", async ({
   await expect(page.locator("[data-chart-title]")).toHaveText("Count by Due");
   await page.getByRole("button", { name: SHOW_TABLE }).click();
   expect(await tableRows(page)).toEqual(["Sep 2026 6"]);
+});
+
+test("indicates grouped and omitted categories on the chart", async ({
+  page,
+}) => {
+  await page.goto(chartUrl({ xColumn: "category", metric: "count", topN: 1 }));
+  await expect(chart(page)).toContainText(GROUPED_CATEGORIES);
+  await page.goto(
+    chartUrl({
+      xColumn: "category",
+      metric: "avg",
+      metricColumn: "price",
+      topN: 1,
+    })
+  );
+  await expect(chart(page)).toContainText(OMITTED_CATEGORIES);
+  await page.goto(chartUrl({ xColumn: "category", topN: 0 }));
+  await expect(chart(page)).not.toContainText(CATEGORY_OVERFLOW);
 });

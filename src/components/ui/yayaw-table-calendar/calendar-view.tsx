@@ -57,7 +57,6 @@ const LAYOUT_LABELS: Record<CalendarLayout, string> = {
   list: "List",
 };
 const LAYOUTS = Object.keys(LAYOUT_LABELS) as CalendarLayout[];
-const MAX_EVENTS_PER_DAY = 4;
 
 /** The classic theme follows the host's shadcn tokens, light and dark. */
 const THEME_STYLE = {
@@ -419,7 +418,7 @@ export function CalendarView({
             );
             setTitle(info.view.title);
           }}
-          dayMaxEvents={MAX_EVENTS_PER_DAY}
+          dayMaxEvents={settings.eventsPerDay}
           eventClick={(info: EventClickInfo) => {
             info.jsEvent.preventDefault();
             const row = rowsById.get(info.event.id);

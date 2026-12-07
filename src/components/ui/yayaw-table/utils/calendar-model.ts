@@ -36,6 +36,10 @@ export interface CalendarViewSettings {
    * default). An empty list hides the fields a table default chose.
    */
   cardColumnIds?: string[];
+  /** Maximum extra fields on an event. Zero leaves all configured fields visible. */
+  maxProperties?: number;
+  /** Maximum events in a day cell before the overflow link. */
+  eventsPerDay?: number;
   /** Prefix each field line with its column label. */
   showCardLabels?: boolean;
   layout?: CalendarLayout;
@@ -52,6 +56,7 @@ export interface CalendarViewSettings {
 
 export const CALENDAR_DEFAULTS = {
   layout: "month",
+  eventsPerDay: 4,
   weekStartsOn: 1,
   showWeekends: true,
   allowDragUpdate: true,
@@ -66,6 +71,7 @@ type ResolvedCalendarSettings = CalendarViewSettings &
       | "allowCreate"
       | "allowDragUpdate"
       | "allowResize"
+      | "eventsPerDay"
       | "layout"
       | "showWeekends"
       | "weekStartsOn"
@@ -107,6 +113,25 @@ const MINUTES_PER_UNIT: Record<CalendarDurationUnit, number> = {
   days: MINUTES_PER_DAY,
 };
 
+function normalizeCalendarDisplayLimits(input: Record<string, unknown>) {
+  const limits: Pick<CalendarViewSettings, "maxProperties" | "eventsPerDay"> =
+    {};
+  for (const [key, minimum] of [
+    ["maxProperties", 0],
+    ["eventsPerDay", 1],
+  ] as const) {
+    const count = input[key];
+    if (
+      typeof count === "number" &&
+      Number.isSafeInteger(count) &&
+      count >= minimum
+    ) {
+      limits[key] = count;
+    }
+  }
+  return limits;
+}
+
 /** Keep only valid calendar settings; unknown or malformed values are dropped. */
 export function normalizeCalendarViewConfig(
   value: unknown
@@ -127,6 +152,7 @@ export function normalizeCalendarViewConfig(
       normalized[key] = input[key];
     }
   }
+  Object.assign(normalized, normalizeCalendarDisplayLimits(input));
   if (Array.isArray(input.cardColumnIds)) {
     normalized.cardColumnIds = [
       ...new Set(
@@ -234,15 +260,20 @@ function calendarFieldColumns(
   settings: CalendarViewSettings,
   columns: readonly FieldTextColumnWithId[] | undefined
 ): CalendarFieldColumn[] {
-  return (settings.cardColumnIds ?? []).flatMap((id): CalendarFieldColumn[] => {
-    if (!columns) {
-      return [{ id, label: id }];
+  const fields = (settings.cardColumnIds ?? []).flatMap(
+    (id): CalendarFieldColumn[] => {
+      if (!columns) {
+        return [{ id, label: id }];
+      }
+      const column = columns.find((item) => item.id === id);
+      return column && id !== settings.titleColumn
+        ? [{ id, label: column.header ?? id, column }]
+        : [];
     }
-    const column = columns.find((item) => item.id === id);
-    return column && id !== settings.titleColumn
-      ? [{ id, label: column.header ?? id, column }]
-      : [];
-  });
+  );
+  return settings.maxProperties
+    ? fields.slice(0, settings.maxProperties)
+    : fields;
 }
 
 /**

@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import KanbanLanePicker from "./KanbanLanePicker.vue";
 import ServerKanbanView from "./ServerKanbanView.vue";
 import { canMoveKanbanRows, isKanbanDragControl, kanbanKeyboardDirection, kanbanMovePatch } from "../../kanban-move";
 import { GripVertical } from "lucide-vue-next";
 import TableEmptyState from "../table/TableEmptyState.vue";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { useKanbanSettings } from "../../composables/use-kanban-settings";
 import { displayCellValue, imageSource } from "../../core";
 import type { ColumnDefinition, TableRecord } from "../../types";
@@ -18,6 +19,7 @@ import { resolveAvatarConfig } from "../../initials-avatar";
 import {
   arrangeKanbanLanes,
   kanbanLaneSettings,
+  limitKanbanLanes,
   mergeKanbanLanes,
 } from "../../kanban-lanes";
 
@@ -64,7 +66,19 @@ const lanes = computed(() =>
     )
   )
 );
-const groups = computed(() => lanes.value.visible);
+const limits = computed(() => ({...context.config.table.kanban, ...context.state.kanban.value}));
+const selectedLane = ref<string>();
+const laneWindow = computed(() => limitKanbanLanes(lanes.value.visible, limits.value.maxVisibleLanes, selectedLane.value));
+const groups = computed(() => laneWindow.value.visible);
+const laneCardLimits = ref(new Map<string, number>());
+watch([groupBy, () => limits.value.maxVisibleLanes, () => limits.value.cardsPerLane], () => {
+  laneCardLimits.value.clear();
+  selectedLane.value = undefined;
+});
+const cardLimit = (group: string) => limits.value.cardsPerLane ? (laneCardLimits.value.get(group) ?? limits.value.cardsPerLane) : undefined;
+const showMoreCards = (group: string) => {
+  laneCardLimits.value.set(group, (cardLimit(group) ?? 0) + (limits.value.cardsPerLane ?? 0));
+};
 const avatarConfig = computed(() =>
   resolveAvatarConfig(
     context.state.kanban.value.avatar ?? context.config.table.kanban?.avatar
@@ -82,10 +96,17 @@ const avatarSource = (row: TableRecord): string | undefined =>
 /** The card's title as read aloud: option labels, number and date formats. */
 const titleText = (row: TableRecord): string =>
   fieldText(value(row, titleColumn.value), column(titleColumn.value), context.locale, row);
-const rowsFor = (group: string): TableRecord[] =>
-  rows.value.filter(
-    (row) => groupValueKey(value(row, groupBy.value)) === group
-  );
+const rowsByGroup = computed(() => {
+  const groups = new Map<string, TableRecord[]>();
+  for (const row of rows.value) {
+    const key = groupValueKey(value(row, groupBy.value));
+    const group = groups.get(key);
+    if (group) group.push(row);
+    else groups.set(key, [row]);
+  }
+  return groups;
+});
+const rowsFor = (group: string): TableRecord[] => rowsByGroup.value.get(group) ?? [];
 const column = (id: string): ColumnDefinition | undefined =>
   context.config.columns.definitions.find((item) => item.id === id);
 const value = (row: TableRecord, id: string): unknown => {
@@ -207,12 +228,13 @@ const toggleSelection = (row: TableRecord, checked: boolean): void => {
   />
   <div v-else class="yayaw-card-view-shell">
 
+    <KanbanLanePicker :lanes="laneWindow.choices" :selected="laneWindow.selected" @change="selectedLane = $event" />
     <div class="yayaw-kanban" data-kanban-board="">
       <section v-for="group in groups" :key="group.value" class="yayaw-kanban-lane" :data-kanban-lane="group.value" @dragover.prevent @drop="drop(group.value)">
         <header><strong>{{ group.label }}</strong><span class="yayaw-count">{{ rowsFor(group.value).length }}</span></header>
         <div class="yayaw-kanban-cards">
           <article
-            v-for="row in rowsFor(group.value)"
+            v-for="row in rowsFor(group.value).slice(0, cardLimit(group.value))"
             :key="context.getRowId(row)"
             class="yayaw-card yayaw-kanban-card"
             :class="{ pending: pending === context.getRowId(row), 'drag-from-card': dragFromCard && canDragRow(row) }"
@@ -237,12 +259,15 @@ const toggleSelection = (row: TableRecord, checked: boolean): void => {
               </span>
             </div>
             <dl class="yayaw-card-properties" :class="{ labeled: showLabels }">
-              <template v-for="id in propertyIds.filter((item) => item !== titleColumn && item !== groupBy && (showLabels || !isBlankCardValue(value(row, item))))" :key="id">
+              <template v-for="id in propertyIds.filter((item) => item !== titleColumn && item !== groupBy && (showLabels || !isBlankCardValue(value(row, item)))).slice(0, limits.maxProperties || undefined)" :key="id">
                 <dt v-if="showLabels">{{ column(id)?.header ?? id }}</dt>
                 <dd :data-type="column(id)?.type"><CellRenderer :value="value(row, id)" :row="row" :column="column(id) ?? { id, header: id }" /></dd>
               </template>
             </dl>
           </article>
+          <button v-if="rowsFor(group.value).length > (cardLimit(group.value) ?? Infinity)" class="yayaw-button" type="button" @click="showMoreCards(group.value)">
+            {{ translate('kanbanLoadMore', 'Load more') }}
+          </button>
         </div>
       </section>
     </div>

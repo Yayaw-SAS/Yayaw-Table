@@ -2321,6 +2321,7 @@ export function DataTableAdvancedToolbar<TData>({
           {...viewManagerProps}
           compact={isMobile}
           defaultViewConfig={defaultViewConfig}
+          displayLimitDefaults={tableConfig.table}
           hostDefaultView={tableConfig.table.defaultView}
           tableId={tableId}
           tableType={tableType}

@@ -15,7 +15,8 @@ export interface ServerKanbanSource {
   rows: (
     group: string,
     cursor: string | null,
-    signal: AbortSignal
+    signal: AbortSignal,
+    pageSize?: number
   ) => Promise<ServerKanbanPage>;
   getRowId?: (row: Record<string, unknown>) => string;
   onActivate?: (row: Record<string, unknown>) => void;
@@ -43,10 +44,12 @@ export interface ServerKanbanState {
 /** Every publication is immutable; aborted or superseded reads cannot restore another scope. */
 export function createServerKanban(
   source: ServerKanbanSource,
-  publish: (state: ServerKanbanState) => void
+  publish: (state: ServerKanbanState) => void,
+  options?: { deferInitial?: boolean; pageSize?: number }
 ) {
   let state: ServerKanbanState = { lanes: [], loading: true };
   const controller = new AbortController();
+  const attempted = new Set<string>();
   const id =
     source.getRowId ?? ((row: Record<string, unknown>) => String(row.id));
   const emit = () => {
@@ -73,9 +76,17 @@ export function createServerKanban(
     ) {
       return;
     }
+    attempted.add(value);
     patch(value, { loading: true, error: undefined });
     try {
-      const page = await source.rows(value, lane.nextCursor, controller.signal);
+      const page = options?.pageSize
+        ? await source.rows(
+            value,
+            lane.nextCursor,
+            controller.signal,
+            options.pageSize
+          )
+        : await source.rows(value, lane.nextCursor, controller.signal);
       if (controller.signal.aborted) {
         return;
       }
@@ -102,7 +113,8 @@ export function createServerKanban(
     if (controller.signal.aborted) {
       return;
     }
-    state = { lanes: [], loading: true };
+    attempted.clear();
+    state = { ...state, lanes: [], loading: true, error: undefined };
     emit();
     try {
       const groups = await source.groups(controller.signal);
@@ -127,6 +139,9 @@ export function createServerKanban(
         })),
       };
       emit();
+      if (options?.deferInitial) {
+        return;
+      }
       await Promise.all(
         groups
           .filter((group) => group.totalCount > 0)
@@ -186,5 +201,19 @@ export function createServerKanban(
       emit();
     }
   };
-  return { load, loadLane, move, dispose: () => controller.abort() };
+  const ensureLane = (value: string) => {
+    if (
+      !attempted.has(value) &&
+      state.lanes.some((lane) => lane.value === value && lane.totalCount > 0)
+    ) {
+      return loadLane(value);
+    }
+  };
+  return {
+    load,
+    loadLane,
+    ensureLane,
+    move,
+    dispose: () => controller.abort(),
+  };
 }

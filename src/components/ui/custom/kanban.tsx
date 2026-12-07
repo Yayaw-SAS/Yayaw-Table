@@ -222,15 +222,20 @@ export type KanbanCardsProps<T extends KanbanItemProps = KanbanItemProps> =
   Omit<HTMLAttributes<HTMLDivElement>, "children" | "id"> & {
     children: (item: T) => ReactNode;
     id: string;
+    limit?: number;
   };
 
 export const KanbanCards = <T extends KanbanItemProps = KanbanItemProps>({
   children,
   className,
+  limit,
   ...props
 }: KanbanCardsProps<T>) => {
-  const { data } = useContext(KanbanContext) as KanbanContextProps<T>;
-  const filteredData = data.filter((item) => item.column === props.id);
+  const { activeCardId, data } = useContext(KanbanContext) as KanbanContextProps<T>;
+  const lane = data.filter((item) => item.column === props.id);
+  const filteredData = limit === undefined
+    ? lane
+    : lane.filter((item, index) => index < limit || item.id === activeCardId);
   const items = filteredData.map((item) => item.id);
 
   return (

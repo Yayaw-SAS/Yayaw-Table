@@ -38,15 +38,19 @@ import {
 } from "../utils/card-properties";
 import { resolveImageSource } from "../utils/image-source";
 import { resolveAvatarConfig } from "../utils/initials-avatar";
-import { arrangeKanbanLanes, kanbanLaneSettings } from "../utils/kanban-lanes";
+import {
+  arrangeKanbanLanes,
+  kanbanLaneSettings,
+  limitKanbanLanes,
+} from "../utils/kanban-lanes";
 import {
   emptyGroupLabel,
   fieldText,
   groupValueKey,
 } from "../utils/table-contracts";
 import { isBlankCardValue } from "../utils/value-format";
-
 import { type CardAvatar, RecordAvatar } from "./cells/initials-avatar";
+import { KanbanLanePicker } from "./kanban-lane-picker";
 import { ServerKanbanView } from "./server-kanban-view";
 
 const SYSTEM_COLUMN_IDS = new Set(["actions", "select"]);
@@ -195,7 +199,9 @@ export function createKanbanGroups<TData extends Record<string, unknown>>({
   return groups;
 }
 
-function createKanbanColumns(groups: KanbanGroup[]): DataTableKanbanColumn[] {
+function createKanbanColumns(
+  groups: readonly KanbanGroup[]
+): DataTableKanbanColumn[] {
   return groups.map((group) => ({
     id: group.id,
     label: group.label,
@@ -575,20 +581,35 @@ function LocalDataTableKanbanView<TData extends Record<string, unknown>>({
       arrangeKanbanLanes(groups, kanbanLaneSettings(config?.lanes, groupBy)),
     [config?.lanes, groupBy, groups]
   );
-  const kanbanColumns = useMemo(
-    () => createKanbanColumns(lanes.visible),
-    [lanes.visible]
+  const [selectedLane, setSelectedLane] = useState<string>();
+  const [laneCardLimits, setLaneCardLimits] = useState<Record<string, number>>(
+    {}
   );
-  // Cards of hidden lanes are not shown either.
+  const laneWindow = useMemo(
+    () =>
+      limitKanbanLanes(lanes.visible, config?.maxVisibleLanes, selectedLane),
+    [config?.maxVisibleLanes, lanes.visible, selectedLane]
+  );
+  const kanbanColumns = useMemo(
+    () => createKanbanColumns(laneWindow.visible),
+    [laneWindow.visible]
+  );
+  // Only build cards for lanes on the board.
   const shownRows = useMemo(() => {
-    if (lanes.hidden.length === 0) {
+    if (lanes.hidden.length === 0 && laneWindow.choices.length === 0) {
       return rows;
     }
-    const hidden = new Set(lanes.hidden.map((lane) => lane.value));
-    return rows.filter(
-      (row) => !hidden.has(groupValueKey(row.original[groupBy]))
+    const visible = new Set(kanbanColumns.map((lane) => lane.value));
+    return rows.filter((row) =>
+      visible.has(groupValueKey(row.original[groupBy]))
     );
-  }, [groupBy, lanes.hidden, rows]);
+  }, [
+    groupBy,
+    kanbanColumns,
+    laneWindow.choices.length,
+    lanes.hidden.length,
+    rows,
+  ]);
   const { t } = useTranslations();
   const hiddenLanesLabel = translatedOr(
     t,
@@ -718,6 +739,11 @@ function LocalDataTableKanbanView<TData extends Record<string, unknown>>({
       )}
       data-kanban-board=""
     >
+      <KanbanLanePicker
+        lanes={laneWindow.choices}
+        onChange={setSelectedLane}
+        selected={laneWindow.selected}
+      />
       <KanbanProvider<DataTableKanbanItem<TData>, DataTableKanbanColumn>
         className="min-h-[30rem] w-max auto-cols-[18rem] gap-3 p-3"
         columns={kanbanColumns}
@@ -725,66 +751,95 @@ function LocalDataTableKanbanView<TData extends Record<string, unknown>>({
         onDataChange={canDragUpdate ? setKanbanItems : undefined}
         onDragEnd={handleDragEnd}
       >
-        {(column) => (
-          <KanbanBoard
-            className="min-h-[28rem] w-[18rem] bg-muted/20"
-            data-kanban-lane={column.id}
-            id={column.id}
-            key={column.id}
-          >
-            <KanbanHeader className="flex h-11 items-center justify-between px-3 py-0">
-              <div className="min-w-0">
-                <h3 className="truncate font-medium text-sm">{column.label}</h3>
-              </div>
-              <span className="rounded-full bg-background px-2 py-0.5 text-muted-foreground text-xs">
-                {rowCountByColumnId.get(column.id) ?? 0}
-              </span>
-            </KanbanHeader>
-            <KanbanCards<DataTableKanbanItem<TData>> id={column.id}>
-              {(item) => {
-                const row = item.row;
-                const cells = row.getVisibleCells();
-                const titleCell = cells.find(
-                  (cell) => cell.column.id === resolvedTitleColumnId
-                );
-                const selectionCell = cells.find(
-                  (cell) => cell.column.id === "select"
-                );
-                const actionsCell = cells.find(
-                  (cell) => cell.column.id === "actions"
-                );
+        {(column) => {
+          const limit = config?.cardsPerLane
+            ? (laneCardLimits[column.id] ?? config.cardsPerLane)
+            : undefined;
+          return (
+            <KanbanBoard
+              className="min-h-[28rem] w-[18rem] bg-muted/20"
+              data-kanban-lane={column.id}
+              id={column.id}
+              key={column.id}
+            >
+              <KanbanHeader className="flex h-11 items-center justify-between px-3 py-0">
+                <div className="min-w-0">
+                  <h3 className="truncate font-medium text-sm">
+                    {column.label}
+                  </h3>
+                </div>
+                <span className="rounded-full bg-background px-2 py-0.5 text-muted-foreground text-xs">
+                  {rowCountByColumnId.get(column.id) ?? 0}
+                </span>
+              </KanbanHeader>
+              <KanbanCards<DataTableKanbanItem<TData>>
+                id={column.id}
+                limit={limit}
+              >
+                {(item) => {
+                  const row = item.row;
+                  const cells = row.getVisibleCells();
+                  const titleCell = cells.find(
+                    (cell) => cell.column.id === resolvedTitleColumnId
+                  );
+                  const selectionCell = cells.find(
+                    (cell) => cell.column.id === "select"
+                  );
+                  const actionsCell = cells.find(
+                    (cell) => cell.column.id === "actions"
+                  );
 
-                return (
-                  <DataTableKanbanCard
-                    actionsCell={actionsCell}
-                    avatar={avatarOf(row)}
-                    canDragUpdate={
-                      canDragUpdate && canMoveRecord?.(row.original) !== false
+                  return (
+                    <DataTableKanbanCard
+                      actionsCell={actionsCell}
+                      avatar={avatarOf(row)}
+                      canDragUpdate={
+                        canDragUpdate && canMoveRecord?.(row.original) !== false
+                      }
+                      columnDefinitionsById={columnDefinitionsById}
+                      columnId={item.column}
+                      dragFromCard={dragFromCard}
+                      isActive={isRowActive?.(row) ?? false}
+                      isClickable={isRowClickable?.(row) ?? false}
+                      key={row.id}
+                      onRowClick={onRowClick}
+                      propertyCells={getCardPropertyCells({
+                        cardColumnIds,
+                        groupBy,
+                        row,
+                        titleColumnId: resolvedTitleColumnId,
+                      }).slice(0, config?.maxProperties || undefined)}
+                      propertyLabels={propertyLabels}
+                      row={row}
+                      selectionCell={selectionCell}
+                      showCardLabels={showCardLabels}
+                      titleCell={titleCell}
+                    />
+                  );
+                }}
+              </KanbanCards>
+              {limit !== undefined &&
+                (rowCountByColumnId.get(column.id) ?? 0) > limit && (
+                  <button
+                    className="p-2 text-sm"
+                    onClick={() =>
+                      setLaneCardLimits((previous) => ({
+                        ...previous,
+                        [column.id]: limit + (config?.cardsPerLane ?? 0),
+                      }))
                     }
-                    columnDefinitionsById={columnDefinitionsById}
-                    columnId={item.column}
-                    dragFromCard={dragFromCard}
-                    isActive={isRowActive?.(row) ?? false}
-                    isClickable={isRowClickable?.(row) ?? false}
-                    key={row.id}
-                    onRowClick={onRowClick}
-                    propertyCells={getCardPropertyCells({
-                      cardColumnIds,
-                      groupBy,
-                      row,
-                      titleColumnId: resolvedTitleColumnId,
-                    })}
-                    propertyLabels={propertyLabels}
-                    row={row}
-                    selectionCell={selectionCell}
-                    showCardLabels={showCardLabels}
-                    titleCell={titleCell}
-                  />
-                );
-              }}
-            </KanbanCards>
-          </KanbanBoard>
-        )}
+                    type="button"
+                  >
+                    {translatedOr(
+                      t,
+                      "views.kanban.loadMore",
+                      locale.startsWith("fr") ? "Charger plus" : "Load more"
+                    )}
+                  </button>
+                )}
+            </KanbanBoard>
+          );
+        }}
       </KanbanProvider>
       {lanes.hidden.length > 0 ? (
         <p
@@ -802,21 +857,30 @@ function LocalDataTableKanbanView<TData extends Record<string, unknown>>({
 export function DataTableKanbanView<TData extends Record<string, unknown>>(
   props: DataTableKanbanViewProps<TData>
 ) {
-  if (props.config?.server) {
+  const config = props.config;
+  const laneSettingsKey = JSON.stringify([
+    props.groupBy,
+    config?.maxVisibleLanes,
+    config?.cardsPerLane,
+  ]);
+  if (config?.server) {
     return (
       <ServerKanbanView
-        avatar={props.config.avatar}
+        avatar={config.avatar}
         canMoveRow={props.canMoveRecord}
+        cardsPerLane={config.cardsPerLane}
         columns={props.columnDefinitions}
-        dragFromCard={props.config.dragFromCard}
-        key={props.config.server.queryKey}
-        lanes={kanbanLaneSettings(props.config.lanes, props.groupBy)}
+        dragFromCard={config.dragFromCard}
+        key={JSON.stringify([config.server.queryKey, laneSettingsKey])}
+        lanes={kanbanLaneSettings(config.lanes, props.groupBy)}
+        maxProperties={config.maxProperties}
+        maxVisibleLanes={config.maxVisibleLanes}
         onMoveRow={props.onMoveRecord}
-        propertyIds={props.cardColumnIds ?? props.config.cardColumnIds ?? []}
-        source={props.config.server}
-        titleColumn={props.titleColumnId ?? props.config.titleColumn}
+        propertyIds={props.cardColumnIds ?? config.cardColumnIds ?? []}
+        source={config.server}
+        titleColumn={props.titleColumnId ?? config.titleColumn}
       />
     );
   }
-  return <LocalDataTableKanbanView {...props} />;
+  return <LocalDataTableKanbanView {...props} key={laneSettingsKey} />;
 }

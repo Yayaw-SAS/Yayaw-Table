@@ -18,7 +18,10 @@ import {
 } from "./display-modes";
 import { normalizeGalleryViewConfig } from "./gallery-view-state";
 import { normalizeAvatarOption } from "./initials-avatar";
-import { normalizeKanbanLanes } from "./kanban-lanes";
+import {
+  normalizeKanbanDisplayLimits,
+  normalizeKanbanLanes,
+} from "./kanban-lanes";
 import {
   isTableDensity,
   normalizeColumnSizing,
@@ -104,7 +107,8 @@ function normalizeKanbanViewConfig(
     return;
   }
 
-  const normalized: NonNullable<TableViewConfig["kanban"]> = {};
+  const normalized: NonNullable<TableViewConfig["kanban"]> =
+    normalizeKanbanDisplayLimits({ ...config });
   const titleColumn = config.titleColumn?.trim();
   const cardColumnIds = normalizeColumnIds(config.cardColumnIds);
 

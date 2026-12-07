@@ -753,6 +753,11 @@
           "target": "components/ui/yayaw-table/components/index.ts"
         },
         {
+          "path": "registry/default/ui/yayaw-table/components/kanban-lane-picker.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/kanban-lane-picker.tsx"
+        },
+        {
           "path": "registry/default/ui/yayaw-table/components/kanban-view.tsx",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/components/kanban-view.tsx"

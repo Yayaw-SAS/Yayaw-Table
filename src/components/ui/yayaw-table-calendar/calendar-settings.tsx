@@ -12,6 +12,8 @@ import {
   resolveCalendarSettings,
 } from "@/src/components/ui/yayaw-table/utils/calendar-model";
 
+import { viewLimitOptions } from "@/src/components/ui/yayaw-table/utils/table-contracts";
+
 const NONE = "";
 const COLOR_TYPES = new Set(["select", "multiSelect", "text", "boolean"]);
 const DURATION_TYPES = new Set(["number", "text"]);
@@ -50,6 +52,7 @@ export function CalendarSettings({
 }: {
   context: DisplayModeSettingsContext;
 }) {
+  const { locale } = context;
   const label = (key: string, fallback: string) =>
     context.translate(`views.calendar.${key}`, fallback);
   const view = context.settings as CalendarViewSettings;
@@ -151,6 +154,20 @@ export function CalendarSettings({
           onChange: (value) => update({ colorColumn: value || undefined }),
         },
         {
+      id: "maxProperties",
+      label: label("maxProperties", locale.startsWith("fr") ? "Champs par événement" : "Fields per event"),
+      value: String(active.maxProperties ?? 0),
+      options: viewLimitOptions([0, 1, 2, 3, 5], active.maxProperties ?? 0, label("allFields", locale.startsWith("fr") ? "Tous" : "All")),
+      onChange: (value: string) => update({ maxProperties: Number(value) }),
+    },
+    {
+      id: "eventsPerDay",
+      label: label("eventsPerDay", locale.startsWith("fr") ? "Événements par jour" : "Events per day"),
+      value: String(active.eventsPerDay),
+      options: viewLimitOptions([2, 3, 4, 6, 8], active.eventsPerDay),
+      onChange: (value: string) => update({ eventsPerDay: Number(value) }),
+    },
+    {
           id: "layout",
           label: label("layout", "Layout"),
           value: active.layout,

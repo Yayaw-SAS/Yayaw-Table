@@ -16,6 +16,59 @@ export interface KanbanLaneSettings {
   hidden?: string[];
 }
 
+/** Display limits shared by table defaults and saved Kanban views. Zero means all. */
+export interface KanbanDisplayLimits {
+  maxVisibleLanes?: number;
+  cardsPerLane?: number;
+  maxProperties?: number;
+}
+
+export function normalizeKanbanDisplayLimits(
+  input: Record<string, unknown>
+): KanbanDisplayLimits {
+  const limits: KanbanDisplayLimits = {};
+  for (const key of [
+    "maxVisibleLanes",
+    "cardsPerLane",
+    "maxProperties",
+  ] as const) {
+    const limit = input[key];
+    if (
+      typeof limit === "number" &&
+      Number.isSafeInteger(limit) &&
+      limit >= 0
+    ) {
+      limits[key] = limit;
+    }
+  }
+  return limits;
+}
+
+/** Keep other statuses reachable without mounting their cards. */
+export function limitKanbanLanes<TLane extends { value: string }>(
+  lanes: readonly TLane[],
+  limit: number | undefined,
+  selected: string | undefined
+) {
+  if (
+    !(limit && Number.isSafeInteger(limit)) ||
+    limit < 1 ||
+    lanes.length <= limit
+  ) {
+    return { visible: lanes, choices: [] };
+  }
+  const choices = lanes.slice(limit - 1);
+  const last = choices.find((lane) => lane.value === selected) ?? choices[0];
+  if (!last) {
+    return { visible: lanes, choices: [] };
+  }
+  return {
+    visible: [...lanes.slice(0, limit - 1), last],
+    choices,
+    selected: last.value,
+  };
+}
+
 /** Lane settings by grouping column id: each column keeps its own lanes. */
 export type KanbanLanes = Record<string, KanbanLaneSettings>;
 

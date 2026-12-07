@@ -28,6 +28,7 @@ import {
   emptyGroupLabel,
   fieldText,
   groupValueKey,
+  viewLimitOptions,
 } from "../../utils/table-contracts";
 import { TableTooltip } from "../../utils/table-tooltip";
 import { KanbanLaneSettingsEditor } from "./kanban-lane-settings";
@@ -220,6 +221,12 @@ export function TableKanbanGroupingMenu({
       lanes: withKanbanLaneSettings(kanbanParam.lanes, activeGroupBy, settings),
     });
 
+  const french = locale.startsWith("fr");
+  const limitFields = [
+    { id: "maxVisibleLanes", en: "Visible lanes", fr: "Colonnes visibles", choices: [0, 4, 6, 8, 12, 16] },
+    { id: "cardsPerLane", en: "Cards per lane", fr: "Cartes par colonne", choices: [0, 10, 20, 50] },
+    { id: "maxProperties", en: "Fields per card", fr: "Champs par carte", choices: [0, 3, 5, 8] },
+  ] as const;
   if (!enabled || displayModeParam !== "kanban" || columns.length === 0) {
     return null;
   }
@@ -260,6 +267,16 @@ export function TableKanbanGroupingMenu({
                 .map((column) => ({ value: column.id, label: column.label })),
               onChange: (titleColumn) => updateKanban({ titleColumn }),
             },
+            ...limitFields.map(({ id, en, fr, choices }) => {
+              const value = kanbanParam[id] ?? defaultConfig?.[id] ?? 0;
+              return {
+                id,
+                label: translatedOr(t, `views.kanban.${id}`, french ? fr : en),
+                value: String(value),
+                options: viewLimitOptions(choices, value, french ? "Tout" : "All"),
+                onChange: (next: string) => updateKanban({ [id]: Number(next) }),
+              };
+            }),
           ]}
           properties={{
             label: t("views.kanban.properties"),

@@ -11,6 +11,7 @@ import type {
   FormLayoutBlock,
   FormLayoutRuntime,
 } from "./form-layout";
+import type { KanbanDisplayLimits } from "./kanban-lanes";
 import type {
   TableGalleryMediaConfig,
   TableGalleryPreviewSize,
@@ -268,7 +269,7 @@ export interface TableKanbanGroupConfig {
   label?: string;
 }
 
-export interface TableKanbanConfig {
+export interface TableKanbanConfig extends KanbanDisplayLimits {
   /** Optional remote board with independent lane pagination. Moves use the table update action. */
   server?: import("./server-kanban").ServerKanbanSource;
   groupBy?: string;
@@ -300,7 +301,7 @@ export type TableListViewConfig = import("./list-view").ListViewSettings;
 
 export type TableListConfig = TableListViewConfig;
 
-export interface TableKanbanViewConfig {
+export interface TableKanbanViewConfig extends KanbanDisplayLimits {
   groupBy?: string;
   titleColumn?: string;
   cardColumnIds?: string[];

@@ -10,6 +10,7 @@ export function kanbanLanesSuite(
     | "arrangeKanbanLanes"
     | "kanbanLaneCandidates"
     | "kanbanLaneSettings"
+    | "limitKanbanLanes"
     | "mergeKanbanLanes"
     | "moveKanbanLane"
     | "normalizeKanbanLanes"
@@ -18,6 +19,29 @@ export function kanbanLanesSuite(
   >,
   views: Pick<typeof ViewConfig, "canonicalViewConfig" | "sanitizeViewConfig">
 ) {
+  test("keeps optional statuses reachable within a fixed lane window", () => {
+    const groups = ["a", "b", "c", "d", ""].map((value) => ({ value }));
+    const arranged = lanes.arrangeKanbanLanes(groups, { hidden: ["b"] });
+    const first = lanes.limitKanbanLanes(arranged.visible, 2, undefined);
+    assert.deepEqual(
+      first.visible.map(({ value }) => value),
+      ["a", "c"]
+    );
+    assert.deepEqual(
+      first.choices.map(({ value }) => value),
+      ["c", "d", ""]
+    );
+    const selected = lanes.limitKanbanLanes(arranged.visible, 2, "");
+    assert.deepEqual(
+      selected.visible.map(({ value }) => value),
+      ["a", ""]
+    );
+    assert.deepEqual(
+      lanes.limitKanbanLanes(arranged.visible, 0, "").visible,
+      arranged.visible
+    );
+  });
+
   test("keeps well-formed lane settings by grouping column", () => {
     assert.deepEqual(
       lanes.normalizeKanbanLanes({

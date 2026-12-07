@@ -3,6 +3,7 @@ import { test } from "./fixtures/test";
 
 const EXAMPLE = "/?example=views";
 const DISPLAY_PARAM = "views-display";
+const ADDITIONAL_LANES = /Additional lanes/;
 const SETTINGS = "View settings";
 const FILTERS = /^filters?/i;
 const SORT = /^sort/i;
@@ -651,4 +652,33 @@ test("the create form keeps a compact footer under its fields", async ({
   await expect(save).toBeVisible();
   const box = await save.boundingBox();
   expect(box?.height ?? 0).toBeLessThan(60);
+});
+
+test("keeps Kanban statuses reachable and reveals more cards on demand", async ({
+  page,
+}) => {
+  const limits = encodeURIComponent(
+    JSON.stringify({ maxVisibleLanes: 2, cardsPerLane: 1 })
+  );
+  await page.goto(`${EXAMPLE}&${DISPLAY_PARAM}=kanban&views-kanban=${limits}`);
+  const board = page.locator("[data-kanban-board]");
+  const lanes = board.locator("[data-kanban-lane]");
+  const extra = page.getByRole("combobox", { name: ADDITIONAL_LANES });
+  await expect(lanes).toHaveCount(2);
+  const choices = await extra.locator("option").allTextContents();
+  expect(choices.length).toBeGreaterThan(1);
+  await page
+    .getByRole("searchbox", { name: "Find a lane" })
+    .fill(choices.at(-1) ?? "");
+  await expect(extra.locator("option")).toHaveCount(2);
+  await extra.selectOption({ label: choices.at(-1) });
+  await expect(board).toContainText(choices.at(-1) ?? "");
+  await expect(lanes).toHaveCount(2);
+  const laneWithMoreCards = lanes
+    .filter({ has: page.getByRole("button", { name: "Load more" }) })
+    .first();
+  const cards = laneWithMoreCards.locator("[data-row-id]");
+  await expect(cards).toHaveCount(1);
+  await laneWithMoreCards.getByRole("button", { name: "Load more" }).click();
+  await expect(cards).toHaveCount(2);
 });

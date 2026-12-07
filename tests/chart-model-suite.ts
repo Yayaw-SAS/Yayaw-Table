@@ -271,10 +271,9 @@ export function chartModelSuite(
         colors: "palette",
       }
     );
-    assert.equal(
-      chart.normalizeChartViewConfig({ topN: 0, type: "pie" }),
-      undefined
-    );
+    assert.deepEqual(chart.normalizeChartViewConfig({ topN: 0, type: "pie" }), {
+      topN: 0,
+    });
     assert.equal(chart.normalizeChartViewConfig([]), undefined);
     assert.deepEqual(modes.normalizeModeConfig("chart", { type: "line" }), {
       type: "line",
@@ -704,6 +703,7 @@ export function chartModelSuite(
       ["Other", 64],
     ]);
     assert.equal(top.categories.at(-1)?.other, true);
+    assert.deepEqual(top.categoryOverflow, { count: 2, grouped: true });
     const averages = model({
       metric: "avg",
       metricColumn: "price",
@@ -714,6 +714,14 @@ export function chartModelSuite(
       totals(averages).map(([label]) => label),
       ["Hardware", "Service"]
     );
+    assert.deepEqual(averages.categoryOverflow, { count: 2, grouped: false });
+  });
+
+  test("reports omitted dates without rolling them into a synthetic period", () => {
+    const dates = model({ xColumn: "due", bucket: "day", topN: 2 });
+    assert.equal(dates.categories.length, 2);
+    assert.ok(!dates.categories.some((category) => category.other));
+    assert.equal(dates.categoryOverflow?.grouped, false);
   });
 
   test("formats values with the metric column's number format", () => {
@@ -1531,9 +1539,14 @@ export function chartModelSuite(
       xColumn: "category",
       metric: "sum",
       metricColumn: "price",
-      topN: 1,
     } as const;
-    // Option order by default; top N does not cut a funnel.
+    // Option order by default; an explicit limit preserves the first stages.
+    const limited = model({ ...view, topN: 2 });
+    assert.deepEqual(
+      limited.stages?.map((stage) => stage.label),
+      ["Software", "Hardware"]
+    );
+    assert.deepEqual(limited.categoryOverflow, { count: 2, grouped: false });
     assert.deepEqual(
       model(view).stages?.map((stage) => stage.label),
       ["Software", "Hardware", "Service", "Other"]
@@ -1800,6 +1813,7 @@ export function chartModelSuite(
       "xColumn",
       "metric",
       "hideEmpty",
+      "topN",
       "showLegend",
       "colors",
     ]);
