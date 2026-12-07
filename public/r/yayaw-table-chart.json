@@ -37,8 +37,8 @@
   ],
   "meta": {
     "registryUrl": "https://table.yayaw.app/r/yayaw-table-chart.json",
-    "version": "3.47.4",
-    "versionedRegistryUrl": "https://table.yayaw.app/r/v3.47.4/yayaw-table-chart.json"
+    "version": "3.47.5",
+    "versionedRegistryUrl": "https://table.yayaw.app/r/v3.47.5/yayaw-table-chart.json"
   },
   "type": "registry:block"
 }
