@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.48.0
+
+### Minor Changes
+
+- b0772a8: Add per-view display limits for charts, Kanban, and Calendar, with safe starting values for newly saved views. Report chart category overflow, keep additional Kanban statuses reachable, and load remote lanes only as needed when a lane limit is active.
+
 ## 3.47.5
 
 ### Patch Changes
