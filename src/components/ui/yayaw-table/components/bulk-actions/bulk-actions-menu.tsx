@@ -1,11 +1,10 @@
 /**
  * Bulk Actions Menu Component
- * An overlay menu that appears when rows are selected, using expandable tabs design
+ * An overlay menu that appears when rows are selected, with fixed action buttons
  */
 "use client";
 
 import type { Row } from "@/components/ui/yayaw-table/tanstack";
-import { AnimatePresence, LazyMotion, domAnimation, m } from "framer-motion";
 import {
   BadgeMinus,
   BadgePlus,
@@ -52,6 +51,8 @@ import {
   deleteConfirmationValue,
   detailLabels,
 } from "../../utils/record-details";
+import { BULK_ACTION_TOOLTIP_DELAY_MS } from "../../utils/table-contracts";
+import { TableTooltip } from "../../utils/table-tooltip";
 import { TypedConfirmation } from "../details/typed-confirmation";
 import type { TableBehaviorConfig } from "../../config/helpers";
 import type { BulkActionId } from "../../utils/table-contracts";
@@ -277,7 +278,6 @@ export type BulkActionsMenuPositionMode = "anchored" | "fixed" | "top";
 export type BulkActionsPosition = "bottom" | "top";
 
 interface BulkMenuOutsideClickState {
-  hoveredAction: string | null;
   isConfirmingAction: boolean;
   selectedAction: string | null;
   showConfirmation: boolean;
@@ -319,33 +319,6 @@ const DEFAULT_CUSTOM_BULK_ACTION_FAILURE_RESULT: BulkActionResult = {
   clearSelection: false,
   closeMenu: false,
   success: false,
-};
-
-// Animation variants.
-const buttonVariants = {
-  initial: {
-    gap: 0,
-    paddingLeft: ".5rem",
-    paddingRight: ".5rem",
-  },
-  animate: (isExpanded: boolean) => ({
-    gap: isExpanded ? ".5rem" : 0,
-    paddingLeft: isExpanded ? "1rem" : ".5rem",
-    paddingRight: isExpanded ? "1rem" : ".5rem",
-  }),
-};
-
-const spanVariants = {
-  initial: { width: 0, opacity: 0 },
-  animate: { width: "auto", opacity: 1 },
-  exit: { width: 0, opacity: 0 },
-};
-
-const transition = {
-  delay: 0.1,
-  type: "spring" as const,
-  bounce: 0,
-  duration: 0.6,
 };
 
 /**
@@ -676,7 +649,6 @@ export function getBulkMenuStateAfterOutsideClick(
 
   return {
     ...state,
-    hoveredAction: null,
     selectedAction: null,
     showConfirmation: false,
   };
@@ -795,7 +767,7 @@ export async function executeConfirmableBulkActionWithLock<TData>({
 /**
  * BulkActionsMenu Component
  *
- * Displays an overlay menu with expandable tabs for bulk actions
+ * Displays an overlay menu for bulk actions
  * when multiple rows are selected in the data table
  */
 export function BulkActionsMenu<TData>({
@@ -825,7 +797,6 @@ export function BulkActionsMenu<TData>({
 }: BulkActionsMenuProps<TData>) {
 
   const [selectedAction, setSelectedAction] = useState<string | null>(null);
-  const [hoveredAction, setHoveredAction] = useState<string | null>(null);
   const [showConfirmation, setShowConfirmation] = useState(false);
   const [isConfirmingAction, setIsConfirmingAction] = useState(false);
   const [dismissedSelectionKey, setDismissedSelectionKey] =
@@ -879,13 +850,11 @@ export function BulkActionsMenu<TData>({
 
   useOnClickOutside(outsideClickRef as RefObject<HTMLElement>, () => {
     const nextState = getBulkMenuStateAfterOutsideClick({
-      hoveredAction,
       isConfirmingAction,
       selectedAction,
       showConfirmation,
     });
 
-    setHoveredAction(nextState.hoveredAction);
     setSelectedAction(nextState.selectedAction);
     setShowConfirmation(nextState.showConfirmation);
   });
@@ -1062,7 +1031,6 @@ export function BulkActionsMenu<TData>({
     }
     pendingActionRef.current = null;
     setSelectedAction(null);
-    setHoveredAction(null);
     setShowConfirmation(false);
     onClose?.();
   };
@@ -1132,129 +1100,124 @@ export function BulkActionsMenu<TData>({
   };
 
   return (
-    <LazyMotion features={domAnimation}>
-      <div
-        className={getBulkActionsMenuWrapperClassName({
-          className,
-          positionMode,
-        })}
-        style={getBulkActionsMenuWrapperStyle({
-          positionMode,
-          viewportBottomOffset,
-          viewportTopOffset,
-        })}
-      >
-        <div className="pointer-events-auto flex flex-col items-center gap-4">
-          {/* Confirmation dialog (consistent AlertDialog for copy/delete) */}
-          <AlertDialog
-            onOpenChange={(open) => {
-              if (!open && !isConfirmingAction && !confirmationLockRef.current) {
-                handleCancel();
-              }
-            }}
-            open={showConfirmation && !!selectedAction}
+    <div
+      className={getBulkActionsMenuWrapperClassName({
+        className,
+        positionMode,
+      })}
+      style={getBulkActionsMenuWrapperStyle({
+        positionMode,
+        viewportBottomOffset,
+        viewportTopOffset,
+      })}
+    >
+      <div className="pointer-events-auto flex flex-col items-center gap-4">
+        {/* Confirmation dialog (consistent AlertDialog for copy/delete) */}
+        <AlertDialog
+          onOpenChange={(open) => {
+            if (!open && !isConfirmingAction && !confirmationLockRef.current) {
+              handleCancel();
+            }
+          }}
+          open={showConfirmation && !!selectedAction}
+        >
+          <AlertDialogContent
+            initialFocus={
+              selectedAction === "delete" && typedExpected !== undefined
+                ? typedInputRef
+                : undefined
+            }
           >
-            <AlertDialogContent
-              initialFocus={
-                selectedAction === "delete" && typedExpected !== undefined
-                  ? typedInputRef
-                  : undefined
-              }
-            >
-              <AlertDialogHeader>
-                <AlertDialogTitle>{getConfirmationTitle()}</AlertDialogTitle>
-                <AlertDialogDescription>
-                  {getConfirmationDescription()}
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              {selectedAction === "delete" && typedExpected !== undefined ? (
-                <TypedConfirmation
-                  confirmation={deleteConfirmation}
-                  disabled={isConfirmingAction}
-                  expected={typedExpected}
-                  inputRef={typedInputRef}
-                  labels={typedLabels}
-                  onChange={setTypedConfirmation}
-                  onSubmit={handleConfirmAction}
-                  value={typedConfirmation}
-                />
-              ) : null}
-              <AlertDialogFooter>
-                <AlertDialogCancel
-                  disabled={isConfirmingAction}
-                  onClick={handleCancel}
-                >
-                  {getCancelLabel()}
-                </AlertDialogCancel>
-                <AlertDialogAction
-                  className={
-                    !selectedActionTab?.color && selectedActionTab?.variant === "destructive"
-                      ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                      : undefined
-                  }
-                  disabled={
-                    isConfirmingAction ||
-                    (selectedAction === "delete" && !typedConfirmed)
-                  }
-                  onClick={handleConfirmAction}
-                  style={{ color: selectedActionTab?.color }}
-                  variant={selectedActionTab?.color ? "outline" : "default"}
-                >
-                  {getConfirmLabel()}
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{getConfirmationTitle()}</AlertDialogTitle>
+              <AlertDialogDescription>
+                {getConfirmationDescription()}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            {selectedAction === "delete" && typedExpected !== undefined ? (
+              <TypedConfirmation
+                confirmation={deleteConfirmation}
+                disabled={isConfirmingAction}
+                expected={typedExpected}
+                inputRef={typedInputRef}
+                labels={typedLabels}
+                onChange={setTypedConfirmation}
+                onSubmit={handleConfirmAction}
+                value={typedConfirmation}
+              />
+            ) : null}
+            <AlertDialogFooter>
+              <AlertDialogCancel
+                disabled={isConfirmingAction}
+                onClick={handleCancel}
+              >
+                {getCancelLabel()}
+              </AlertDialogCancel>
+              <AlertDialogAction
+                className={
+                  !selectedActionTab?.color && selectedActionTab?.variant === "destructive"
+                    ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                    : undefined
+                }
+                disabled={
+                  isConfirmingAction ||
+                  (selectedAction === "delete" && !typedConfirmed)
+                }
+                onClick={handleConfirmAction}
+                style={{ color: selectedActionTab?.color }}
+                variant={selectedActionTab?.color ? "outline" : "default"}
+              >
+                {getConfirmLabel()}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
 
-          {/* Main menu with custom expandable tabs */}
-          <div
-            className="flex flex-wrap items-center gap-1 rounded-2xl bg-primary p-1 pl-2 sm:rounded-full text-primary-foreground shadow-xl"
-            data-slot="bulk-actions-bar"
-            ref={outsideClickRef}
-          >
-            {/* Count indicator */}
-            <div className="flex items-center gap-2 px-3">
-              <div className="h-2 w-2 animate-pulse rounded-full bg-primary-foreground" />
-              <span className="font-medium text-sm">
-                {t("selection.rows", { count: selectedCount })}
-              </span>
-            </div>
+        {/* Bulk action buttons */}
+        <div
+          className="flex flex-wrap items-center gap-1 rounded-2xl bg-primary p-1 pl-2 sm:rounded-full text-primary-foreground shadow-xl"
+          data-slot="bulk-actions-bar"
+          ref={outsideClickRef}
+        >
+          {/* Count indicator */}
+          <div className="flex items-center gap-2 px-3">
+            <div className="h-2 w-2 animate-pulse rounded-full bg-primary-foreground" />
+            <span className="font-medium text-sm">
+              {t("selection.rows", { count: selectedCount })}
+            </span>
+          </div>
 
-            {/* Action tabs */}
-            {actionTabs.map((tab) => {
-              const Icon = tab.icon;
-              const isExpanded =
-                hoveredAction === tab.id || selectedAction === tab.id;
+          {/* Action tabs */}
+          {actionTabs.map((tab) => {
+            const Icon = tab.icon;
+            const label = getActionLabel(tab);
 
-              return (
-                <m.button
-                  animate="animate"
-                  aria-label={getActionLabel(tab)}
+            return (
+              <TableTooltip
+                delay={BULK_ACTION_TOOLTIP_DELAY_MS}
+                disableHoverablePopup
+                key={tab.id}
+                label={label}
+              >
+                <button
+                  aria-label={label}
                   className={cn(
-                    "relative flex items-center rounded-full px-4 py-2 font-medium text-sm outline-none transition-colors duration-300 hover:bg-primary-foreground/15 focus-visible:ring-2 focus-visible:ring-primary-foreground/70",
+                    "flex size-9 shrink-0 items-center justify-center rounded-full outline-none transition-colors data-[popup-open]:bg-primary-foreground/15 focus-visible:ring-2 focus-visible:ring-primary-foreground/70",
                     tab.disabled &&
                       (tab.kind === "built-in" && tab.id === "selectAll"
                         ? "cursor-wait opacity-70"
                         : "cursor-not-allowed opacity-50"),
                     tab.variant === "destructive"
                       ? BULK_DESTRUCTIVE_TEXT
-                      : "text-primary-foreground/80 hover:text-primary-foreground"
+                      : "text-primary-foreground/80 data-[popup-open]:text-primary-foreground"
                   )}
-                  custom={isExpanded}
                   disabled={tab.disabled}
-                  initial={false}
-                  key={tab.id}
                   onClick={() => handleTabClick(tab)}
-                  onBlur={() => setHoveredAction(null)}
-                  onFocus={() => setHoveredAction(tab.id)}
-                  onMouseEnter={() => setHoveredAction(tab.id)}
-                  onMouseLeave={() => setHoveredAction(null)}
                   style={{ color: tab.color }}
                   type="button"
-                  transition={transition}
-                  variants={buttonVariants}
                 >
                   <Icon
+                    aria-hidden="true"
                     className={cn(
                       tab.kind === "built-in" &&
                         tab.id === "selectAll" &&
@@ -1263,43 +1226,35 @@ export function BulkActionsMenu<TData>({
                     )}
                     size={20}
                   />
-                  <AnimatePresence initial={false}>
-                    {isExpanded && (
-                      <m.span
-                        animate="animate"
-                        className="overflow-hidden whitespace-nowrap"
-                        exit="exit"
-                        initial="initial"
-                        transition={transition}
-                        variants={spanVariants}
-                      >
-                        {getActionLabel(tab)}
-                      </m.span>
-                    )}
-                  </AnimatePresence>
-                </m.button>
-              );
-            })}
+                </button>
+              </TableTooltip>
+            );
+          })}
 
-            {/* Separator */}
-            <div
-              aria-hidden="true"
-              className="mx-1 h-6 w-px bg-primary-foreground/25"
-            />
+          {/* Separator */}
+          <div
+            aria-hidden="true"
+            className="mx-1 h-6 w-px bg-primary-foreground/25"
+          />
 
-            {/* Close button */}
+          {/* Close button */}
+          <TableTooltip
+            delay={BULK_ACTION_TOOLTIP_DELAY_MS}
+            disableHoverablePopup
+            label={t("bulk.close_menu")}
+          >
             <Button
               aria-label={t("bulk.close_menu")}
-              className="h-8 w-8 rounded-full p-0 text-primary-foreground/80 hover:bg-primary-foreground/15 hover:text-primary-foreground focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-primary-foreground/70 dark:hover:bg-primary-foreground/15"
+              className="size-8 shrink-0 rounded-full p-0 text-primary-foreground/80 data-[popup-open]:bg-primary-foreground/15 data-[popup-open]:text-primary-foreground focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-primary-foreground/70"
               onClick={handleClose}
               size="sm"
               variant="ghost"
             >
-              <X className="h-3 w-3" />
+              <X className="size-3" />
             </Button>
-          </div>
+          </TableTooltip>
         </div>
       </div>
-    </LazyMotion>
+    </div>
   );
 }

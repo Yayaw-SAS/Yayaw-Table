@@ -40,6 +40,8 @@ export function sortByLabel<T>(
   return [...choices].sort((a, b) => compare(label(a), label(b)));
 }
 
+export const BULK_ACTION_TOOLTIP_DELAY_MS = 150;
+
 const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 export type ContractRecord = Record<string, unknown>;
 export type ContractColumnSizing = Record<string, number>;

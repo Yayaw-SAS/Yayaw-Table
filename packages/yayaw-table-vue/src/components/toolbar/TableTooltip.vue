@@ -2,17 +2,21 @@
 import { TooltipArrow, TooltipContent, TooltipPortal, TooltipProvider, TooltipRoot, TooltipTrigger, useForwardExpose } from "reka-ui";
 
 defineOptions({ inheritAttrs: false });
-defineProps<{ label?: string }>();
+defineProps<{ label?: string; delayDuration?: number; disableHoverableContent?: boolean }>();
 // Expose the actual trigger to preserve composed menu anchors and events.
 const { forwardRef } = useForwardExpose();
 </script>
 
 <template>
-  <TooltipProvider :delay-duration="0">
+  <TooltipProvider
+    :delay-duration="delayDuration ?? 0"
+    :disable-hoverable-content="disableHoverableContent"
+    :skip-delay-duration="disableHoverableContent ? 0 : undefined"
+  >
     <TooltipRoot :disabled="!label">
       <TooltipTrigger :ref="forwardRef" data-slot="tooltip-trigger" as-child v-bind="$attrs"><slot /></TooltipTrigger>
       <TooltipPortal>
-        <TooltipContent data-slot="tooltip-content" class="yayaw-tooltip" side="top" :side-offset="4" :collision-padding="8">
+        <TooltipContent data-slot="tooltip-content" class="yayaw-tooltip" :class="{ 'yayaw-tooltip-passive': disableHoverableContent }" side="top" :side-offset="4" :collision-padding="8">
           {{ label }}
           <TooltipArrow class="yayaw-tooltip-arrow" />
         </TooltipContent>

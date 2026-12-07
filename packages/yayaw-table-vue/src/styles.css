@@ -1794,32 +1794,29 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  gap: 0;
+  width: 36px;
+  height: 36px;
   border: 0;
   border-radius: 9999px;
   background: transparent;
   color: color-mix(in srgb, var(--yayaw-primary-foreground) 80%, transparent);
-  padding: 8px;
+  padding: 0;
   font: inherit;
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
   transition:
-    gap 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.1s,
-    padding 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.1s,
     background 0.3s ease,
     color 0.3s ease;
 }
-.yayaw-bulk-action-tab:hover,
+.yayaw-bulk-action-tab[data-state$="open"],
 .yayaw-bulk-action-tab:focus-visible {
-  gap: 8px;
   background: color-mix(
     in srgb,
     var(--yayaw-primary-foreground) 15%,
     transparent
   );
   color: var(--yayaw-primary-foreground);
-  padding-inline: 16px;
   outline: none;
 }
 .yayaw-bulk-action-tab:focus-visible {
@@ -1830,23 +1827,9 @@
   cursor: not-allowed;
   opacity: 0.45;
 }
-.yayaw-bulk-action-label {
-  max-width: 0;
-  overflow: hidden;
-  opacity: 0;
-  white-space: nowrap;
-  transition:
-    max-width 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.1s,
-    opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.1s;
-}
-.yayaw-bulk-action-tab:hover .yayaw-bulk-action-label,
-.yayaw-bulk-action-tab:focus-visible .yayaw-bulk-action-label {
-  max-width: 160px;
-  opacity: 1;
-}
 /* Destructive on the primary surface: mixed toward the bar's text to stay readable. */
 .yayaw-bulk-action-danger,
-.yayaw-bulk-action-danger:hover,
+.yayaw-bulk-action-danger[data-state$="open"],
 .yayaw-bulk-action-danger:focus-visible {
   color: color-mix(
     in oklab,
@@ -1872,10 +1855,6 @@
 .yayaw-bulk-divider + .yayaw-bulk-action-tab {
   width: 32px;
   height: 32px;
-  padding: 0;
-}
-.yayaw-bulk-divider + .yayaw-bulk-action-tab:hover,
-.yayaw-bulk-divider + .yayaw-bulk-action-tab:focus-visible {
   padding: 0;
 }
 .yayaw-status,
@@ -2563,6 +2542,10 @@
     sans-serif;
   box-shadow: var(--yayaw-shadow);
   overflow-wrap: break-word;
+}
+.yayaw-tooltip-passive,
+[data-reka-popper-content-wrapper]:has(> .yayaw-tooltip-passive) {
+  pointer-events: none;
 }
 .yayaw-tooltip-arrow {
   z-index: 100;

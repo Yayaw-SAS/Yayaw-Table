@@ -916,10 +916,9 @@ describe("YayawDataTable", () => {
     });
     await flushPromises();
     await wrapper.get('tbody input[type="checkbox"]').setValue(true);
-    const selectAll = wrapper
-      .findAll(".yayaw-bulk-bar button")
-      .find((button) => button.text().includes("Select all"));
-    await selectAll?.trigger("click");
+    await wrapper
+      .get('.yayaw-bulk-bar button[aria-label^="Select all"]')
+      .trigger("click");
     await flushPromises();
     expect(wrapper.find(".yayaw-bulk-bar").text()).toContain("3 selected");
     expect(list).toHaveBeenCalledWith(

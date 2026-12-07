@@ -1,5 +1,11 @@
 # React and Vue parity
 
+## Bulk action hover
+
+Bulk action buttons keep their positions and hit targets on hover in React and
+Vue. Tooltips show after 150 ms of pointer hover and immediately on keyboard
+focus. Activation remains immediate by pointer or keyboard.
+
 ## Visibility choices for technical columns
 
 Both editions omit hidden columns with `enableHiding: false` from the

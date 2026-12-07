@@ -191,7 +191,6 @@ describe("bulk confirmation flow", () => {
 
   it("outside click while dialog is open keeps pending action intact", () => {
     const nextState = getBulkMenuStateAfterOutsideClick({
-      hoveredAction: "delete",
       isConfirmingAction: false,
       selectedAction: "delete",
       showConfirmation: true,
@@ -199,7 +198,6 @@ describe("bulk confirmation flow", () => {
 
     assert.equal(nextState.selectedAction, "delete");
     assert.equal(nextState.showConfirmation, true);
-    assert.equal(nextState.hoveredAction, "delete");
   });
 });
 
