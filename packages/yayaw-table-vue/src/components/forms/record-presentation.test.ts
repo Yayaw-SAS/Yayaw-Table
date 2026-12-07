@@ -164,7 +164,9 @@ for (const presentation of ["drawer", "modal", "inline"] as const) {
     const { wrapper } = mountTable(presentation, true);
     await wrapper.get('tbody input[type="checkbox"]').setValue(true);
     await settle();
-    await button("Bulk edit").trigger("click");
+    await wrapper
+      .get('.yayaw-bulk-bar button[aria-label="Bulk edit"]')
+      .trigger("click");
     await settle();
     expect(
       document

@@ -28,7 +28,7 @@ import {
 import { commonBulkValues } from "../../bulk-form";
 import { cloneFormValue } from "../../form-runtime";
 import { useTableContext } from "../../context";
-import { isSelectAllLimited } from "../../table-contracts";
+import { BULK_ACTION_TOOLTIP_DELAY_MS, isSelectAllLimited } from "../../table-contracts";
 import { downloadCsv, exportColumns } from "../../core";
 import type {
   BulkAction,
@@ -527,6 +527,7 @@ const bulkExport = async (): Promise<void> => {
   >
     <div
       class="yayaw-bulk-bar"
+      data-slot="bulk-actions-bar"
       role="toolbar"
       :aria-label="translate('actions', 'Bulk actions')"
     >
@@ -537,7 +538,7 @@ const bulkExport = async (): Promise<void> => {
         >
       </div>
 
-      <TableTooltip
+      <TableTooltip :delay-duration="BULK_ACTION_TOOLTIP_DELAY_MS" disable-hoverable-content
         :label="appearance?.selectAll?.label ?? (selectAllLimited ? selectAllLimitLabel : `${translate('selectAll', 'Select all')} ${
           context.matchingRowCount.value
         }`)"
@@ -564,13 +565,10 @@ const bulkExport = async (): Promise<void> => {
             aria-hidden="true"
           />
           <component :is="appearance?.selectAll?.icon ?? CheckCheck" v-else :size="20" aria-hidden="true" />
-          <span class="yayaw-bulk-action-label">
-            {{ appearance?.selectAll?.label ?? `${translate("selectAll", "Select all")} ${context.matchingRowCount.value}` }}
-          </span>
         </button>
       </TableTooltip>
 
-      <TableTooltip
+      <TableTooltip :delay-duration="BULK_ACTION_TOOLTIP_DELAY_MS" disable-hoverable-content
         v-if="context.config.table.bulkExport"
         :label="appearance?.export?.label ?? translate('export', 'Export')"
       >
@@ -584,11 +582,10 @@ const bulkExport = async (): Promise<void> => {
           @click="bulkExport"
         >
           <component :is="appearance?.export?.icon ?? Download" :size="20" aria-hidden="true" />
-          <span class="yayaw-bulk-action-label">{{ appearance?.export?.label ?? translate('export', 'Export') }}</span>
         </button>
       </TableTooltip>
 
-      <TableTooltip v-if="canBulkEdit" :label="appearance?.edit?.label ?? translate('bulkEdit', 'Bulk edit')">
+      <TableTooltip :delay-duration="BULK_ACTION_TOOLTIP_DELAY_MS" disable-hoverable-content v-if="canBulkEdit" :label="appearance?.edit?.label ?? translate('bulkEdit', 'Bulk edit')">
         <button
           type="button"
           class="yayaw-bulk-action-tab"
@@ -599,12 +596,11 @@ const bulkExport = async (): Promise<void> => {
           @click="bulkEdit"
         >
           <component :is="appearance?.edit?.icon ?? Pencil" :size="20" aria-hidden="true" />
-          <span class="yayaw-bulk-action-label">{{ appearance?.edit?.label ?? translate('bulkEdit', 'Bulk edit') }}</span>
         </button>
       </TableTooltip>
 
       <template v-if="canBulkTag && context.tags">
-        <TableTooltip :label="appearance?.addTags?.label ?? context.tags.labels.value.addTags">
+        <TableTooltip :delay-duration="BULK_ACTION_TOOLTIP_DELAY_MS" disable-hoverable-content :label="appearance?.addTags?.label ?? context.tags.labels.value.addTags">
           <button
             type="button"
             class="yayaw-bulk-action-tab"
@@ -615,10 +611,9 @@ const bulkExport = async (): Promise<void> => {
             @click="openBulkTags('add')"
           >
             <component :is="appearance?.addTags?.icon ?? BadgePlus" :size="20" aria-hidden="true" />
-            <span class="yayaw-bulk-action-label">{{ appearance?.addTags?.label ?? context.tags.labels.value.addTags }}</span>
           </button>
         </TableTooltip>
-        <TableTooltip :label="appearance?.removeTags?.label ?? context.tags.labels.value.removeTags">
+        <TableTooltip :delay-duration="BULK_ACTION_TOOLTIP_DELAY_MS" disable-hoverable-content :label="appearance?.removeTags?.label ?? context.tags.labels.value.removeTags">
           <button
             type="button"
             class="yayaw-bulk-action-tab"
@@ -629,12 +624,11 @@ const bulkExport = async (): Promise<void> => {
             @click="openBulkTags('remove')"
           >
             <component :is="appearance?.removeTags?.icon ?? BadgeMinus" :size="20" aria-hidden="true" />
-            <span class="yayaw-bulk-action-label">{{ appearance?.removeTags?.label ?? context.tags.labels.value.removeTags }}</span>
           </button>
         </TableTooltip>
       </template>
 
-      <TableTooltip v-if="canBulkCopy" :label="appearance?.copy?.label ?? translate('copy', 'Copy')">
+      <TableTooltip :delay-duration="BULK_ACTION_TOOLTIP_DELAY_MS" disable-hoverable-content v-if="canBulkCopy" :label="appearance?.copy?.label ?? translate('copy', 'Copy')">
         <button
           type="button"
           class="yayaw-bulk-action-tab"
@@ -645,11 +639,10 @@ const bulkExport = async (): Promise<void> => {
           @click="bulkCopy"
         >
           <component :is="appearance?.copy?.icon ?? Copy" :size="20" aria-hidden="true" />
-          <span class="yayaw-bulk-action-label">{{ appearance?.copy?.label ?? translate('copy', 'Copy') }}</span>
         </button>
       </TableTooltip>
 
-      <TableTooltip
+      <TableTooltip :delay-duration="BULK_ACTION_TOOLTIP_DELAY_MS" disable-hoverable-content
         v-for="action in context.customBulkActions.value"
         :key="action.id"
         :label="action.label"
@@ -678,11 +671,10 @@ const bulkExport = async (): Promise<void> => {
           <span v-else class="yayaw-bulk-action-fallback" aria-hidden="true">
             {{ action.label.slice(0, 1) }}
           </span>
-          <span class="yayaw-bulk-action-label">{{ action.label }}</span>
         </button>
       </TableTooltip>
 
-      <TableTooltip v-if="canBulkDelete" :label="appearance?.delete?.label ?? translate('delete', 'Delete')">
+      <TableTooltip :delay-duration="BULK_ACTION_TOOLTIP_DELAY_MS" disable-hoverable-content v-if="canBulkDelete" :label="appearance?.delete?.label ?? translate('delete', 'Delete')">
         <button
           type="button"
           class="yayaw-bulk-action-tab"
@@ -693,12 +685,11 @@ const bulkExport = async (): Promise<void> => {
           @click="requestBulkDelete"
         >
           <component :is="appearance?.delete?.icon ?? Trash2" :size="20" aria-hidden="true" />
-          <span class="yayaw-bulk-action-label">{{ appearance?.delete?.label ?? translate('delete', 'Delete') }}</span>
         </button>
       </TableTooltip>
 
       <span class="yayaw-bulk-divider" aria-hidden="true" />
-      <TableTooltip :label="translate('cancel', 'Clear selection')">
+      <TableTooltip :delay-duration="BULK_ACTION_TOOLTIP_DELAY_MS" disable-hoverable-content :label="translate('cancel', 'Clear selection')">
         <button
           type="button"
           class="yayaw-bulk-action-tab"
