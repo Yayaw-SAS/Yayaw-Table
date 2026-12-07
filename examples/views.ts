@@ -234,12 +234,12 @@ export const viewsColumns = [
     inlineEdit: true,
     enableRawExport: false,
   },
-  // Asked by the Request form's rules; hidden in the table by default and
-  // never exported.
+  // Only used by the Request form's rules.
   {
     id: "serialNumber",
     header: "Serial number",
     type: "text" as const,
+    enableHiding: false,
     enableExport: false,
   },
   { id: "details", header: "Details", type: "text" as const },

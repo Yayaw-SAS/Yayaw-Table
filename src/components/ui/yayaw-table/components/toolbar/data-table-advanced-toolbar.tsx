@@ -414,7 +414,7 @@ function createColumnOptions(
         // If a future config flag like enableGrouping exists on colDef, respect it; otherwise default to true
         canGroup:
           (colDef as { enableGrouping?: boolean }).enableGrouping !== false,
-        canHide: true, // Most columns can be hidden
+        canHide: colDef.enableHiding !== false,
         canSort: colDef.enableSorting !== false,
         id: String(colDef.id),
         label: String(colDef.header || colDef.id),

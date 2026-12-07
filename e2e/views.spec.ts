@@ -199,7 +199,12 @@ test("field pickers sort labels without reordering table columns", async ({
 
   const settings = await openViewMenu(page);
   await settings.getByRole("button", { name: VISIBILITY_SETTINGS }).click();
-  await expect(page.getByRole("dialog").getByText(FIELD_LABELS)).toHaveText([
+  const properties = page.getByRole("dialog");
+  await expect(
+    properties.getByText("Serial number", { exact: true })
+  ).toHaveCount(0);
+  await expect(properties.getByText("Details", { exact: true })).toBeVisible();
+  await expect(properties.getByText(FIELD_LABELS)).toHaveText([
     "Category",
     "Name",
     "Price",
