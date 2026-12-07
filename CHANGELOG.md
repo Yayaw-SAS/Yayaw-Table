@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.47.4
+
+### Patch Changes
+
+- ef2eae4: Hide technical columns from the column visibility picker when the host never offers them in the table.
+
 ## 3.47.3
 
 ### Patch Changes
