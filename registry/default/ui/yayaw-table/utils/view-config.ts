@@ -11,6 +11,7 @@ import { normalizeGanttView } from "../planning/engine";
 import type { TableGanttViewConfig } from "../planning/types";
 import {
   GENERIC_MODE_CONFIG_KEYS,
+  type GenericModeTableConfigs,
   type GenericModeViewConfigs,
   isTableDisplayMode,
   normalizeModeConfig,
@@ -27,7 +28,11 @@ import {
   normalizeKanbanDisplayLimits,
   normalizeKanbanLanes,
 } from "./kanban-lanes";
-import { isTableDensity, type TableDensity } from "./table-contracts";
+import {
+  isTableDensity,
+  type TableDensity,
+  viewDisplayLimit,
+} from "./table-contracts";
 
 // JSON ---------------------------------------------------------------------------
 
@@ -388,55 +393,46 @@ export interface ViewConfig extends GenericModeViewConfigs {
   gantt?: TableGanttViewConfig;
 }
 
+const NEW_VIEW_LIMITS = {
+  calendar: { maxProperties: 3 },
+  chart: { topN: 10 },
+  feed: { maxProperties: 5 },
+  filetree: { maxDetailFields: 5 },
+  gallery: { maxProperties: 5, mobileMaxProperties: 3, maxVisibleGroups: 8 },
+  kanban: { maxVisibleLanes: 8, cardsPerLane: 20, maxProperties: 5 },
+  list: { maxProperties: 5, mobileMaxProperties: 3 },
+  map: { maxProperties: 3 },
+} as const;
+
+type LimitedMode = keyof typeof NEW_VIEW_LIMITS;
+type ViewLimitDefaults = Pick<
+  GenericModeTableConfigs,
+  Exclude<LimitedMode, "gallery" | "kanban" | "calendar">
+> & {
+  calendar?: boolean | ViewConfig["calendar"];
+  gallery?: ViewConfig["gallery"];
+  kanban?: ViewConfig["kanban"];
+};
+
 /** Apply display limits when saving a new view. Existing views keep their settings. */
 export function newViewDisplayConfig<
-  T extends Pick<ViewConfig, "displayMode" | "chart" | "calendar" | "kanban">,
->(
-  config: T,
-  mode = config.displayMode,
-  defaults?: {
-    chart?: boolean | ViewConfig["chart"];
-    calendar?: boolean | ViewConfig["calendar"];
-    kanban?: ViewConfig["kanban"];
-  }
-): T {
+  T extends Pick<ViewConfig, "displayMode" | LimitedMode>,
+>(config: T, mode = config.displayMode, defaults?: ViewLimitDefaults): T {
   const view = { ...config, displayMode: mode };
-  switch (mode) {
-    case "chart":
-      return {
-        ...view,
-        chart: {
-          topN:
-            (typeof defaults?.chart === "object"
-              ? defaults.chart.topN
-              : undefined) ?? 10,
-          ...config.chart,
-        },
-      };
-    case "calendar":
-      return {
-        ...view,
-        calendar: {
-          maxProperties:
-            (typeof defaults?.calendar === "object"
-              ? defaults.calendar.maxProperties
-              : undefined) ?? 3,
-          ...config.calendar,
-        },
-      };
-    case "kanban":
-      return {
-        ...view,
-        kanban: {
-          maxVisibleLanes: defaults?.kanban?.maxVisibleLanes ?? 8,
-          cardsPerLane: defaults?.kanban?.cardsPerLane ?? 20,
-          maxProperties: defaults?.kanban?.maxProperties ?? 5,
-          ...config.kanban,
-        },
-      };
-    default:
-      return view;
+  if (!(mode && Object.hasOwn(NEW_VIEW_LIMITS, mode))) {
+    return view;
   }
+  const key = mode as LimitedMode;
+  const host = defaults?.[key];
+  const limits = Object.fromEntries(
+    Object.entries(NEW_VIEW_LIMITS[key]).map(([field, preset]) => [
+      field,
+      viewDisplayLimit(
+        host && typeof host === "object" ? Reflect.get(host, field) : undefined
+      ) ?? preset,
+    ])
+  );
+  return { ...view, [key]: { ...limits, ...config[key] } };
 }
 
 export interface ViewConfigLimits {
@@ -1175,6 +1171,9 @@ export const VIEW_MODE_SETTING_KEYS: Readonly<
     "maxProperties",
   ],
   gallery: [
+    "maxProperties",
+    "mobileMaxProperties",
+    "maxVisibleGroups",
     "imageColumn",
     "titleColumn",
     "cardColumnIds",
@@ -1197,6 +1196,7 @@ export const VIEW_MODE_SETTING_KEYS: Readonly<
     "expandedAll",
     "columns",
     "detailFields",
+    "maxDetailFields",
     "expanded",
     "sort",
     "defaultExpandedDepth",
@@ -1252,6 +1252,7 @@ export const VIEW_MODE_SETTING_KEYS: Readonly<
     "bodyColumn",
     "mediaColumn",
     "propertyColumnIds",
+    "maxProperties",
     "dateDisplay",
     "density",
     "bodyLines",
@@ -1268,6 +1269,7 @@ export const VIEW_MODE_SETTING_KEYS: Readonly<
     "showPopupLabels",
     "searchOnMove",
     "popupColumns",
+    "maxProperties",
     "initialView",
     "center",
     "zoom",

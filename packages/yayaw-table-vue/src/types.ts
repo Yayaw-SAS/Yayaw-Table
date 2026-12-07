@@ -11,6 +11,7 @@ import type {
   FormLayoutBlock,
   FormLayoutRuntime,
 } from "./form-layout";
+import type { GalleryDisplayLimits } from "./gallery-view-state";
 import type { KanbanDisplayLimits } from "./kanban-lanes";
 import type {
   TableGalleryMediaConfig,
@@ -315,7 +316,7 @@ export interface TableKanbanViewConfig extends KanbanDisplayLimits {
   avatar?: import("./initials-avatar").AvatarOption;
 }
 
-export interface TableGalleryConfig {
+export interface TableGalleryConfig extends GalleryDisplayLimits {
   media?: TableGalleryMediaConfig;
   previewSize?: TableGalleryPreviewSize;
   renderMedia?: (context: TableGalleryRenderContext) => VNodeChild;

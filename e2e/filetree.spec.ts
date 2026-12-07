@@ -418,3 +418,22 @@ test("view settings choose the columns and the details pane", async ({
     )
     .toMatchObject({ columns: ["size"], showDetails: true });
 });
+
+test("file details keep their identity when metadata fields are limited", async ({
+  page,
+}) => {
+  const limits = encodeURIComponent(
+    JSON.stringify({
+      columns: ["size", "updatedAt"],
+      showDetails: true,
+      maxDetailFields: 1,
+    })
+  );
+  await page.goto(`${ASSETS}&assets-filetree=${limits}`);
+  await row(page, "README.md").click();
+  const details = page.getByRole("complementary", { name: "Details" });
+  await expect(
+    details.getByRole("heading", { name: "README.md" })
+  ).toBeVisible();
+  await expect(details.locator("dt")).toHaveText(["Kind", "Location", "Size"]);
+});

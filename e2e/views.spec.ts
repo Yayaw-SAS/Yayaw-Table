@@ -682,3 +682,32 @@ test("keeps Kanban statuses reachable and reveals more cards on demand", async (
   await laneWithMoreCards.getByRole("button", { name: "Load more" }).click();
   await expect(cards).toHaveCount(2);
 });
+
+test("gallery limits fields on mobile and progressively reveals intact groups", async ({
+  page,
+}) => {
+  const limits = encodeURIComponent(
+    JSON.stringify({
+      cardColumnIds: ["category", "price"],
+      showCardLabels: true,
+      maxProperties: 2,
+      mobileMaxProperties: 1,
+      maxVisibleGroups: 1,
+    })
+  );
+  const grouping = encodeURIComponent(JSON.stringify(["status"]));
+  await page.goto(
+    `${EXAMPLE}&${DISPLAY_PARAM}=gallery&views-gallery=${limits}&views-grouping=${grouping}`
+  );
+  const alpha = page.locator('[data-row-id="alpha"]');
+  await expect(alpha.locator("dt")).toHaveText(["Category", "Price"]);
+  await page.setViewportSize({ width: 640, height: 900 });
+  await expect(alpha.locator("dt")).toHaveText(["Category"]);
+  const reveal = page.getByRole("button", { name: "Show more groups (2)" });
+  await expect(reveal).toBeVisible();
+  await reveal.click();
+  await expect(
+    page.getByRole("button", { name: "Show more groups (1)" })
+  ).toBeVisible();
+  await expect(page.getByText("Bravo audit", { exact: true })).toBeVisible();
+});

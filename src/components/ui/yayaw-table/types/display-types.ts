@@ -1,3 +1,4 @@
+import type { GalleryDisplayLimits } from "../utils/gallery-view-state";
 import type { ReactNode } from "react";
 import type { AvatarOption } from "../utils/initials-avatar";
 import type { KanbanDisplayLimits, KanbanLanes } from "../utils/kanban-lanes";
@@ -143,7 +144,7 @@ export interface TableGalleryRenderContext {
   aspectRatio: TableGalleryAspectRatio;
 }
 
-export interface TableGalleryConfig {
+export interface TableGalleryConfig extends GalleryDisplayLimits {
   media?: TableGalleryMediaConfig;
   previewSize?: TableGalleryPreviewSize;
   renderMedia?: (context: TableGalleryRenderContext) => ReactNode;
@@ -191,7 +192,7 @@ export interface TableGalleryConfig {
   avatar?: AvatarOption;
 }
 
-export interface TableGalleryViewConfig {
+export interface TableGalleryViewConfig extends GalleryDisplayLimits {
   previewSize?: TableGalleryPreviewSize;
   /**
    * Column used as the gallery media source.

@@ -1,5 +1,20 @@
 # React and Vue parity
 
+## Gallery, Feed, List, Map and File tree limits
+
+New saved Gallery and List views start with 5 properties on desktop and 3 on
+mobile. New Gallery views initially render up to 8 groups and reveal more on
+request. The new Gallery settings use the same eligible fields in React and
+Vue. Saved galleries with no limit settings retain each edition's previous
+automatic field selection. Pagination, selection and media navigation still
+use the original view scope.
+
+New saved Feed views show 5 non-empty properties per post, Map popups show 3,
+and File tree details show 5 metadata fields. Existing views retain their
+settings. The model tests cover serialization and defaults. Chromium tests
+exercise Gallery groups and mobile fields, Feed cards, Map popups and File
+tree details in both editions.
+
 ## Display limits in saved views
 
 New saved charts default to 10 categories. Both editions report how many groups

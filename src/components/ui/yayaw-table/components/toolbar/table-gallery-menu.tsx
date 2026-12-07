@@ -1,5 +1,6 @@
 "use client";
 
+import { galleryLimitFields } from "../../utils/gallery-view-state";
 import { Images } from "lucide-react";
 import {
   StackMenu,
@@ -10,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/src/components/ui/button";
 import { useIsMobile } from "../../hooks/use-mobile";
 import { useTableUrlState } from "../../hooks/use-table-url-state";
-import { useTranslations } from "../../providers/table-provider";
+import { useLocale, useTranslations } from "../../providers/table-provider";
 import type {
   TableDisplayMode,
   TableGalleryConfig,
@@ -99,6 +100,7 @@ export function TableGalleryMenu({
   tableId,
 }: TableGalleryMenuProps) {
   const { t } = useTranslations();
+  const locale = useLocale();
   const compact = useIsMobile();
   const { displayModeParam, galleryParam, setGalleryFromUI } = useTableUrlState(
     {
@@ -230,6 +232,7 @@ export function TableGalleryMenu({
                   cardSize: value as TableGalleryViewConfig["cardSize"],
                 }),
             },
+            ...galleryLimitFields(activeConfig, locale, updateGallery),
           ]}
           properties={{
             label: t("views.gallery.properties"),

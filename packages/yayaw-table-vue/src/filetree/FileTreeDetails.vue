@@ -101,7 +101,7 @@ const detailColumns = computed(() => [
   ...props.settings.detailFields
     .filter((field) => !props.settings.columns.includes(field))
     .flatMap((field) => props.context.columns.filter((column) => column.id === field)),
-]);
+].slice(0, props.settings.maxDetailFields || undefined));
 const format = (column: ColumnDefinition): string =>
   formatFileTreeValue(record.value?.[column.id], column as FileTreeColumn, {
     locale: props.context.locale,

@@ -385,7 +385,7 @@ function FeedProperties({
         no: label("no"),
       });
     return column && value ? [{ column, value }] : [];
-  });
+  }).slice(0, settings.maxProperties || undefined);
   if (!items.length) {
     return null;
   }

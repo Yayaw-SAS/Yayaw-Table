@@ -341,6 +341,9 @@ it("applies saved Gallery options to the new controls and keeps translated label
     "Ajustement",
     "Taille de l’aperçu",
     "Taille",
+    "Champs par carte",
+    "Champs par carte sur mobile",
+    "Groupes affichés au départ",
   ]);
 });
 

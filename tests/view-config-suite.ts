@@ -434,6 +434,54 @@ export function viewConfigSuite(test: Test, api: ViewConfigApi) {
       }
     );
   });
+  test("normalizes the remaining card and detail limits without mutating saved views", () => {
+    const defaults = {
+      gallery: {
+        maxProperties: 5,
+        mobileMaxProperties: 3,
+        maxVisibleGroups: 8,
+      },
+      list: { maxProperties: 5, mobileMaxProperties: 3 },
+      feed: { maxProperties: 5 },
+      map: { maxProperties: 3 },
+      filetree: { maxDetailFields: 5 },
+    } as const;
+    for (const mode of [
+      "gallery",
+      "list",
+      "feed",
+      "map",
+      "filetree",
+    ] as const) {
+      const current = { displayMode: mode };
+      assert.deepEqual(api.canonicalViewConfig(current), current);
+      assert.deepEqual(
+        api.canonicalViewConfig(api.newViewDisplayConfig(current)),
+        { ...current, [mode]: defaults[mode] }
+      );
+    }
+    const explicit = { gallery: { maxProperties: 0, mobileMaxProperties: 2 } };
+    assert.deepEqual(
+      api.newViewDisplayConfig(explicit, "gallery", {
+        gallery: { maxVisibleGroups: 4 },
+      }),
+      {
+        displayMode: "gallery",
+        gallery: {
+          maxVisibleGroups: 4,
+          maxProperties: 0,
+          mobileMaxProperties: 2,
+        },
+      }
+    );
+    assert.deepEqual(
+      api.sanitizeViewConfig({
+        map: { maxProperties: -1 },
+        feed: { maxProperties: "4" },
+      }).config,
+      {}
+    );
+  });
   knownSuite(test, api);
   strictSuite(test, api);
   copySuite(test, api);

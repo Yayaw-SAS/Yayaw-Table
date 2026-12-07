@@ -863,6 +863,19 @@ function mapMarkerTests(test: Test, { map }: MapModelModules) {
       COLUMNS,
       "en-US"
     );
+    const capped = map.mapPopupProperties(
+      ROWS[0] as Record<string, unknown>,
+      {
+        popupColumns: ["missing", "status", "price"],
+        maxProperties: 1,
+      },
+      COLUMNS,
+      "en-US"
+    );
+    assert.deepEqual(
+      capped.map(({ id }) => id),
+      ["status"]
+    );
     assert.deepEqual(properties, [
       { id: "status", label: "Status", text: "Active" },
       { id: "tags", label: "Tags", text: "B, A" },
@@ -1154,6 +1167,7 @@ function mapLayerTests(test: Test, { map }: MapModelModules) {
         "style",
         "initialView",
         "searchOnMove",
+        "maxProperties",
       ]
     );
     const field = (id: string) => panel.fields.find((item) => item.id === id);

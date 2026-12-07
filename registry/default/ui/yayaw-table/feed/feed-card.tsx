@@ -374,18 +374,20 @@ function FeedProperties({
   FeedCardProps,
   "columns" | "coloredTags" | "label" | "locale" | "row" | "settings"
 >) {
-  const items = settings.propertyColumnIds.flatMap((id) => {
-    const column = columns.get(id);
-    const value =
-      column &&
-      feedPropertyValue(column, feedValue(row, column), {
-        locale,
-        coloredTags,
-        yes: label("yes"),
-        no: label("no"),
-      });
-    return column && value ? [{ column, value }] : [];
-  });
+  const items = settings.propertyColumnIds
+    .flatMap((id) => {
+      const column = columns.get(id);
+      const value =
+        column &&
+        feedPropertyValue(column, feedValue(row, column), {
+          locale,
+          coloredTags,
+          yes: label("yes"),
+          no: label("no"),
+        });
+      return column && value ? [{ column, value }] : [];
+    })
+    .slice(0, settings.maxProperties || undefined);
   if (!items.length) {
     return null;
   }

@@ -20,7 +20,11 @@ import {
   type ScopedRowsRequest,
   type ScopedRowsResult,
 } from "./scoped-rows";
-import { fieldText } from "./table-contracts";
+import {
+  fieldText,
+  viewDisplayLimit,
+  viewLimitOptions,
+} from "./table-contracts";
 import { tagAppearance } from "./tag-colors";
 import {
   type ColumnValueFormat,
@@ -40,6 +44,8 @@ export interface MapViewSettings {
   colorColumn?: string;
   /** Columns listed in the popup, in this order. */
   popupColumns?: string[];
+  /** Maximum non-empty properties in the popup. Zero shows all configured properties. */
+  maxProperties?: number;
   /** Show the property names in the popup. */
   showPopupLabels?: boolean;
   /** Group nearby markers (MapLibre clusters). */
@@ -185,6 +191,10 @@ export function normalizeMapViewConfig(
     if (typeof value[key] === "boolean") {
       normalized[key] = value[key];
     }
+  }
+  const maxProperties = viewDisplayLimit(value.maxProperties);
+  if (maxProperties !== undefined) {
+    normalized.maxProperties = maxProperties;
   }
   const popupColumns = normalizeColumns(value.popupColumns);
   if (popupColumns) {
@@ -884,18 +894,20 @@ function propertyText(
 /** The popup's properties: label and displayed text; empty values are left out. */
 export function mapPopupProperties(
   row: Record<string, unknown>,
-  settings: Pick<MapViewSettings, "popupColumns">,
+  settings: Pick<MapViewSettings, "popupColumns" | "maxProperties">,
   columns: readonly MapColumn[],
   locale: string
 ): MapPopupProperty[] {
-  return (settings.popupColumns ?? []).flatMap((id) => {
-    const column = columnById(columns, id);
-    if (!column) {
-      return [];
-    }
-    const text = propertyText(row[id], column, locale);
-    return text ? [{ id, label: column.header ?? id, text }] : [];
-  });
+  return (settings.popupColumns ?? [])
+    .flatMap((id) => {
+      const column = columnById(columns, id);
+      if (!column) {
+        return [];
+      }
+      const text = propertyText(row[id], column, locale);
+      return text ? [{ id, label: column.header ?? id, text }] : [];
+    })
+    .slice(0, settings.maxProperties || undefined);
 }
 
 // Viewport memory ------------------------------------------------------------------
@@ -952,6 +964,8 @@ const ENGLISH_LABELS = {
   colorColumn: "Color by",
   none: "None",
   popupColumns: "Popup properties",
+  maxProperties: "Fields per popup",
+  allProperties: "All",
   showPopupLabels: "Show property names",
   clusterSetting: "Group nearby markers",
   style: "Map style",
@@ -998,6 +1012,8 @@ const FRENCH_LABELS: Record<MapLabelKey, string> = {
   colorColumn: "Couleur selon",
   none: "Aucune",
   popupColumns: "Propriétés de la bulle",
+  maxProperties: "Champs par bulle",
+  allProperties: "Tout",
   showPopupLabels: "Afficher le nom des propriétés",
   clusterSetting: "Regrouper les marqueurs proches",
   style: "Style de carte",
@@ -1186,7 +1202,18 @@ export function mapSettingFields(input: MapSettingFieldsInput): {
       active.searchOnMove,
       labels,
       (value) => set({ searchOnMove: value })
-    )
+    ),
+    {
+      id: "maxProperties",
+      label: label("maxProperties"),
+      value: String(active.maxProperties ?? 0),
+      options: viewLimitOptions(
+        [0, 2, 3, 5, 8],
+        active.maxProperties ?? 0,
+        label("allProperties")
+      ),
+      onChange: (value) => set({ maxProperties: Number(value) }),
+    }
   );
   return {
     fields,

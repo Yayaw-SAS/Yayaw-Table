@@ -89,7 +89,7 @@ const properties = computed(() =>
         no: props.label("no"),
       });
     return item && value ? [{ column: item, value }] : [];
-  })
+  }).slice(0, props.settings.maxProperties || undefined)
 );
 </script>
 
