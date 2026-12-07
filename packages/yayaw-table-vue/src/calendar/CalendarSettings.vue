@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { viewLimitOptions } from "../table-contracts";
 import { computed } from "vue";
 import {
   type CalendarDurationUnit,
@@ -92,6 +93,21 @@ const onOff = (
   onChange: (next: string) => onChange(next === "on"),
 });
 const fields = computed(() => [
+    {
+      id: "maxProperties",
+      label: label("maxProperties", props.context.locale.startsWith("fr") ? "Champs par événement" : "Fields per event"),
+      value: String(active.value.maxProperties ?? 0),
+      options: viewLimitOptions([0, 1, 2, 3, 5], active.value.maxProperties ?? 0, label("allFields", props.context.locale.startsWith("fr") ? "Tous" : "All")),
+      onChange: (value: string) => update({ maxProperties: Number(value) }),
+    },
+    {
+      id: "eventsPerDay",
+      label: label("eventsPerDay", props.context.locale.startsWith("fr") ? "Événements par jour" : "Events per day"),
+      value: String(active.value.eventsPerDay),
+      options: viewLimitOptions([2, 3, 4, 6, 8], active.value.eventsPerDay),
+      onChange: (value: string) => update({ eventsPerDay: Number(value) }),
+    },
+
   {
     id: "date",
     label: label("dateColumn", "Date"),

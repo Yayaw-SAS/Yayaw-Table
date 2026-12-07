@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { AvatarOption } from "../utils/initials-avatar";
-import type { KanbanLanes } from "../utils/kanban-lanes";
+import type { KanbanDisplayLimits, KanbanLanes } from "../utils/kanban-lanes";
 import type {
   TableGalleryMediaConfig,
   TableGalleryPreviewSize,
@@ -38,7 +38,7 @@ export interface TableKanbanGroupConfig {
   label?: string;
 }
 
-export interface TableKanbanConfig {
+export interface TableKanbanConfig extends KanbanDisplayLimits {
   /** Optional remote board with independent lane pagination. Moves use the table update action. */
   server?: import("../utils/server-kanban").ServerKanbanSource;
   /**
@@ -93,7 +93,7 @@ export interface TableKanbanConfig {
   avatar?: AvatarOption;
 }
 
-export interface TableKanbanViewConfig {
+export interface TableKanbanViewConfig extends KanbanDisplayLimits {
   /**
    * Legacy grouping column saved with older views.
    * New views use TableViewConfig.grouping so table, Kanban, and gallery share

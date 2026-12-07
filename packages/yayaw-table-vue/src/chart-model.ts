@@ -80,7 +80,7 @@ export interface ChartViewSettings {
   cumulative?: boolean;
   /** Hide groups without a value and groups whose value is zero. */
   hideEmpty?: boolean;
-  /** Keep the first N groups after sorting; the rest become "Other". */
+  /** Keep the first N groups after sorting. Zero shows all; eligible groups fold into "Other". */
   topN?: number;
   showDataLabels?: boolean;
   showLegend?: boolean;
@@ -233,10 +233,10 @@ const oneOf = <T extends string>(list: readonly T[], value: unknown) =>
 
 function normalizedTopN(value: unknown): number | undefined {
   const top = Number(value);
-  return value !== undefined &&
-    value !== null &&
+  return (typeof value === "number" ||
+    (typeof value === "string" && value.trim() !== "")) &&
     Number.isInteger(top) &&
-    top > 0 &&
+    top >= 0 &&
     top <= MAX_CHART_TOP_N
     ? top
     : undefined;
@@ -1026,6 +1026,8 @@ const ENGLISH_LABELS = {
   cumulative: "Cumulative",
   hideEmpty: "Hide empty groups",
   topN: "Groups shown",
+  groupedCategories: "{count} categories grouped into Other.",
+  omittedCategories: "{count} additional categories omitted.",
   topAll: "All",
   top: "Top {count}",
   showDataLabels: "Data labels",
@@ -1131,6 +1133,8 @@ const FRENCH_LABELS: Record<ChartLabelKey, string> = {
   cumulative: "Cumulé",
   hideEmpty: "Masquer les groupes vides",
   topN: "Groupes affichés",
+  groupedCategories: "{count} catégories regroupées dans Autres.",
+  omittedCategories: "{count} catégories supplémentaires masquées.",
   topAll: "Tous",
   top: "Les {count} premiers",
   showDataLabels: "Étiquettes de données",
@@ -1461,6 +1465,7 @@ export interface ChartFunnelStage {
 }
 
 export interface ChartModel {
+  categoryOverflow?: { count: number; grouped: boolean };
   type: ChartType;
   categories: ChartCategory[];
   series: ChartSeriesItem[];
@@ -1877,15 +1882,21 @@ const foldsIntoOther = (settings: ResolvedChartSettings) =>
 function limitCategories(
   categories: ChartCategory[],
   input: ChartModelInput,
-  series: ChartSeriesItem[]
-): ChartCategory[] {
+  series: ChartSeriesItem[],
+  column: ChartColumn | undefined
+): Pick<ChartModel, "categories" | "categoryOverflow"> {
   const { topN, type } = input.settings;
-  if (!topN || categories.length <= topN || type === "funnel") {
-    return categories;
+  if (!topN || categories.length <= topN) {
+    return { categories };
   }
   const kept = categories.slice(0, topN);
-  if (!foldsIntoOther(input.settings)) {
-    return kept;
+  const grouped =
+    type !== "funnel" &&
+    column?.type !== "date" &&
+    foldsIntoOther(input.settings);
+  const categoryOverflow = { count: categories.length - topN, grouped };
+  if (!grouped) {
+    return { categories: kept, categoryOverflow };
   }
   const values: Record<string, number> = Object.fromEntries(
     series.map((item) => [item.id, 0])
@@ -1895,17 +1906,20 @@ function limitCategories(
       values[id] = (values[id] ?? 0) + value;
     }
   }
-  return [
-    ...kept,
-    {
-      id: OTHER_ID,
-      label: chartLabel("other", input.locale, input.translate),
-      color: input.otherColor,
-      total: categoryTotal(values, type),
-      values,
-      other: true,
-    },
-  ];
+  return {
+    categories: [
+      ...kept,
+      {
+        id: OTHER_ID,
+        label: chartLabel("other", input.locale, input.translate),
+        color: input.otherColor,
+        total: categoryTotal(values, type),
+        values,
+        other: true,
+      },
+    ],
+    categoryOverflow,
+  };
 }
 
 function cumulate(categories: ChartCategory[]): ChartCategory[] {
@@ -2119,12 +2133,13 @@ function buildComboModel(input: ChartModelInput, base: ModelBase): ChartModel {
     shownAs: new Map(series.map((item) => [item.id, item.id])),
   };
   const bucket = x?.type === "date" ? settings.bucket : undefined;
-  const categories = limitCategories(
+  const { categories, categoryOverflow } = limitCategories(
     buildCategories(tables, plan, input, x, (key) =>
       groupKeyLabel(key, x, bucket, locale, translate)
     ),
     input,
-    series
+    series,
+    x
   );
   const valuesOf = (id: string) =>
     categories.map((category) => category.values[id] ?? 0);
@@ -2154,6 +2169,7 @@ function buildComboModel(input: ChartModelInput, base: ModelBase): ChartModel {
       column: base.xLabel,
     }),
     categories,
+    categoryOverflow,
     series,
     single: false,
     total: categories.reduce((sum, category) => sum + category.total, 0),
@@ -2251,11 +2267,13 @@ export function buildChartModel(input: ChartModelInput): ChartModel {
   const tables = tabulate(input.result, Boolean(seriesColumn));
   fillCategories(tables, settings, x);
   const plan = planSeries(tables, input, seriesColumn, labelFor(seriesColumn));
-  let categories = limitCategories(
+  const limited = limitCategories(
     buildCategories(tables, plan, input, x, labelFor(x)),
     input,
-    plan.series
+    plan.series,
+    x
   );
+  let { categories } = limited;
   if (settings.cumulative && CUMULATIVE_TYPES.has(settings.type)) {
     categories = cumulate(categories);
   }
@@ -2289,6 +2307,7 @@ export function buildChartModel(input: ChartModelInput): ChartModel {
   return {
     ...common,
     categories,
+    categoryOverflow: limited.categoryOverflow,
     series: plan.series,
     single: !seriesColumn,
     total,
@@ -3105,12 +3124,15 @@ function topNField(context: FieldContext): ChartSettingField {
     value: active.topN ? String(active.topN) : NONE,
     options: [
       { value: NONE, label: label("topAll") },
-      ...TOP_N_CHOICES.map((count) => ({
-        value: String(count),
-        label: label("top", { count }),
-      })),
+      ...[...new Set([...TOP_N_CHOICES, ...(active.topN ? [active.topN] : [])])]
+        .sort((a, b) => a - b)
+        .map((count) => ({
+          value: String(count),
+          label: label("top", { count }),
+        })),
     ],
-    onChange: (value) => set({ topN: value ? Number(value) : undefined }),
+    onChange: (value) =>
+      set({ topN: value && value !== NONE ? Number(value) : 0 }),
   };
 }
 
@@ -3134,6 +3156,7 @@ function displayFields(context: FieldContext): ChartSettingField[] {
     // Stages keep their order (see `chartStageList`) and always show their numbers.
     return [
       onOffField(context, "hideEmpty"),
+      topNField(context),
       onOffField(context, "showLegend"),
       colorsField(context),
     ];

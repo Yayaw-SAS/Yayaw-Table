@@ -28,6 +28,39 @@ export function calendarModelSuite(
   >,
   modes: Pick<typeof Modes, "normalizeModeConfig" | "resolveDisplayModes">
 ) {
+  test("limits extra event fields and accepts a day overflow threshold", () => {
+    const settings = calendar.resolveCalendarSettings(COLUMNS, undefined, {
+      dateColumn: "start",
+      titleColumn: "name",
+      cardColumnIds: ["name", "status", "end"],
+      maxProperties: 1,
+      eventsPerDay: 6,
+    });
+    const [event] = calendar.calendarEvents(
+      [
+        {
+          id: 1,
+          name: "One",
+          status: "Open",
+          start: "2026-01-01",
+          end: "2026-01-02",
+        },
+      ],
+      settings,
+      rowId,
+      { columns: COLUMNS }
+    );
+    assert.equal(settings.eventsPerDay, 6);
+    assert.deepEqual(
+      event?.fields.map(({ id }) => id),
+      ["status"]
+    );
+    assert.equal(
+      calendar.normalizeCalendarViewConfig({ eventsPerDay: 0 }),
+      undefined
+    );
+  });
+
   test("keeps only valid calendar settings", () => {
     assert.deepEqual(
       calendar.normalizeCalendarViewConfig({

@@ -225,6 +225,7 @@ const onGroup = (category?: ChartCategory, series?: ChartSeriesItem): void => {
   >
     <div v-if="error" class="yayaw-chart-message yayaw-chart-error" role="alert">{{ error }}</div>
     <div v-if="notice" class="yayaw-chart-message yayaw-chart-error" role="alert">{{ notice }}</div>
+    <output v-if="model?.categoryOverflow" class="yayaw-chart-message">{{ label(model.categoryOverflow.grouped ? "groupedCategories" : "omittedCategories", { count: model.categoryOverflow.count }) }}</output>
     <output v-if="result?.truncated" class="yayaw-chart-message">{{ label("truncated") }}</output>
     <output v-if="!model && loading" class="yayaw-chart-message">{{ label("loading") }}</output>
     <output v-if="model?.empty && model.type !== 'number'" class="yayaw-chart-message">{{ label("empty") }}</output>
@@ -277,6 +278,7 @@ const onGroup = (category?: ChartCategory, series?: ChartSeriesItem): void => {
     </div>
     <div v-if="error" class="yayaw-chart-message yayaw-chart-error" role="alert">{{ error }}</div>
     <div v-if="notice" class="yayaw-chart-message yayaw-chart-error" role="alert">{{ notice }}</div>
+    <output v-if="model?.categoryOverflow" class="yayaw-chart-message">{{ label(model.categoryOverflow.grouped ? "groupedCategories" : "omittedCategories", { count: model.categoryOverflow.count }) }}</output>
     <output v-if="result?.truncated" class="yayaw-chart-message">{{ label("truncated") }}</output>
     <output v-if="!model && loading" class="yayaw-chart-message">{{ label("loading") }}</output>
     <output v-if="model?.empty && model.type !== 'number'" class="yayaw-chart-message">{{ label("empty") }}</output>

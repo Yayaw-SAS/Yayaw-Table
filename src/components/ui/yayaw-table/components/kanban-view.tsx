@@ -1,6 +1,7 @@
 "use client";
 
 import type { Row, Table as TanStackTable } from "@/components/ui/yayaw-table/tanstack";
+import { KanbanLanePicker } from "./kanban-lane-picker";
 import { flexRender } from "@/components/ui/yayaw-table/tanstack";
 import { GripVertical } from "lucide-react";
 import {
@@ -37,6 +38,7 @@ import { resolveAvatarConfig } from "../utils/initials-avatar";
 import {
   arrangeKanbanLanes,
   kanbanLaneSettings,
+  limitKanbanLanes,
 } from "../utils/kanban-lanes";
 import {
   getCompactCardPropertiesClassName,
@@ -195,7 +197,7 @@ export function createKanbanGroups<TData extends Record<string, unknown>>({
   return groups;
 }
 
-function createKanbanColumns(groups: KanbanGroup[]): DataTableKanbanColumn[] {
+function createKanbanColumns(groups: readonly KanbanGroup[]): DataTableKanbanColumn[] {
   return groups.map((group) => ({
     id: group.id,
     label: group.label,
@@ -564,20 +566,26 @@ function LocalDataTableKanbanView<TData extends Record<string, unknown>>({
     () => arrangeKanbanLanes(groups, kanbanLaneSettings(config?.lanes, groupBy)),
     [config?.lanes, groupBy, groups]
   );
-  const kanbanColumns = useMemo(
-    () => createKanbanColumns(lanes.visible),
-    [lanes.visible]
+  const [selectedLane, setSelectedLane] = useState<string>();
+  const [laneCardLimits, setLaneCardLimits] = useState<Record<string, number>>({});
+  const laneWindow = useMemo(
+    () => limitKanbanLanes(lanes.visible, config?.maxVisibleLanes, selectedLane),
+    [config?.maxVisibleLanes, lanes.visible, selectedLane]
   );
-  // Cards of hidden lanes are not shown either.
+  const kanbanColumns = useMemo(
+    () => createKanbanColumns(laneWindow.visible),
+    [laneWindow.visible]
+  );
+  // Only build cards for lanes on the board.
   const shownRows = useMemo(() => {
-    if (lanes.hidden.length === 0) {
+    if (lanes.hidden.length === 0 && laneWindow.choices.length === 0) {
       return rows;
     }
-    const hidden = new Set(lanes.hidden.map((lane) => lane.value));
+    const visible = new Set(kanbanColumns.map((lane) => lane.value));
     return rows.filter(
-      (row) => !hidden.has(groupValueKey(row.original[groupBy]))
+      (row) => visible.has(groupValueKey(row.original[groupBy]))
     );
-  }, [groupBy, lanes.hidden, rows]);
+  }, [groupBy, kanbanColumns, laneWindow.choices.length, lanes.hidden.length, rows]);
   const { t } = useTranslations();
   const hiddenLanesLabel = translatedOr(
     t,
@@ -687,6 +695,11 @@ function LocalDataTableKanbanView<TData extends Record<string, unknown>>({
       className={cn("overflow-x-auto rounded-md border bg-background", className)}
       data-kanban-board=""
     >
+      <KanbanLanePicker
+        lanes={laneWindow.choices}
+        onChange={setSelectedLane}
+        selected={laneWindow.selected}
+      />
       <KanbanProvider<DataTableKanbanItem<TData>, DataTableKanbanColumn>
         className="min-h-[30rem] w-max auto-cols-[18rem] gap-3 p-3"
         columns={kanbanColumns}
@@ -694,8 +707,9 @@ function LocalDataTableKanbanView<TData extends Record<string, unknown>>({
         onDataChange={canDragUpdate ? setKanbanItems : undefined}
         onDragEnd={handleDragEnd}
       >
-        {(column) => (
-          <KanbanBoard
+        {(column) => {
+          const limit = config?.cardsPerLane ? (laneCardLimits[column.id] ?? config.cardsPerLane) : undefined;
+          return <KanbanBoard
             className="min-h-[28rem] w-[18rem] bg-muted/20"
             data-kanban-lane={column.id}
             id={column.id}
@@ -709,7 +723,7 @@ function LocalDataTableKanbanView<TData extends Record<string, unknown>>({
                 {rowCountByColumnId.get(column.id) ?? 0}
               </span>
             </KanbanHeader>
-            <KanbanCards<DataTableKanbanItem<TData>> id={column.id}>
+            <KanbanCards<DataTableKanbanItem<TData>> id={column.id} limit={limit}>
               {(item) => {
                 const row = item.row;
                 const cells = row.getVisibleCells();
@@ -740,7 +754,7 @@ function LocalDataTableKanbanView<TData extends Record<string, unknown>>({
                       groupBy,
                       row,
                       titleColumnId: resolvedTitleColumnId,
-                    })}
+                    }).slice(0, config?.maxProperties || undefined)}
                     propertyLabels={propertyLabels}
                     row={row}
                     selectionCell={selectionCell}
@@ -750,8 +764,16 @@ function LocalDataTableKanbanView<TData extends Record<string, unknown>>({
                 );
               }}
             </KanbanCards>
-          </KanbanBoard>
-        )}
+            {limit !== undefined && (rowCountByColumnId.get(column.id) ?? 0) > limit && (
+              <button className="p-2 text-sm" type="button" onClick={() => setLaneCardLimits((previous) => ({
+                ...previous,
+                [column.id]: limit + (config?.cardsPerLane ?? 0),
+              }))}>
+                {translatedOr(t, "views.kanban.loadMore", locale.startsWith("fr") ? "Charger plus" : "Load more")}
+              </button>
+            )}
+          </KanbanBoard>;
+        }}
       </KanbanProvider>
       {lanes.hidden.length > 0 ? (
         <p
@@ -765,7 +787,29 @@ function LocalDataTableKanbanView<TData extends Record<string, unknown>>({
   );
 }
 
-export function DataTableKanbanView<TData extends Record<string, unknown>>(props: DataTableKanbanViewProps<TData>) {
- if (props.config?.server) { return <ServerKanbanView canMoveRow={props.canMoveRecord} onMoveRow={props.onMoveRecord} dragFromCard={props.config.dragFromCard} avatar={props.config.avatar} key={props.config.server.queryKey} lanes={kanbanLaneSettings(props.config.lanes, props.groupBy)} source={props.config.server} columns={props.columnDefinitions} titleColumn={props.titleColumnId ?? props.config.titleColumn} propertyIds={props.cardColumnIds ?? props.config.cardColumnIds ?? []} />; }
- return <LocalDataTableKanbanView {...props} />;
+export function DataTableKanbanView<TData extends Record<string, unknown>>(
+  props: DataTableKanbanViewProps<TData>
+) {
+  const config = props.config;
+  const laneSettingsKey = JSON.stringify([props.groupBy, config?.maxVisibleLanes, config?.cardsPerLane]);
+  if (config?.server) {
+    return (
+      <ServerKanbanView
+        avatar={config.avatar}
+        canMoveRow={props.canMoveRecord}
+        cardsPerLane={config.cardsPerLane}
+        columns={props.columnDefinitions}
+        dragFromCard={config.dragFromCard}
+        key={JSON.stringify([config.server.queryKey, laneSettingsKey])}
+        lanes={kanbanLaneSettings(config.lanes, props.groupBy)}
+        maxProperties={config.maxProperties}
+        maxVisibleLanes={config.maxVisibleLanes}
+        onMoveRow={props.onMoveRecord}
+        propertyIds={props.cardColumnIds ?? config.cardColumnIds ?? []}
+        source={config.server}
+        titleColumn={props.titleColumnId ?? config.titleColumn}
+      />
+    );
+  }
+  return <LocalDataTableKanbanView {...props} key={laneSettingsKey} />;
 }

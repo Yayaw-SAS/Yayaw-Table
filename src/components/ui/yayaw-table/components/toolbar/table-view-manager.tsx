@@ -71,6 +71,7 @@ import {
   areTableViewConfigsEqual,
   resolveTableViewConfig,
 } from "../../utils/table-view-state";
+import { newViewDisplayConfig } from "../../utils/view-config";
 import {
   createLocalTableViewActions,
   type LocalTableViewActions,
@@ -211,6 +212,7 @@ interface DataTableViewManagerProps {
   enabled?: boolean;
   compact?: boolean;
   defaultViewConfig?: TableViewConfig;
+  displayLimitDefaults?: Parameters<typeof newViewDisplayConfig>[2];
   /** The host's `table.defaultView`, over `defaultViewConfig`. */
   hostDefaultView?: TableViewConfig;
   renderMenu?: (parts: ViewMenuParts) => ReactNode;
@@ -848,14 +850,6 @@ function ManagerViewTabs({
   );
 }
 
-/** A view's configuration in the layout chosen when saving it. */
-function withLayout(
-  config: TableViewConfig,
-  mode: TableDisplayMode | undefined
-): TableViewConfig {
-  return mode ? { ...config, displayMode: mode } : config;
-}
-
 /**
  * Apply a created view unless the table changed while saving; a view created
  * in another layout is always shown.
@@ -942,6 +936,7 @@ export function DataTableViewManager({
   enabled = true,
   compact = false,
   defaultViewConfig = EMPTY_VIEW_CONFIG,
+  displayLimitDefaults,
   hostDefaultView,
   renderMenu,
   defaultDensity = "medium",
@@ -1340,7 +1335,7 @@ export function DataTableViewManager({
     setIsMutating(true);
     setDialogError(undefined);
     // A view created from a tab may use another layout than the current one.
-    const config = withLayout(currentConfig, newViewMode);
+    const config = newViewDisplayConfig(currentConfig, newViewMode, displayLimitDefaults);
     try {
       const result = await viewActions.create({
         config,
@@ -1376,6 +1371,7 @@ export function DataTableViewManager({
     applyViewConfig,
     canShareView,
     currentConfig,
+    displayLimitDefaults,
     isSharedView,
     newViewMode,
     refreshViews,

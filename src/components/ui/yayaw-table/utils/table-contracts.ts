@@ -1248,3 +1248,17 @@ export interface ActionAppearanceConfig<TIcon> {
   /** Overrides for built-in selection bar actions. */
   bulkActionAppearance?: Partial<Record<BulkActionId, ActionAppearance<TIcon>>>;
 }
+
+/** Include a configured limit even when it falls outside the suggested choices. */
+export function viewLimitOptions(
+  choices: readonly number[],
+  current: number,
+  allLabel?: string
+): { value: string; label: string }[] {
+  return [...new Set([...choices, current])]
+    .sort((left, right) => left - right)
+    .map((count) => ({
+      value: String(count),
+      label: count === 0 && allLabel ? allLabel : String(count),
+    }));
+}

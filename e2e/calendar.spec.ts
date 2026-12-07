@@ -175,3 +175,19 @@ test("the fields shown on events are chosen in the calendar settings", async ({
     .poll(() => settingsParam(page))
     .toMatchObject({ cardColumnIds: ["category"] });
 });
+
+test("bounds extra event fields without removing the event", async ({
+  page,
+}) => {
+  const limits = encodeURIComponent(
+    JSON.stringify({
+      cardColumnIds: ["status", "category"],
+      maxProperties: 1,
+      eventsPerDay: 2,
+    })
+  );
+  await page.goto(`${CALENDAR}&${SETTINGS_PARAM}=${limits}`);
+  const launch = event(page, "Alpha launch");
+  await expect(launch).toContainText("Active");
+  await expect(launch).not.toContainText("Software");
+});

@@ -174,3 +174,26 @@ it("serializes moves and ignores a write completing after a scope change", async
   await pending;
   expect(publications).toBe(before);
 });
+
+it("fetches only requested lanes and forwards the preferred page size", async () => {
+  const calls: [string, number | undefined][] = [];
+  const board = createServerKanban(
+    {
+      queryKey: "bounded",
+      groups: async () =>
+        ["a", "b"].map((value) => ({ value, label: value, totalCount: 1 })),
+      rows: (value, _cursor, _signal, pageSize) => {
+        calls.push([value, pageSize]);
+        return Promise.resolve({ rows: [{ id: value }], nextCursor: null });
+      },
+    },
+    () => undefined,
+    { deferInitial: true, pageSize: 20 }
+  );
+  await board.load();
+  expect(calls).toEqual([]);
+  await board.ensureLane("b");
+  await board.ensureLane("b");
+  expect(calls).toEqual([["b", 20]]);
+  board.dispose();
+});

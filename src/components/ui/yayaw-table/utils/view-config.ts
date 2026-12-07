@@ -21,7 +21,12 @@ import {
   normalizeGalleryViewConfig,
 } from "./gallery-view-state";
 import { type AvatarOption, normalizeAvatarOption } from "./initials-avatar";
-import { type KanbanLanes, normalizeKanbanLanes } from "./kanban-lanes";
+import {
+  type KanbanDisplayLimits,
+  type KanbanLanes,
+  normalizeKanbanDisplayLimits,
+  normalizeKanbanLanes,
+} from "./kanban-lanes";
 import { isTableDensity, type TableDensity } from "./table-contracts";
 
 // JSON ---------------------------------------------------------------------------
@@ -348,7 +353,7 @@ export interface ViewFilterRule {
   updatedAt?: string;
 }
 
-export interface ViewKanbanSettings {
+export interface ViewKanbanSettings extends KanbanDisplayLimits {
   titleColumn?: string;
   cardColumnIds?: string[];
   showCardLabels?: boolean;
@@ -381,6 +386,57 @@ export interface ViewConfig extends GenericModeViewConfigs {
   kanban?: ViewKanbanSettings;
   gallery?: GalleryViewState;
   gantt?: TableGanttViewConfig;
+}
+
+/** Apply display limits when saving a new view. Existing views keep their settings. */
+export function newViewDisplayConfig<
+  T extends Pick<ViewConfig, "displayMode" | "chart" | "calendar" | "kanban">,
+>(
+  config: T,
+  mode = config.displayMode,
+  defaults?: {
+    chart?: boolean | ViewConfig["chart"];
+    calendar?: boolean | ViewConfig["calendar"];
+    kanban?: ViewConfig["kanban"];
+  }
+): T {
+  const view = { ...config, displayMode: mode };
+  switch (mode) {
+    case "chart":
+      return {
+        ...view,
+        chart: {
+          topN:
+            (typeof defaults?.chart === "object"
+              ? defaults.chart.topN
+              : undefined) ?? 10,
+          ...config.chart,
+        },
+      };
+    case "calendar":
+      return {
+        ...view,
+        calendar: {
+          maxProperties:
+            (typeof defaults?.calendar === "object"
+              ? defaults.calendar.maxProperties
+              : undefined) ?? 3,
+          ...config.calendar,
+        },
+      };
+    case "kanban":
+      return {
+        ...view,
+        kanban: {
+          maxVisibleLanes: defaults?.kanban?.maxVisibleLanes ?? 8,
+          cardsPerLane: defaults?.kanban?.cardsPerLane ?? 20,
+          maxProperties: defaults?.kanban?.maxProperties ?? 5,
+          ...config.kanban,
+        },
+      };
+    default:
+      return view;
+  }
 }
 
 export interface ViewConfigLimits {
@@ -1027,7 +1083,7 @@ function normalizeKanbanSettings(
   if (!isRecord(value)) {
     return;
   }
-  const settings: ViewKanbanSettings = {};
+  const settings: ViewKanbanSettings = normalizeKanbanDisplayLimits(value);
   const title =
     typeof value.titleColumn === "string" ? value.titleColumn.trim() : "";
   if (title) {
@@ -1108,7 +1164,16 @@ export const VIEW_MODE_SETTING_KEYS: Readonly<
     "mobileMaxProperties",
     "avatar",
   ],
-  kanban: ["titleColumn", "cardColumnIds", "showCardLabels", "lanes", "avatar"],
+  kanban: [
+    "titleColumn",
+    "cardColumnIds",
+    "showCardLabels",
+    "lanes",
+    "avatar",
+    "maxVisibleLanes",
+    "cardsPerLane",
+    "maxProperties",
+  ],
   gallery: [
     "imageColumn",
     "titleColumn",
@@ -1146,6 +1211,8 @@ export const VIEW_MODE_SETTING_KEYS: Readonly<
     "colorColumn",
     "cardColumnIds",
     "showCardLabels",
+    "maxProperties",
+    "eventsPerDay",
     "layout",
     "weekStartsOn",
     "showWeekends",

@@ -1,5 +1,24 @@
 # React and Vue parity
 
+## Display limits in saved views
+
+New saved charts default to 10 categories. Both editions report how many groups
+are folded into Other or omitted. Extra date buckets and funnel stages are
+reported as omitted. `topN: 0` selects All. The display limit applies after
+aggregation, and existing saved views keep their configured limit.
+
+New saved Kanban views start with 8 visible lanes, 20 cards per lane, and 5
+fields per card. The lane picker keeps each status reachable. Remote boards
+with a lane limit load visible lanes on demand and pass `cardsPerLane` as the
+optional page size. New saved Calendar views show up to 3 extra fields per
+event. The day overflow limit defaults to 4. Both editions use the same
+saved-view defaults and cover the limits in shared model tests and Chromium.
+
+The Gantt remains virtualized in both editions. A local run over 10,000
+synthetic tasks in 500 groups prepared 10,500 timeline rows in a median of
+approximately 4 ms, with a window of 30 rows and 58 day columns at 1200×640.
+This measurement covers timeline preparation only.
+
 ## Bulk action hover
 
 Bulk action buttons keep their positions and hit targets on hover in React and

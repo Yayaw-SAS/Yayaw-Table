@@ -21,6 +21,7 @@ import type {
   TableViewActionResult,
   TableViewConfig,
 } from "../types";
+import { newViewDisplayConfig } from "../view-config";
 import { areViewSettingsEqual } from "../view-menu";
 import {
   formatViewMove,
@@ -435,10 +436,11 @@ export function useSavedViews(
       return;
     }
     const current = cloneFormValue(context.state.snapshot.value);
-    const config = {
-      ...current,
-      displayMode: newViewMode.value ?? current.displayMode,
-    };
+    const config = newViewDisplayConfig(
+      current,
+      newViewMode.value,
+      context.config.table
+    );
     const failure = label(
       "views.notifications.error.create",
       "viewCreateError"

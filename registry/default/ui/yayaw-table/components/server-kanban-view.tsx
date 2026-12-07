@@ -17,7 +17,9 @@ import {
 } from "../utils/initials-avatar";
 import {
   arrangeKanbanLanes,
+  type KanbanDisplayLimits,
   type KanbanLaneSettings,
+  limitKanbanLanes,
 } from "../utils/kanban-lanes";
 import {
   isKanbanDragControl,
@@ -31,6 +33,7 @@ import {
 import { fieldText } from "../utils/table-contracts";
 import { DataTypeCell } from "./cells/data-type-cell";
 import { RecordAvatar } from "./cells/initials-avatar";
+import { KanbanLanePicker } from "./kanban-lane-picker";
 
 export function ServerKanbanView({
   avatar,
@@ -42,7 +45,10 @@ export function ServerKanbanView({
   columns,
   titleColumn,
   propertyIds,
-}: {
+  maxVisibleLanes,
+  maxProperties,
+  cardsPerLane,
+}: KanbanDisplayLimits & {
   /** Avatar before each card title (`kanban.avatar`). */
   avatar?: AvatarOption;
   canMoveRow?: (row: Record<string, unknown>) => boolean;
@@ -68,15 +74,20 @@ export function ServerKanbanView({
   sourceRef.current = source;
   const session = useRef<ReturnType<typeof createServerKanban> | null>(null);
   const queryKey = source.queryKey;
+  const [selectedLane, setSelectedLane] = useState<string>();
+  const [laneCardLimits, setLaneCardLimits] = useState(
+    new Map<string, number>()
+  );
   useEffect(() => {
     const next = createServerKanban(
       { ...sourceRef.current, queryKey },
-      setState
+      setState,
+      { deferInitial: Boolean(maxVisibleLanes), pageSize: cardsPerLane }
     );
     session.current = next;
     next.load();
     return () => next.dispose();
-  }, [queryKey]);
+  }, [cardsPerLane, maxVisibleLanes, queryKey]);
   const labels = {
     loading: "Loading…",
     retry: "Retry",
@@ -98,6 +109,17 @@ export function ServerKanbanView({
     () => arrangeKanbanLanes(state.lanes, lanes),
     [lanes, state.lanes]
   );
+  const laneWindow = useMemo(
+    () => limitKanbanLanes(arranged.visible, maxVisibleLanes, selectedLane),
+    [arranged.visible, maxVisibleLanes, selectedLane]
+  );
+  useEffect(() => {
+    if (maxVisibleLanes && !state.moving) {
+      for (const lane of laneWindow.visible) {
+        session.current?.ensureLane(lane.value);
+      }
+    }
+  }, [laneWindow.visible, maxVisibleLanes, state.moving]);
   const avatarConfig = resolveAvatarConfig(avatar);
   const rowId = (row: Record<string, unknown>) =>
     source.getRowId?.(row) ?? String(row.id);
@@ -121,7 +143,7 @@ export function ServerKanbanView({
     event: KeyboardEvent<HTMLElement>
   ) => {
     const direction = kanbanKeyboardDirection(event);
-    const target = arranged.visible[laneIndex + direction];
+    const target = laneWindow.visible[laneIndex + direction];
     if (!(direction && target && canMove(row)) || busy) {
       return;
     }
@@ -174,136 +196,162 @@ export function ServerKanbanView({
         <p>{labels.empty}</p>
       )}
       {state.moveError ? <p role="alert">{state.moveError}</p> : null}
+      <KanbanLanePicker
+        lanes={laneWindow.choices}
+        onChange={setSelectedLane}
+        selected={laneWindow.selected}
+      />
       <div className="flex gap-3 overflow-x-auto p-3" data-kanban-board="">
-        {arranged.visible.map((lane, laneIndex) => (
-          // biome-ignore lint/a11y/noNoninteractiveElementInteractions: Native drop target; focused cards provide keyboard movement.
-          <section
-            aria-label={lane.label}
-            className="w-72 shrink-0 rounded-md border bg-muted/20 p-3"
-            data-kanban-lane={lane.value}
-            key={lane.value}
-            onDragOver={(event) => event.preventDefault()}
-            onDrop={(event) => {
-              event.preventDefault();
-              drop(lane.value);
-            }}
-          >
-            <h3 className="mb-3 flex justify-between font-medium">
-              <span>{lane.label}</span>
-              <span>{lane.totalCount}</span>
-            </h3>
-            {lane.rows.map((row) => (
-              // biome-ignore lint/a11y/noNoninteractiveElementInteractions: Native draggable card; focused cards provide keyboard movement.
-              <article
-                className="mb-3 rounded-md border bg-background p-3"
-                {...cardKeyboardProps(row, laneIndex)}
-                aria-busy={state.moving === rowId(row) || undefined}
-                aria-label={nameOf(row, titleId)}
-                data-row-id={rowId(row)}
-                draggable={isDraggable(row)}
-                key={rowId(row)}
-                onDragEnd={() => {
-                  dragged.current = undefined;
-                  setPressedHandle(undefined);
-                }}
-                onDragStart={(event) => {
-                  if (!isDraggable(row) || isKanbanDragControl(event.target)) {
-                    event.preventDefault();
-                    return;
-                  }
-                  dragged.current = rowId(row);
-                }}
-                onPointerDown={(event) => {
-                  setPressedControl(isKanbanDragControl(event.target));
-                  setPressedHandle(
-                    event.target instanceof Element &&
-                      event.target.closest("[data-kanban-drag-handle]")
-                      ? rowId(row)
-                      : undefined
-                  );
-                }}
-              >
-                {avatarConfig ? (
-                  <RecordAvatar
-                    className="float-left mr-2 [--yayaw-avatar-size:1.5rem]"
-                    name={nameOf(row, avatarConfig.nameColumn ?? titleId)}
-                    shape={avatarConfig.shape}
-                    source={
-                      avatarConfig.imageColumn
-                        ? resolveImageSource(
-                            value(row, avatarConfig.imageColumn)
-                          )
-                        : undefined
+        {laneWindow.visible.map((lane, laneIndex) => {
+          const limit = cardsPerLane
+            ? (laneCardLimits.get(lane.value) ?? cardsPerLane)
+            : undefined;
+          const buffered = limit !== undefined && lane.rows.length > limit;
+          return (
+            // biome-ignore lint/a11y/noNoninteractiveElementInteractions: Native drop target; focused cards provide keyboard movement.
+            <section
+              aria-label={lane.label}
+              className="w-72 shrink-0 rounded-md border bg-muted/20 p-3"
+              data-kanban-lane={lane.value}
+              key={lane.value}
+              onDragOver={(event) => event.preventDefault()}
+              onDrop={(event) => {
+                event.preventDefault();
+                drop(lane.value);
+              }}
+            >
+              <h3 className="mb-3 flex justify-between font-medium">
+                <span>{lane.label}</span>
+                <span>{lane.totalCount}</span>
+              </h3>
+              {lane.rows.slice(0, limit).map((row) => (
+                // biome-ignore lint/a11y/noNoninteractiveElementInteractions: Native draggable card; focused cards provide keyboard movement.
+                <article
+                  className="mb-3 rounded-md border bg-background p-3"
+                  {...cardKeyboardProps(row, laneIndex)}
+                  aria-busy={state.moving === rowId(row) || undefined}
+                  aria-label={nameOf(row, titleId)}
+                  data-row-id={rowId(row)}
+                  draggable={isDraggable(row)}
+                  key={rowId(row)}
+                  onDragEnd={() => {
+                    dragged.current = undefined;
+                    setPressedHandle(undefined);
+                  }}
+                  onDragStart={(event) => {
+                    if (
+                      !isDraggable(row) ||
+                      isKanbanDragControl(event.target)
+                    ) {
+                      event.preventDefault();
+                      return;
                     }
-                  />
-                ) : null}
-                <button
-                  className="w-full text-left font-medium"
-                  disabled={!source.onActivate}
-                  onClick={() => source.onActivate?.(row)}
-                  type="button"
+                    dragged.current = rowId(row);
+                  }}
+                  onPointerDown={(event) => {
+                    setPressedControl(isKanbanDragControl(event.target));
+                    setPressedHandle(
+                      event.target instanceof Element &&
+                        event.target.closest("[data-kanban-drag-handle]")
+                        ? rowId(row)
+                        : undefined
+                    );
+                  }}
                 >
-                  {fieldText(
-                    value(row, titleId),
-                    columnOf(titleId),
-                    locale,
-                    row
-                  ) || String(row.id ?? "")}
-                </button>
-                {canMove(row) && !dragFromCard ? (
-                  <span
-                    aria-hidden="true"
-                    className="cursor-grab"
-                    data-kanban-drag-handle=""
+                  {avatarConfig ? (
+                    <RecordAvatar
+                      className="float-left mr-2 [--yayaw-avatar-size:1.5rem]"
+                      name={nameOf(row, avatarConfig.nameColumn ?? titleId)}
+                      shape={avatarConfig.shape}
+                      source={
+                        avatarConfig.imageColumn
+                          ? resolveImageSource(
+                              value(row, avatarConfig.imageColumn)
+                            )
+                          : undefined
+                      }
+                    />
+                  ) : null}
+                  <button
+                    className="w-full text-left font-medium"
+                    disabled={!source.onActivate}
+                    onClick={() => source.onActivate?.(row)}
+                    type="button"
                   >
-                    <GripVertical size={16} />
-                  </span>
-                ) : null}
-                <dl>
-                  {propertyIds
-                    .filter((id) => id !== titleColumn)
-                    .map((id) => {
-                      const column = columnOf(id);
-                      const cell = value(row, id);
-                      return (
-                        <div key={id}>
-                          <dt className="text-muted-foreground text-xs">
-                            {column?.header ?? id}
-                          </dt>
-                          <dd className="text-sm">
-                            {column ? (
-                              <DataTypeCell
-                                column={column}
-                                row={row}
-                                value={cell}
-                              />
-                            ) : (
-                              String(cell ?? "")
-                            )}
-                          </dd>
-                        </div>
-                      );
-                    })}
-                </dl>
-              </article>
-            ))}
-            {lane.loading && <output>{labels.loading}</output>}
-            {lane.error && <p role="alert">{lane.error}</p>}
-            {!lane.loading && (lane.error || lane.nextCursor !== null) && (
-              <button
-                onClick={() => {
-                  session.current?.loadLane(lane.value);
-                }}
-                type="button"
-              >
-                {lane.error ? labels.retry : labels.loadMore}
-              </button>
-            )}
-            {!(lane.loading || lane.error) && lane.totalCount === 0 && (
-              <p>{labels.empty}</p>
-            )}
-          </section>
-        ))}
+                    {fieldText(
+                      value(row, titleId),
+                      columnOf(titleId),
+                      locale,
+                      row
+                    ) || String(row.id ?? "")}
+                  </button>
+                  {canMove(row) && !dragFromCard ? (
+                    <span
+                      aria-hidden="true"
+                      className="cursor-grab"
+                      data-kanban-drag-handle=""
+                    >
+                      <GripVertical size={16} />
+                    </span>
+                  ) : null}
+                  <dl>
+                    {propertyIds
+                      .filter((id) => id !== titleId)
+                      .slice(0, maxProperties || undefined)
+                      .map((id) => {
+                        const column = columnOf(id);
+                        const cell = value(row, id);
+                        return (
+                          <div key={id}>
+                            <dt className="text-muted-foreground text-xs">
+                              {column?.header ?? id}
+                            </dt>
+                            <dd className="text-sm">
+                              {column ? (
+                                <DataTypeCell
+                                  column={column}
+                                  row={row}
+                                  value={cell}
+                                />
+                              ) : (
+                                String(cell ?? "")
+                              )}
+                            </dd>
+                          </div>
+                        );
+                      })}
+                  </dl>
+                </article>
+              ))}
+              {lane.loading && <output>{labels.loading}</output>}
+              {lane.error && <p role="alert">{lane.error}</p>}
+              {!lane.loading &&
+                (lane.error || buffered || lane.nextCursor !== null) && (
+                  <button
+                    onClick={() => {
+                      if (!buffered || lane.error) {
+                        session.current?.loadLane(lane.value);
+                      }
+                      if (limit !== undefined && cardsPerLane && !lane.error) {
+                        setLaneCardLimits((previous) =>
+                          new Map(previous).set(
+                            lane.value,
+                            limit + cardsPerLane
+                          )
+                        );
+                      }
+                    }}
+                    type="button"
+                  >
+                    {lane.error ? labels.retry : labels.loadMore}
+                  </button>
+                )}
+              {!(lane.loading || lane.error) && lane.totalCount === 0 && (
+                <p>{labels.empty}</p>
+              )}
+            </section>
+          );
+        })}
       </div>
       {arranged.hidden.length > 0 ? (
         <p
