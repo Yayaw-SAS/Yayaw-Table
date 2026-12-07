@@ -1,5 +1,11 @@
 # React and Vue parity
 
+## Visibility choices for technical columns
+
+Both editions omit hidden columns with `enableHiding: false` from the
+visibility picker. These columns can still serve forms, exports or connectors
+according to their own configuration.
+
 ## Alphabetical field choices
 
 Filter, sort, grouping and visibility-only pickers alphabetize choices in the

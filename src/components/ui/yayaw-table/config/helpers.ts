@@ -378,6 +378,8 @@ export interface ColumnDefinition {
 
   /** Allow the user to resize this column. */
   enableResizing?: boolean;
+  /** Allow the user to show or hide this column from the column menu. */
+  enableHiding?: boolean;
 
   /**
    * `false` keeps the column in the table: it never leaves through the Export

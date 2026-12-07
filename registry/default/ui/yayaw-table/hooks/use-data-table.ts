@@ -889,6 +889,10 @@ export function useDataTable<TData extends Record<string, unknown>>(
                 }),
             }
           : {}),
+        enableHiding: ![
+          colDef.enableHiding,
+          sizedColumnDef.enableHiding,
+        ].includes(false),
         enablePinning: colDef.enablePinning !== false,
         enableResizing: colDef.enableResizing !== false,
       };

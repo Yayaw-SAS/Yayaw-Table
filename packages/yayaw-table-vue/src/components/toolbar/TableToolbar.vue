@@ -196,7 +196,9 @@ const dataColumns = computed(() =>
 );
 const byHeader = <T extends { header: string }>(columns: readonly T[]) =>
   sortByLabel(columns, (column) => column.header, context.locale, context.config.table.fieldChoiceOrder);
-const visibilityChoices = computed(() => byHeader(dataColumns.value));
+const visibilityChoices = computed(() => byHeader(dataColumns.value.filter(
+  (column) => column.enableHiding !== false || context.state.visibility.value[column.id] !== false,
+)));
 const filterableColumns = computed(() =>
   dataColumns.value.filter((column) => column.enableFiltering !== false)
 );
