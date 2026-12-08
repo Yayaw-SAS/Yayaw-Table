@@ -1,0 +1,54 @@
+/* One quiet line above the records: text, an action, a way out. */
+.yayaw-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  margin-bottom: 0.625rem;
+  border-radius: 0.625rem;
+  background: color-mix(in oklab, currentColor 6%, transparent);
+  padding: 0.5rem 0.5rem 0.5rem 0.875rem;
+  font-size: 0.875rem;
+}
+.yayaw-notice-text {
+  min-width: 0;
+  flex: 1 1 16rem;
+}
+.yayaw-notice-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.yayaw-notice-action,
+.yayaw-notice-dismiss {
+  display: inline-flex;
+  min-height: 2rem;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+.yayaw-notice-action {
+  background: color-mix(in oklab, currentColor 10%, transparent);
+  padding: 0 0.75rem;
+  font-weight: 600;
+}
+.yayaw-notice-dismiss {
+  width: 2rem;
+  opacity: 0.7;
+}
+.yayaw-notice-action:hover,
+.yayaw-notice-dismiss:hover {
+  background: color-mix(in oklab, currentColor 16%, transparent);
+  opacity: 1;
+}
+.yayaw-notice-action:focus-visible,
+.yayaw-notice-dismiss:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}

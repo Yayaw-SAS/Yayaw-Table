@@ -188,6 +188,11 @@
           "target": "components/ui/yayaw-table/components/cells/number-cell.tsx"
         },
         {
+          "path": "registry/default/ui/yayaw-table/components/cells/record-cell.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/cells/record-cell.tsx"
+        },
+        {
           "path": "registry/default/ui/yayaw-table/components/cells/selection-cell.tsx",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/components/cells/selection-cell.tsx"
@@ -821,6 +826,11 @@
           "path": "registry/default/ui/yayaw-table/components/table-empty-state.tsx",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/components/table-empty-state.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/table-notice.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/table-notice.tsx"
         },
         {
           "path": "registry/default/ui/yayaw-table/components/tags/bulk-tags-dialog.tsx",
@@ -1818,6 +1828,16 @@
           "target": "components/ui/yayaw-table/utils/option-icon.ts"
         },
         {
+          "path": "registry/default/ui/yayaw-table/utils/record-cell.css",
+          "type": "registry:style",
+          "target": "components/ui/yayaw-table/utils/record-cell.css"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/utils/record-cell.ts",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/utils/record-cell.ts"
+        },
+        {
           "path": "registry/default/ui/yayaw-table/utils/record-details.ts",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/utils/record-details.ts"
@@ -1891,6 +1911,16 @@
           "path": "registry/default/ui/yayaw-table/utils/table-density.ts",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/utils/table-density.ts"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/utils/table-notice.css",
+          "type": "registry:style",
+          "target": "components/ui/yayaw-table/utils/table-notice.css"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/utils/table-notice.ts",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/utils/table-notice.ts"
         },
         {
           "path": "registry/default/ui/yayaw-table/utils/table-tooltip.tsx",

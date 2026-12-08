@@ -1,0 +1,30 @@
+/* A record cell: avatar, then the value over a quieter second line. */
+.yayaw-record-cell {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.625rem;
+}
+.yayaw-record-cell .yayaw-avatar {
+  --yayaw-avatar-size: 2rem;
+}
+.yayaw-record-cell-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+.yayaw-record-cell-title {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.yayaw-record-cell-subtitle {
+  overflow: hidden;
+  color: var(--muted-foreground, #6b7280);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

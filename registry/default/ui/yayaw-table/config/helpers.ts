@@ -323,8 +323,16 @@ export interface ColumnDefinition {
    * Image columns: without an image, show initials with a stable color
    * instead of the image placeholder. `nameColumn` names the column giving
    * them; it defaults to the record's `name`, `title` or `label`.
+   * Other columns: an avatar before the value (the image of `imageColumn`,
+   * else initials of the value), as a contact list names a record.
    */
   avatar?: import("../utils/initials-avatar").AvatarOption;
+  /**
+   * A second, quieter line under the cell's value: the value of this column
+   * for the same record (a place under a name, a reference under a title).
+   * Records without a value there keep a single line.
+   */
+  subtitleColumn?: string;
   /**
    * Additional props for the column
    */
@@ -797,6 +805,12 @@ export interface TableBehaviorConfig
    * Empty/no-results state behavior.
    */
   emptyState?: TableEmptyStateConfig;
+
+  /**
+   * One quiet line above the records, with an optional action, that the
+   * person can dismiss (a hint, a clean-up to offer).
+   */
+  notice?: import("../utils/table-notice").TableNoticeConfig;
 
   /**
    * Default number of rows per page

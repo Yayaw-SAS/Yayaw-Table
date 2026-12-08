@@ -87,7 +87,10 @@ export interface TableCatalogueColumnConfig extends ColumnDefinition {
  */
 export interface TableCatalogueTableConfig
   extends GenericModeTableConfigs,
-    Pick<TableBehaviorConfig, "rowActionAppearance" | "bulkActionAppearance"> {
+    Pick<
+      TableBehaviorConfig,
+      "rowActionAppearance" | "bulkActionAppearance" | "notice"
+    > {
   coloredTags?: boolean;
   /** Offer "Manage tags" on tags columns when `actions.tags` can; default true. */
   canManageTags?: boolean;
