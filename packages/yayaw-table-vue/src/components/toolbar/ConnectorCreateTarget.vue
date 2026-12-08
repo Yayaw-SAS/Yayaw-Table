@@ -6,6 +6,7 @@ import TableSelect from "../controls/TableSelect.vue";
 /** "Create one from this table’s columns…": where, a name, then Create. */
 const props = defineProps<{
   parents: ConnectorTargetParent[] | null;
+  child?: boolean;
   creating: boolean;
   name: string;
   t: ConnectorT;
@@ -13,6 +14,7 @@ const props = defineProps<{
 const emit = defineEmits<{ create: [input: { parentId?: string; title: string }]; cancel: [] }>();
 const id = useId();
 const title = ref("");
+const heading = computed(() => props.child ? props.t("createChildTitle") : props.t("createTargetTitle", { target: props.name }));
 const chosen = ref<string>();
 const options = computed(() => (props.parents ?? []).map((item) => ({ value: item.id, label: item.label })));
 const parent = computed({
@@ -27,9 +29,9 @@ const submit = (): void => {
 </script>
 
 <template>
-  <form class="yayaw-connector-create" :aria-label="t('createTargetTitle', { target: name })" data-connector-create
+  <form class="yayaw-connector-create" :aria-label="heading" data-connector-create
     @submit.prevent="submit">
-    <h3>{{ t("createTargetTitle", { target: name }) }}</h3>
+    <h3>{{ heading }}</h3>
     <TableSelect v-if="options.length" v-model="parent" :label="t('createParent')" :options="options" />
     <div class="yayaw-connector-input">
       <label :for="`${id}-name`">{{ t("createName") }}</label>
