@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.50.0
+
+### Minor Changes
+
+- c0510ca: Add display limits to Gallery, Feed, Map, and File tree, and apply conservative property defaults when saving new List views. Gallery supports separate mobile limits and reveals additional groups on demand.
+- 0a8ca25: Name records the way a contact list does, in React and Vue. A column accepts `subtitleColumn` (the value of another column as a second, quieter line) and, outside image columns, `avatar` (the image of `imageColumn`, else initials of the value) before its value. `table.notice` shows one dismissible line above the records with an optional action. Record details accept `suggestion` and `onSuggestion` (found data to apply or dismiss above the fields) and `emptyAction` (empty fields offer an action such as "Add" instead of the empty mark).
+
 ## 3.49.0
 
 ### Minor Changes
