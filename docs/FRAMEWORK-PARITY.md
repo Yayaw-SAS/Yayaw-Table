@@ -4140,3 +4140,7 @@ Ctrl/Cmd+A selects the currently displayed page in both React and Vue, respectin
 React and Vue keep the Connect menu mounted while a provider picker or account popup takes focus outside it. Cancellation, success and failure release that dismissal guard; ordinary menu dismissal then works again. The shared example opens a separate Drive picker, and the connector browser suite checks selection and cancellation on desktop and phones in both editions.
 
 New connectors use the neutral `ID` key field. Saved mappings keep their explicit key field, including the former `Yayaw ID`, so existing rows keep matching without a migration.
+
+### Spreadsheet connector tab creation
+
+React and Vue offer **New tab…** for connectors that provide `createChild`. They add and select the returned tab in the current workbook before preview or send. Connectors can independently offer a new workbook via `createTarget`.

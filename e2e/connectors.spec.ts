@@ -252,3 +252,27 @@ for (const compact of [false, true]) {
     await expect(panel).toHaveCount(0);
   });
 }
+
+test("creates a spreadsheet, then adds a tab and selects it", async ({
+  page,
+}) => {
+  const panel = await openConnector(page);
+  await choose(panel, "Spreadsheet", "New spreadsheet…");
+  const file = panel.getByRole("form", { name: "New Spreadsheet" });
+  await file.getByLabel("Name").fill("Coverage tracker");
+  await file.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(
+    panel.getByRole("combobox", { name: "Spreadsheet" })
+  ).toContainText("Coverage tracker");
+  await choose(panel, "Tab", "New tab…");
+  const tab = panel.getByRole("form", { name: "Create a tab" });
+  await tab.getByLabel("Name").fill("December");
+  await tab.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(panel.getByRole("combobox", { name: "Tab" })).toContainText(
+    "December"
+  );
+  await expect(
+    panel.getByRole("combobox", { name: "Spreadsheet" })
+  ).toContainText("Coverage tracker");
+  await expect(await send(panel)).toHaveText("6 created");
+});

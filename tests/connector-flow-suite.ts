@@ -909,6 +909,63 @@ export function connectorFlowSuite(
     );
   });
 
+  test("tab creation keeps the old mapping on failure and selects the new tab by id", async () => {
+    const targets = [
+      {
+        id: "sheet",
+        label: "Spreadsheet",
+        children: [{ id: "0", label: "Original" }],
+      },
+    ];
+    const attempts: { targetId: string; title: string }[] = [];
+    const described: (string | undefined)[] = [];
+    const connector = {
+      targets: () => targets,
+      describe: ({ childId }: Model.ConnectorTargetRef) => {
+        described.push(childId);
+        return { fields: [], allowNewFields: true };
+      },
+      createChild(input: { targetId: string; title: string }) {
+        attempts.push(input);
+        return attempts.length === 1
+          ? { error: { code: "forbidden" as const } }
+          : { id: "12", label: "New tab" };
+      },
+      push: () => result(),
+    };
+    const screen = { connector, columns, selectedCount: 0, t: en };
+    const flow = model.createConnectorFlow({
+      ...screen,
+      context: {},
+      pushContext: (scope) => ({ scope }),
+      onChange: () => undefined,
+    });
+    await flow.start();
+    await flow.selectTarget("sheet");
+    const option = model
+      .connectorScreenFields(flow.state, screen)
+      .find((field) => field.id === "child")
+      ?.options.at(-1);
+    assert.equal(option?.label, "New tab…");
+    await model.applyConnectorField(flow, "child", option?.value ?? "");
+    assert.equal(flow.state.createChildOpen, true);
+    await flow.createChild(" ");
+    assert.equal(attempts.length, 0);
+    await flow.createChild("  New tab  ");
+    assert.equal(flow.state.childId, "0");
+    assert.equal(flow.state.createChildOpen, true);
+    assert.ok(flow.state.error);
+    await flow.createChild("New tab");
+    assert.deepEqual(described, ["0", "12"]);
+    assert.deepEqual(attempts[0], { targetId: "sheet", title: "New tab" });
+    assert.equal(flow.state.settings?.childId, "12");
+    assert.equal(flow.state.createChildOpen, false);
+    assert.deepEqual(flow.state.targets[0]?.children, [
+      { id: "0", label: "Original" },
+      { id: "12", label: "New tab" },
+    ]);
+  });
+
   test("languages: a target created from the table's columns uses the chosen language", async () => {
     const created: Model.ConnectorNewTargetColumn[][] = [];
     const flow = model.createConnectorFlow({

@@ -594,6 +594,11 @@ export interface DataDestinationConnector<
   ) => MaybePromise<{ applied: SchemaFix[] } | ConnectorOutcomeError>;
   /** Offers "Create one from this table’s columns…" in the target list. */
   createTarget?: ConnectorCreateTarget<TContext>;
+  /** Adds a child to the selected target, e.g. a worksheet in a workbook. */
+  createChild?: (
+    input: { targetId: string; title: string },
+    context: TContext
+  ) => MaybePromise<ConnectorTargetChild | ConnectorOutcomeError>;
   /** The person's own account, connected from the screen before anything else. */
   account?: ConnectorAccount<TContext>;
   /** Offers "Browse…" next to the target list. */
@@ -830,6 +835,8 @@ export type SchemaLabelKey =
   | "createParent"
   | "createName"
   | "createSubmit"
+  | "createChild"
+  | "createChildTitle"
   | "creatingTarget"
   | "createNameRequired"
   | "connectAccount"
@@ -1076,6 +1083,8 @@ const ENGLISH_LABELS: Record<ConnectorLabelKey, string> = {
   createParent: "Create in",
   createName: "Name",
   createSubmit: "Create",
+  createChild: "New tab…",
+  createChildTitle: "Create a tab",
   creatingTarget: "Creating…",
   createNameRequired: "Enter a name.",
   connectAccount: "Connect your account",
@@ -1358,6 +1367,8 @@ const FRENCH_LABELS: Record<ConnectorLabelKey, string> = {
   createParent: "Créer dans",
   createName: "Nom",
   createSubmit: "Créer",
+  createChild: "Nouvel onglet…",
+  createChildTitle: "Créer un onglet",
   creatingTarget: "Création…",
   createNameRequired: "Saisissez un nom.",
   connectAccount: "Connecter votre compte",
@@ -3428,6 +3439,8 @@ export interface ConnectorFlowState {
   prepared: SchemaFix[] | null;
   /** The form creating a target from the table's columns is shown. */
   createOpen: boolean;
+  /** The form creating a child of the selected target is shown. */
+  createChildOpen: boolean;
   /** Where a new target can go (`createTarget.parents`), `null` before they are listed. */
   createParents: ConnectorTargetParent[] | null;
   /** `createTarget.create` is running. */
@@ -3517,6 +3530,8 @@ export interface ConnectorFlow {
   showCreate: (open: boolean) => Promise<void>;
   /** Creates a target from the table's columns and selects it. */
   createTarget: (input: { parentId?: string; title: string }) => Promise<void>;
+  showCreateChild: (open: boolean) => void;
+  createChild: (title: string) => Promise<void>;
   /** Connects the person's account, then lists the targets. */
   connectAccount: () => Promise<void>;
   /** Disconnects the account and clears the targets. */
@@ -3624,6 +3639,7 @@ const INITIAL_STATE: Omit<ConnectorFlowState, "scope"> = {
   preparing: false,
   prepared: null,
   createOpen: false,
+  createChildOpen: false,
   createParents: null,
   creating: false,
   refreshing: false,
@@ -3709,6 +3725,7 @@ export function createConnectorFlow<TContext, TPushContext>(
       prepareOpen: false,
       prepared: null,
       createOpen: false,
+      createChildOpen: false,
     });
     try {
       const schema = await connector.describe(
@@ -4190,7 +4207,12 @@ export function createConnectorFlow<TContext, TPushContext>(
   };
 
   const send = async () => {
-    if (state.phase === "sending" || state.previewing) {
+    if (
+      state.phase === "sending" ||
+      state.previewing ||
+      state.creating ||
+      state.createChildOpen
+    ) {
       return;
     }
     const settings = checkedSettings();
@@ -4214,7 +4236,13 @@ export function createConnectorFlow<TContext, TPushContext>(
   };
 
   const preview = async () => {
-    if (!connector.preview || state.previewing || state.phase === "sending") {
+    if (
+      !connector.preview ||
+      state.previewing ||
+      state.phase === "sending" ||
+      state.creating ||
+      state.createChildOpen
+    ) {
       return;
     }
     const settings = checkedSettings();
@@ -4317,7 +4345,10 @@ export function createConnectorFlow<TContext, TPushContext>(
   };
 
   const showCreate = async (open: boolean) => {
-    set({ createOpen: open, error: null });
+    if (state.creating) {
+      return;
+    }
+    set({ createOpen: open, createChildOpen: false, error: null });
     const parents = connector.createTarget?.parents;
     if (!(open && parents) || state.createParents !== null) {
       return;
@@ -4366,6 +4397,67 @@ export function createConnectorFlow<TContext, TPushContext>(
       await describe(target.id, childFor(target));
     } catch (error) {
       set({ creating: false, error: failureText(error) });
+    }
+  };
+
+  const showCreateChild = (open: boolean) => {
+    if (!state.creating && connector.createChild && state.targetId) {
+      set({ createChildOpen: open, createOpen: false, error: null });
+    }
+  };
+
+  const createChild = async (input: string) => {
+    const target = targetById(state.targetId);
+    if (!(target && connector.createChild) || state.creating) {
+      return;
+    }
+    const title = input.trim();
+    if (!title) {
+      set({ error: t("createNameRequired") });
+      return;
+    }
+    const ticket = request;
+    set({ creating: true, error: null });
+    try {
+      const child = await connector.createChild(
+        { targetId: target.id, title },
+        context
+      );
+      if (isConnectorOutcomeError(child)) {
+        throw child;
+      }
+      if (ticket !== request) {
+        set({ creating: false });
+        return;
+      }
+      set({
+        creating: false,
+        createChildOpen: false,
+        targets: state.targets.map((item) =>
+          item.id === target.id
+            ? {
+                ...item,
+                children: [
+                  ...(item.children ?? []).filter(
+                    (entry) => entry.id !== child.id
+                  ),
+                  child,
+                ],
+              }
+            : item
+        ),
+      });
+      await describe(target.id, child.id);
+    } catch (error) {
+      set(
+        ticket === request
+          ? {
+              creating: false,
+              error: failureText(error),
+              ...accountExpired(error),
+            }
+          : { creating: false }
+      );
     }
   };
 
@@ -4459,6 +4551,8 @@ export function createConnectorFlow<TContext, TPushContext>(
     refreshTargets,
     showCreate,
     createTarget,
+    showCreateChild,
+    createChild,
     connectAccount,
     disconnectAccount,
     pickTarget,
@@ -4478,6 +4572,7 @@ export const CONNECTOR_NO_TARGET = "__yayaw_no_target__";
 
 /** Option value of the target select that opens "Create one from this table’s columns…". */
 export const CONNECTOR_NEW_TARGET = "__yayaw_new_target__";
+const CONNECTOR_NEW_CHILD = "__yayaw_new_child__";
 
 /** One select of the connector screen; both editions render the same list. */
 export interface ConnectorScreenField {
@@ -4512,7 +4607,11 @@ export interface ConnectorScreenOptions {
     | "conflictRules"
     | "conflicts"
     | "languages"
-  > & { sync?: unknown; createTarget?: { label?: string } };
+  > & {
+    sync?: unknown;
+    createTarget?: { label?: string };
+    createChild?: unknown;
+  };
   columns: readonly ConnectorViewColumn[];
   selectedCount: number;
   t: ConnectorT;
@@ -4543,6 +4642,7 @@ const targetFields = (
       id: "target",
       label: connector.labels?.target ?? t("target"),
       value: state.targetId || CONNECTOR_NO_TARGET,
+      ...(state.creating ? { disabled: true } : {}),
       options: [
         ...(state.targetId
           ? []
@@ -4559,15 +4659,21 @@ const targetFields = (
       ],
     },
   ];
-  if (target?.children?.length) {
+  if (target && (target.children?.length || connector.createChild)) {
     fields.push({
       id: "child",
       label: connector.labels?.child ?? t("child"),
       value: state.childId ?? "",
-      options: target.children.map((child) => ({
-        value: child.id,
-        label: child.label,
-      })),
+      ...(state.creating ? { disabled: true } : {}),
+      options: [
+        ...(target.children ?? []).map((child) => ({
+          value: child.id,
+          label: child.label,
+        })),
+        ...(connector.createChild
+          ? [{ value: CONNECTOR_NEW_CHILD, label: t("createChild") }]
+          : []),
+      ],
     });
   }
   return fields;
@@ -5119,6 +5225,10 @@ export function applyConnectorField(
       : flow.selectTarget(value);
   }
   if (id === "child") {
+    if (value === CONNECTOR_NEW_CHILD) {
+      flow.showCreateChild(true);
+      return Promise.resolve();
+    }
     return flow.selectChild(value);
   }
   if (!applySettingsField(flow, id, value)) {
