@@ -9,6 +9,7 @@ import type * as React from "react";
 import { createElement, useCallback, useMemo } from "react";
 import { CellWithActions } from "../components/cells/cell-actions";
 import { DataTypeCell } from "../components/cells/data-type-cell";
+import { RecordCellFrame } from "../components/cells/record-cell";
 import type {
   ActionItem,
   ActionsColumnProps,
@@ -34,6 +35,7 @@ import {
   shouldGroupAllRows,
 } from "../utils/grouping-scope";
 import { withManualOrderView } from "../utils/manual-order";
+import { isRecordCellColumn, resolveRecordCell } from "../utils/record-cell";
 import {
   compatibleListParams,
   dateGroupKey,
@@ -877,16 +879,30 @@ export function useDataTable<TData extends Record<string, unknown>>(
           : {}),
         ...(["select", "multiSelect", "tag", "dynamicType", "custom"].includes(
           colDef.type
-        ) || colDef.cellRenderer
+        ) ||
+        colDef.cellRenderer ||
+        isRecordCellColumn(colDef)
           ? {
-              cell: (info: import("../tanstack").CellContext<TData, unknown>) =>
-                createElement(DataTypeCell, {
+              cell: (
+                info: import("../tanstack").CellContext<TData, unknown>
+              ) => {
+                const cell = createElement(DataTypeCell, {
                   column: colDef,
                   coloredTags: config.table.coloredTags,
                   row: info.row.original,
                   value: info.getValue(),
                   fallbackDateDisplayPreset: config.table.dateDisplayPreset,
-                }),
+                });
+                // A record cell: avatar and second line around the value.
+                const record = resolveRecordCell(
+                  colDef,
+                  info.row.original,
+                  info.getValue()
+                );
+                return record
+                  ? createElement(RecordCellFrame, { record }, cell)
+                  : cell;
+              },
             }
           : {}),
         enableHiding: ![

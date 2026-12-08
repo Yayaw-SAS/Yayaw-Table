@@ -50,6 +50,7 @@ import type { TableListParams } from "../types";
 import CardPagination from "./table/CardPagination.vue";
 import FilterChipsBar from "./filters/FilterChipsBar.vue";
 import TableFilterBar from "./filters/TableFilterBar.vue";
+import TableNotice from "./notice/TableNotice.vue";
 import { createFilterMenuStore } from "../composables/use-filter-menu";
 import CatalogueForm from "./forms/CatalogueForm.vue";
 import RecordDetails from "./details/RecordDetails.vue";
@@ -917,6 +918,7 @@ defineExpose({ refresh, getViewConfig: () => viewConfig.value });
     </div>
 
 
+    <TableNotice :config="config.table.notice" />
     <div class="yayaw-records-layout" :data-facets="facetState.inline ? facetState.facets?.position : undefined">
     <aside v-if="facetState.inline && facetState.facets?.position !== 'right'" :id="`${config.id}-facets`" class="yayaw-facets-panel" data-facet-panel="" :data-position="facetState.facets?.position" :style="{ width: `${facetState.facets?.width}px` }" :aria-labelledby="`${config.id}-facets-title`">
       <FacetPanel :heading-id="`${config.id}-facets-title`" />

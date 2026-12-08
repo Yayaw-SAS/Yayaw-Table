@@ -483,6 +483,34 @@ export function createSpreadsheetConnector(table: DemoTable) {
       listConflicts,
       resolveConflicts,
       targets: () => Promise.resolve(targets),
+      createTarget: {
+        label: "New spreadsheet…",
+        create: ({ title }: { title: string }): ConnectorTarget => {
+          const target = {
+            id: crypto.randomUUID(),
+            label: title,
+            children: [{ id: "sheet1", label: "Sheet1" }],
+          };
+          targets.push(target);
+          return target;
+        },
+      },
+      createChild: async ({
+        targetId,
+        title,
+      }: {
+        targetId: string;
+        title: string;
+      }) => {
+        const target = targets.find((item) => item.id === targetId);
+        if (!target) {
+          throw connectorError("invalid_target");
+        }
+        await sheetOf({ targetId });
+        const child = { id: crypto.randomUUID(), label: title };
+        target.children = [...(target.children ?? []), child];
+        return child;
+      },
       allowTargetInput: {
         label: "Or paste a spreadsheet link",
         placeholder: "https://docs.google.com/spreadsheets/d/…",

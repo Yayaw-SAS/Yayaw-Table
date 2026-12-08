@@ -186,6 +186,76 @@ export interface DetailActivity {
   changes?: readonly { field: string; before: unknown; after: unknown }[];
 }
 
+/** Found data the person can apply to the record, offered above its fields. */
+export interface DetailSuggestion {
+  /** Button applying the suggestion. */
+  applyLabel: string;
+  /** What would be applied, on one line. */
+  description?: string;
+  /** Button refusing it; omitted, the suggestion cannot be dismissed. */
+  dismissLabel?: string;
+  /** Names the suggestion for the host (`onSuggestion`). */
+  id?: string;
+  /** Where the data comes from, as a short sentence. */
+  title: string;
+}
+
+export interface DetailSuggestionEvent {
+  action: "apply" | "dismiss";
+  row: DetailRecord;
+  suggestion: DetailSuggestion;
+}
+
+/** An empty field offers this action instead of the empty mark ("Add"). */
+export interface DetailEmptyAction {
+  /** Fields offering it, by id; every field by default. */
+  fields?: readonly string[];
+  /** The action's label; the field's label follows it for assistive technologies. */
+  label: string;
+  /** Opens whatever fills the field: the host's form, a picker. */
+  onClick: (event: { field: DetailField; row: DetailRecord }) => void;
+}
+
+/** Whether a field has nothing to show. */
+export function isEmptyDetailValue(value: unknown): boolean {
+  return (
+    value == null ||
+    (typeof value === "string" && value.trim() === "") ||
+    (Array.isArray(value) && value.length === 0)
+  );
+}
+
+/** The action an empty field offers, or undefined: a value, no action, another field. */
+export function detailEmptyAction(
+  config: Pick<RecordDetailsConfig, "emptyAction">,
+  field: DetailField,
+  value: unknown
+): DetailEmptyAction | undefined {
+  const action = config.emptyAction;
+  const label = action?.label?.trim();
+  if (
+    !(action && label) ||
+    typeof action.onClick !== "function" ||
+    !isEmptyDetailValue(value) ||
+    (action.fields && !action.fields.includes(field.id))
+  ) {
+    return;
+  }
+  return action;
+}
+
+/** The suggestion to offer for a record, or undefined: none, or without a title or an apply label. */
+export function detailSuggestion(
+  config: Pick<RecordDetailsConfig, "suggestion">,
+  row: DetailRecord
+): DetailSuggestion | undefined {
+  const suggestion = config.suggestion?.(row);
+  if (!(suggestion?.title?.trim() && suggestion.applyLabel?.trim())) {
+    return;
+  }
+  return suggestion;
+}
+
 /** `TNode` is what render hooks return, e.g. `RecordDetailsConfig<ReactNode>` in React. */
 export interface RecordDetailsConfig<TNode = unknown> {
   /** Standalone presentation; the table-wide presentation takes precedence. */
@@ -212,6 +282,12 @@ export interface RecordDetailsConfig<TNode = unknown> {
   loadRelated?: DetailRelatedLoader;
   /** Handles the related sections' "open" and "add" actions. */
   onRelatedAction?: (event: DetailRelatedActionEvent) => void;
+  /** Found data to offer above the fields (a registry match): one per record. */
+  suggestion?: (row: DetailRecord) => DetailSuggestion | undefined;
+  /** Applies or dismisses the suggestion; the host owns the change. */
+  onSuggestion?: (event: DetailSuggestionEvent) => Promise<void> | void;
+  /** Empty fields offer this action ("Add") instead of the empty mark. */
+  emptyAction?: DetailEmptyAction;
   /** Renders a field; return `undefined` for the standard renderer. */
   renderField?: (
     field: DetailField,

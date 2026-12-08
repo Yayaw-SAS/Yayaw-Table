@@ -24,9 +24,11 @@ import {
   deleteConfirmationValue,
   detailActivity,
   detailDate,
+  detailEmptyAction,
   detailLabels,
   detailLayout,
   detailSections,
+  detailSuggestion,
   detailTitle,
   detailValue,
   type RecordDetailsConfig,
@@ -232,11 +234,46 @@ export function RecordDetails({
     typed,
     config.deleteConfirmation
   );
+  // A suggestion above the fields; answered once, it hides until the record offers another.
+  const [answeredSuggestion, setAnsweredSuggestion] = useState<string>();
+  const [suggestionPending, setSuggestionPending] = useState(false);
+  const offered = detailSuggestion(config, row);
+  const suggestion =
+    offered && answeredSuggestion !== (offered.id ?? offered.title)
+      ? offered
+      : undefined;
+  const answerSuggestion = async (action: "apply" | "dismiss") => {
+    if (!suggestion || suggestionPending) {
+      return;
+    }
+    setSuggestionPending(true);
+    try {
+      await config.onSuggestion?.({ action, row, suggestion });
+      setAnsweredSuggestion(suggestion.id ?? suggestion.title);
+    } finally {
+      setSuggestionPending(false);
+    }
+  };
   const fieldContent = (field: DetailField) => {
     const value = detailValue(row, field);
-    return (
+    const emptyAction = detailEmptyAction(config, field, value);
+    const custom =
       renderField?.(field, value, row) ??
-      asReactNode(config.renderField?.(field, value, row)) ?? (
+      asReactNode(config.renderField?.(field, value, row));
+    if (custom == null && emptyAction) {
+      return (
+        <button
+          aria-label={`${emptyAction.label} : ${field.label}`}
+          className="yayaw-detail-empty-action"
+          onClick={() => emptyAction.onClick({ field, row })}
+          type="button"
+        >
+          {emptyAction.label}
+        </button>
+      );
+    }
+    return (
+      custom ?? (
         <DetailValue
           field={field}
           labels={labels}
@@ -321,6 +358,40 @@ export function RecordDetails({
             className="yayaw-detail-body yayaw-record-body"
             value="details"
           >
+            {suggestion ? (
+              <div
+                className="yayaw-detail-suggestion"
+                data-detail-suggestion=""
+              >
+                <span className="yayaw-detail-suggestion-text">
+                  <strong>{suggestion.title}</strong>
+                  {suggestion.description ? (
+                    <span>{suggestion.description}</span>
+                  ) : null}
+                </span>
+                <span className="yayaw-detail-suggestion-actions">
+                  <Button
+                    disabled={suggestionPending}
+                    onClick={() => answerSuggestion("apply")}
+                    size="sm"
+                    type="button"
+                  >
+                    {suggestion.applyLabel}
+                  </Button>
+                  {suggestion.dismissLabel ? (
+                    <Button
+                      disabled={suggestionPending}
+                      onClick={() => answerSuggestion("dismiss")}
+                      size="sm"
+                      type="button"
+                      variant="ghost"
+                    >
+                      {suggestion.dismissLabel}
+                    </Button>
+                  ) : null}
+                </span>
+              </div>
+            ) : null}
             {layout.map((item) => {
               if (item.kind === "related") {
                 return (

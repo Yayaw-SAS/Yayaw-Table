@@ -94,7 +94,7 @@ onMounted(() => {
 onBeforeUnmount(() => { setDismissGuard?.(undefined); flow.dispose(); });
 
 const sending = computed(() => state.value.phase === "sending");
-const busy = computed(() => sending.value || state.value.previewing);
+const busy = computed(() => sending.value || state.value.previewing || state.value.creating || state.value.createChildOpen);
 const showResult = computed(
   () =>
     state.value.phase === "result" ||
@@ -275,6 +275,11 @@ const accountLabel = computed(() =>
         <ConnectorCreateTarget v-if="state.createOpen" :parents="state.createParents" :creating="state.creating"
           :name="name" :t="t" @create="(value) => run(() => flow.createTarget(value))"
           @cancel="run(() => flow.showCreate(false))" />
+      </template>
+      <template #after-child>
+        <ConnectorCreateTarget v-if="state.createChildOpen" child :parents="null" :creating="state.creating"
+          :name="name" :t="t" @create="({ title }) => run(() => flow.createChild(title))"
+          @cancel="flow.showCreateChild(false)" />
       </template>
       <template #after-mode>
         <p v-if="state.settings" class="yayaw-connector-hint" data-connector-mode-hint>

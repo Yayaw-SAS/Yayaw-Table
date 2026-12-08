@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { detailEmptyAction, detailSuggestion } from "./record-details";
 import {
   detailExampleRow,
   recordActivity,
@@ -142,5 +143,30 @@ describe("record detail values", () => {
       detailActivity({ activity: () => events }, {}).map((item) => item.id)
     ).toEqual(["new", "old"]);
     expect(events[0]?.id).toBe("old");
+  });
+});
+
+describe("detail suggestion and empty action", () => {
+  const field = { id: "siren", label: "SIREN" };
+  const onClick = () => undefined;
+
+  it("an empty field offers the action; a value, another field or no label do not", () => {
+    const config = { emptyAction: { label: "Add", onClick } };
+    expect(detailEmptyAction(config, field, null)?.label).toBe("Add");
+    expect(detailEmptyAction(config, field, "  ")?.label).toBe("Add");
+    expect(detailEmptyAction(config, field, [])?.label).toBe("Add");
+    expect(detailEmptyAction(config, field, 0)).toBeUndefined();
+    expect(detailEmptyAction(config, field, "123")).toBeUndefined();
+    expect(detailEmptyAction({ emptyAction: { label: "Add", onClick, fields: ["vat"] } }, field, null)).toBeUndefined();
+    expect(detailEmptyAction({ emptyAction: { label: " ", onClick } }, field, null)).toBeUndefined();
+    expect(detailEmptyAction({}, field, null)).toBeUndefined();
+  });
+
+  it("a suggestion needs a title and an apply label", () => {
+    const row = { id: 1 };
+    expect(detailSuggestion({}, row)).toBeUndefined();
+    expect(detailSuggestion({ suggestion: () => undefined }, row)).toBeUndefined();
+    expect(detailSuggestion({ suggestion: () => ({ title: " ", applyLabel: "Apply" }) }, row)).toBeUndefined();
+    expect(detailSuggestion({ suggestion: (record) => ({ title: `Found ${record.id}`, applyLabel: "Apply" }) }, row)?.title).toBe("Found 1");
   });
 });

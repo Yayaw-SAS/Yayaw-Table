@@ -15,6 +15,12 @@ settings. The model tests cover serialization and defaults. Chromium tests
 exercise Gallery groups and mobile fields, Feed cards, Map popups and File
 tree details in both editions.
 
+## Image placeholders in grid cells
+
+React and Vue center the fallback icon within the image cell when the source
+is missing or fails to load. Chromium checks the icon's position in both
+editions after an image fails to load.
+
 ## Display limits in saved views
 
 New saved charts default to 10 categories. Both editions report how many groups
@@ -4149,3 +4155,11 @@ Ctrl/Cmd+A selects the currently displayed page in both React and Vue, respectin
 React and Vue keep the Connect menu mounted while a provider picker or account popup takes focus outside it. Cancellation, success and failure release that dismissal guard; ordinary menu dismissal then works again. The shared example opens a separate Drive picker, and the connector browser suite checks selection and cancellation on desktop and phones in both editions.
 
 New connectors use the neutral `ID` key field. Saved mappings keep their explicit key field, including the former `Yayaw ID`, so existing rows keep matching without a migration.
+
+### Spreadsheet connector tab creation
+
+React and Vue offer **New tab…** for connectors that provide `createChild`. They add and select the returned tab in the current workbook before preview or send. Connectors can independently offer a new workbook via `createTarget`.
+
+### Record cells, table notice and detail suggestion
+
+React and Vue draw a record cell for a column with `subtitleColumn` or, outside image columns, `avatar`: the avatar (the image of `imageColumn`, else initials of the value or of `nameColumn`), the value, and the subtitle column's value as a second line; records without a value there keep one line. Image columns keep `avatar` for their placeholder. `table.notice` draws one line above the records in every display mode, with its optional action and a dismiss button (`dismissible: false` removes it; a dismissed notice returns when its `id` changes). Record details offer `suggestion` above the fields (`onSuggestion` receives `apply` or `dismiss`, then the suggestion hides) and `emptyAction` in place of an empty field's mark, for every field or those listed in `fields`. Shared `utils/record-cell.test.ts`, `utils/table-notice.test.ts` and `utils/record-details.test.ts`; React `components/record-cell-notice.test.tsx`; Vue `components/record-cell-notice.test.ts`.

@@ -306,11 +306,13 @@ function PickTargetButton({
 
 /** "Create one from this table’s columns…": where, a name, then Create. */
 function CreateTargetForm({
+  child = false,
   flow,
   name,
   state,
   t,
 }: {
+  child?: boolean;
   flow: ConnectorFlow;
   name: string;
   state: ConnectorFlowState;
@@ -318,24 +320,29 @@ function CreateTargetForm({
 }) {
   const id = useId();
   const [title, setTitle] = useState("");
-  const parents = state.createParents ?? [];
+  const parents = child ? [] : (state.createParents ?? []);
+  const heading = child
+    ? t("createChildTitle")
+    : t("createTargetTitle", { target: name });
   const [parentId, setParentId] = useState<string>();
   const parent = parentId ?? parents[0]?.id;
   return (
     <form
-      aria-label={t("createTargetTitle", { target: name })}
+      aria-label={heading}
       className="grid gap-2 rounded-md border px-3 py-2"
       data-connector-create
       onSubmit={(event) => {
         event.preventDefault();
-        flow
-          .createTarget({ title, ...(parent ? { parentId: parent } : {}) })
-          .catch(() => undefined);
+        const creating = child
+          ? flow.createChild(title)
+          : flow.createTarget({
+              title,
+              ...(parent ? { parentId: parent } : {}),
+            });
+        creating.catch(() => undefined);
       }}
     >
-      <h3 className="font-medium text-sm">
-        {t("createTargetTitle", { target: name })}
-      </h3>
+      <h3 className="font-medium text-sm">{heading}</h3>
       {parents.length > 0 ? (
         <div className="grid gap-1.5">
           <label
@@ -399,7 +406,11 @@ function CreateTargetForm({
           className="flex-1"
           disabled={state.creating}
           onClick={() => {
-            flow.showCreate(false).catch(() => undefined);
+            if (child) {
+              flow.showCreateChild(false);
+            } else {
+              flow.showCreate(false).catch(() => undefined);
+            }
           }}
           type="button"
           variant="outline"
@@ -665,6 +676,15 @@ function connectorMapping({
   const rulesAfterConflict = Boolean(hints.conflictRule);
   const extra: Record<string, ReactNode> = {
     target: targetInput,
+    child: state.createChildOpen ? (
+      <CreateTargetForm
+        child
+        flow={flow}
+        name={screen.name ?? ""}
+        state={state}
+        t={t}
+      />
+    ) : null,
     mode: state.settings ? (
       <p className="text-muted-foreground text-xs" data-connector-mode-hint>
         {t(state.settings.mode === "replace" ? "replaceHint" : "upsertHint")}
@@ -1230,7 +1250,12 @@ function ConnectorActions({
             aria-busy={state.previewing}
             className="flex-1"
             disabled={
-              state.previewing || sending || !state.settings || schemaBlocked
+              state.previewing ||
+              sending ||
+              state.creating ||
+              state.createChildOpen ||
+              !state.settings ||
+              schemaBlocked
             }
             onClick={() => {
               flow.preview().catch(() => undefined);
@@ -1252,6 +1277,8 @@ function ConnectorActions({
           disabled={
             sending ||
             state.previewing ||
+            state.creating ||
+            state.createChildOpen ||
             !state.settings ||
             Boolean(blockerText)
           }

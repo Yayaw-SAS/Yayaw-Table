@@ -89,6 +89,7 @@ import { TableRecordDetails } from "./details/table-record-details";
 import { translateWithFallback } from "./filters/i18n-utils";
 import { TableFacetsLayout } from "./facets/facet-panel";
 import { TableFilterBar } from "./filters/table-filter-bar";
+import { TableNotice } from "./table-notice";
 import { LocationProvider } from "./location/location-context";
 // Lazy load heavy components using React.lazy inside './forms/lazy-forms'
 import { catalogueFormAtom } from "./forms/atoms/catalogue-form-atoms";
@@ -1149,6 +1150,8 @@ function DataTableContent({
                 />
               </div>
             )}
+
+            <TableNotice config={config.table.notice} />
 
             {/* Table content, beside the facet panel when the table has one */}
             <TableFacetsLayout

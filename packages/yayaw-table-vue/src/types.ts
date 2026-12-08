@@ -247,8 +247,16 @@ export interface ColumnDefinition<TData extends TableRecord = TableRecord> {
    * Image columns: without an image, show initials with a stable color
    * instead of the image placeholder. `nameColumn` names the column giving
    * them; it defaults to the record's `name`, `title` or `label`.
+   * Other columns: an avatar before the value (the image of `imageColumn`,
+   * else initials of the value), as a contact list names a record.
    */
   avatar?: import("./initials-avatar").AvatarOption;
+  /**
+   * A second, quieter line under the cell's value: the value of this column
+   * for the same record (a place under a name, a reference under a title).
+   * Records without a value there keep a single line.
+   */
+  subtitleColumn?: string;
 }
 
 export interface TableColumnsConfig<TData extends TableRecord = TableRecord> {
@@ -471,6 +479,11 @@ export interface TableBehaviorConfig<TData extends TableRecord = TableRecord>
   /** Offer "Manual order" in the sort menu; each view keeps its own order via `actions.reorder`. */
   manualOrder?: boolean;
   emptyState?: TableEmptyStateConfig;
+  /**
+   * One quiet line above the records, with an optional action, that the
+   * person can dismiss (a hint, a clean-up to offer).
+   */
+  notice?: import("./table-notice").TableNoticeConfig;
   defaultPageSize: number;
   /** Enable the column drag-and-drop feature and its controls. */
   enableColumnDnd?: boolean;
