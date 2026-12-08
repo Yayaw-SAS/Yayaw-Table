@@ -96,6 +96,7 @@ import { LazyCatalogueFormContainer as CatalogueFormContainer } from "./forms/la
 import { LocationProvider } from "./location/location-context";
 // Import DataTableClient directly for better SSR compatibility
 import { TableComponent as DataTableClient } from "./table-component";
+import { TableNotice } from "./table-notice";
 import { DataTableAdvancedToolbar } from "./toolbar/data-table-advanced-toolbar";
 import { TableDisplayModeSwitcher } from "./toolbar/table-display-mode-switcher";
 import { TableGalleryMenu } from "./toolbar/table-gallery-menu";
@@ -1143,6 +1144,8 @@ function DataTableContent({
                   />
                 </div>
               )}
+
+              <TableNotice config={config.table.notice} />
 
               {/* Table content, beside the facet panel when the table has one */}
               <TableFacetsLayout

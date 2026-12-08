@@ -47,6 +47,8 @@ import {
   shouldGroupAllRows,
 } from "../utils/grouping-scope";
 import { withManualOrderView } from "../utils/manual-order";
+import { isRecordCellColumn, resolveRecordCell } from "../utils/record-cell";
+import { RecordCellFrame } from "../components/cells/record-cell";
 import { useTableUrlState } from "./use-table-url-state";
 
 const EMPTY_ARRAY: never[] = [];
@@ -878,21 +880,33 @@ export function useDataTable<TData extends Record<string, unknown>>(
           : {}),
         ...(["select", "multiSelect", "tag", "dynamicType", "custom"].includes(
           colDef.type
-        ) || colDef.cellRenderer
+        ) ||
+        colDef.cellRenderer ||
+        isRecordCellColumn(colDef)
           ? {
               cell: (
                 info: import("@/components/ui/yayaw-table/tanstack").CellContext<
                   TData,
                   unknown
                 >
-              ) =>
-                createElement(DataTypeCell, {
+              ) => {
+                const cell = createElement(DataTypeCell, {
                   column: colDef,
                   coloredTags: config.table.coloredTags,
                   row: info.row.original,
                   value: info.getValue(),
                   fallbackDateDisplayPreset: config.table.dateDisplayPreset,
-                }),
+                });
+                // A record cell: avatar and second line around the value.
+                const record = resolveRecordCell(
+                  colDef,
+                  info.row.original,
+                  info.getValue()
+                );
+                return record
+                  ? createElement(RecordCellFrame, { record }, cell)
+                  : cell;
+              },
             }
           : {}),
         enableHiding: ![colDef.enableHiding, sizedColumnDef.enableHiding].includes(false),

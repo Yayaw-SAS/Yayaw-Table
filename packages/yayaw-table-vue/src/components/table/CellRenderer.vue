@@ -23,6 +23,8 @@ import CellActions from "./CellActions.vue";
 import TagButton from "./TagButton.vue";
 import InitialsAvatar from "../controls/InitialsAvatar.vue";
 import ImageCell from "./ImageCell.vue";
+import { resolveRecordCell } from "../../record-cell";
+import "../../record-cell.css";
 import TableTooltip from "../toolbar/TableTooltip.vue";
 import { avatarInitials, avatarNameOf, avatarStack, resolveAvatarConfig } from "../../initials-avatar";
 import InlineMultiSelect, { type InlineOptionSearch } from "./InlineMultiSelect.vue";
@@ -464,6 +466,10 @@ const cellAvatar = computed(() => {
   const name = avatarNameOf(props.row, config.nameColumn);
   return avatarInitials(name) ? { name, shape: config.shape } : undefined;
 });
+// A record cell: avatar and second line around the value (`avatar`, `subtitleColumn`).
+const recordCell = computed(() =>
+  resolveRecordCell(props.column, props.row, props.value)
+);
 const tags = computed(() =>
   Array.isArray(props.value) ? props.value : [props.value]
 );
@@ -777,6 +783,23 @@ const tagChip = (value: unknown) => {
       <span class="yayaw-number">{{
         displayCellValue(value, effectiveColumn, context.locale, props.row)
       }}</span>
+    </span>
+    <span v-else-if="recordCell" class="yayaw-record-cell" data-record-cell="">
+      <InitialsAvatar
+        v-if="recordCell.avatar"
+        decorative
+        :name="recordCell.avatar.name"
+        :source="recordCell.avatar.source"
+        :shape="recordCell.avatar.shape"
+      />
+      <span class="yayaw-record-cell-text">
+        <span class="yayaw-record-cell-title">{{
+          displayCellValue(value, effectiveColumn, context.locale, props.row)
+        }}</span>
+        <span v-if="recordCell.subtitle" class="yayaw-record-cell-subtitle">{{
+          recordCell.subtitle
+        }}</span>
+      </span>
     </span>
     <span
       v-else

@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, useSlots, watch } from "vue";
 import { Clock3, History, Pencil, Trash2 } from "lucide-vue-next";
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from "reka-ui";
-import { deleteConfirmationMatches, deleteConfirmationValue, detailActivity, detailDate, detailLabels, detailLayout, detailSections, detailTitle, detailValue, type DetailRecord, type RecordDetailsConfig } from "../../record-details";
+import { deleteConfirmationMatches, deleteConfirmationValue, detailActivity, detailDate, detailEmptyAction, detailLabels, detailSuggestion, detailLayout, detailSections, detailTitle, detailValue, type DetailRecord, type RecordDetailsConfig } from "../../record-details";
 import type { ColumnDefinition } from "../../types";
 import FormDialog from "../forms/FormDialog.vue";
 import RecordSurfaceHeader from "../forms/RecordSurfaceHeader.vue";
@@ -42,6 +42,24 @@ const fields = computed(() => sections.value.flatMap(section => section.fields))
 const activity = computed(() => detailActivity(props.config, props.row));
 const updated = computed(() => props.config.updatedAt?.(props.row));
 const updatedBy = computed(() => props.config.updatedBy?.(props.row));
+// A suggestion above the fields; answered once, it hides until the record offers another.
+const answeredSuggestion = ref<string>();
+const suggestionPending = ref(false);
+const suggestion = computed(() => {
+  const offered = detailSuggestion(props.config, props.row);
+  return offered && answeredSuggestion.value !== (offered.id ?? offered.title) ? offered : undefined;
+});
+async function answerSuggestion(action: "apply" | "dismiss") {
+  const offered = suggestion.value;
+  if (!offered || suggestionPending.value) return;
+  suggestionPending.value = true;
+  try {
+    await props.config.onSuggestion?.({ action, row: props.row, suggestion: offered });
+    answeredSuggestion.value = offered.id ?? offered.title;
+  } finally {
+    suggestionPending.value = false;
+  }
+}
 const confirming = ref(false);
 const deleting = ref(false);
 const error = ref("");
@@ -98,13 +116,20 @@ const confirmDelete = async (): Promise<void> => {
       <TabsRoot default-value="details" :unmount-on-hide="false" class="yayaw-detail-tabs yayaw-record-content">
         <TabsList class="yayaw-detail-tablist" :aria-label="labels.record"><TabsTrigger value="details">{{ labels.details }}</TabsTrigger><TabsTrigger value="activity"><History :size="15" aria-hidden="true" />{{ labels.activity }}<span class="yayaw-detail-count">{{ activity.length }}</span></TabsTrigger></TabsList>
         <TabsContent value="details" class="yayaw-detail-body yayaw-record-body">
+          <div v-if="suggestion" class="yayaw-detail-suggestion" data-detail-suggestion="">
+            <span class="yayaw-detail-suggestion-text"><strong>{{ suggestion.title }}</strong><span v-if="suggestion.description">{{ suggestion.description }}</span></span>
+            <span class="yayaw-detail-suggestion-actions">
+              <button type="button" class="yayaw-button" :disabled="suggestionPending" @click="answerSuggestion('apply')">{{ suggestion.applyLabel }}</button>
+              <button v-if="suggestion.dismissLabel" type="button" class="yayaw-button yayaw-button-outline" :disabled="suggestionPending" @click="answerSuggestion('dismiss')">{{ suggestion.dismissLabel }}</button>
+            </span>
+          </div>
           <template v-for="item in layout" :key="item.section.id">
             <RelatedRecords v-if="item.kind === 'related'" :section="item.section" :row="row" :labels="labels" :locale="locale" :load-related="config.loadRelated" :on-related-action="config.onRelatedAction" />
             <section v-else-if="item.kind === 'custom' && customSlot(item.section.id)" class="yayaw-detail-section" :data-custom-section="item.section.id">
               <h3>{{ item.section.title }}</h3><p v-if="item.section.description" class="yayaw-detail-description">{{ item.section.description }}</p>
               <slot :name="customSlot(item.section.id) ?? 'record-section'" :row="row" :section="item.section" />
             </section>
-            <section v-else-if="item.kind === 'fields'" class="yayaw-detail-section"><h3>{{ item.section.title }}</h3><p v-if="item.section.description" class="yayaw-detail-description">{{ item.section.description }}</p><dl><div v-for="field in item.section.fields" :key="field.id" class="yayaw-detail-field"><dt>{{ field.label }}</dt><dd><slot :name="fieldSlot(field.id)" :row="row" :value="detailValue(row, field)" :field="field"><DetailValue :field="field" :value="detailValue(row, field)" :row="row" :locale="locale" :labels="labels" /></slot></dd></div></dl></section>
+            <section v-else-if="item.kind === 'fields'" class="yayaw-detail-section"><h3>{{ item.section.title }}</h3><p v-if="item.section.description" class="yayaw-detail-description">{{ item.section.description }}</p><dl><div v-for="field in item.section.fields" :key="field.id" class="yayaw-detail-field"><dt>{{ field.label }}</dt><dd><slot :name="fieldSlot(field.id)" :row="row" :value="detailValue(row, field)" :field="field"><button v-if="detailEmptyAction(config, field, detailValue(row, field))" type="button" class="yayaw-detail-empty-action" :aria-label="`${config.emptyAction!.label} : ${field.label}`" @click="config.emptyAction!.onClick({ field, row })">{{ config.emptyAction!.label }}</button><DetailValue v-else :field="field" :value="detailValue(row, field)" :row="row" :locale="locale" :labels="labels" /></slot></dd></div></dl></section>
           </template>
           <p v-if="!layout.length" class="yayaw-detail-empty">{{ labels.empty }}</p>
         </TabsContent>

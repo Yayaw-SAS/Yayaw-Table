@@ -576,3 +576,52 @@
   font-size: 12px;
   cursor: pointer;
 }
+
+/* A suggestion above the fields: found data, applied or refused in one click. */
+.yayaw-detail-suggestion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 16px;
+  border-radius: 12px;
+  background: color-mix(in oklab, currentColor 6%, transparent);
+  padding: 12px 14px;
+}
+.yayaw-detail-suggestion-text {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 14rem;
+  flex-direction: column;
+  gap: 2px;
+}
+.yayaw-detail-suggestion-text strong {
+  font-weight: 600;
+}
+.yayaw-detail-suggestion-text span {
+  color: var(--detail-secondary);
+  font-size: 13px;
+}
+.yayaw-detail-suggestion-actions {
+  display: flex;
+  gap: 6px;
+}
+/* An empty field's action reads as a link in the value's place. */
+.yayaw-detail-empty-action {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--primary, currentColor);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 500;
+}
+.yayaw-detail-empty-action:hover {
+  text-decoration: underline;
+}
+.yayaw-detail-empty-action:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
