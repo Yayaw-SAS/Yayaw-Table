@@ -1,11 +1,71 @@
 /** Serializable gallery preferences shared by both framework registries. */
 import { type AvatarOption, normalizeAvatarOption } from "./initials-avatar";
 
+import { viewDisplayLimit, viewLimitOptions } from "./table-contracts";
+
+export interface GalleryDisplayLimits {
+  maxProperties?: number;
+  mobileMaxProperties?: number;
+  maxVisibleGroups?: number;
+}
+
+export function galleryPropertyLimit(
+  limits: GalleryDisplayLimits,
+  mobile: boolean
+): number | undefined {
+  const desktop = limits.maxProperties || Number.POSITIVE_INFINITY;
+  const narrow = mobile
+    ? limits.mobileMaxProperties || Number.POSITIVE_INFINITY
+    : Number.POSITIVE_INFINITY;
+  const limit = Math.min(desktop, narrow);
+  return Number.isFinite(limit) ? limit : undefined;
+}
+
+export function galleryLimitFields(
+  limits: GalleryDisplayLimits,
+  locale: string,
+  update: (limits: GalleryDisplayLimits) => void
+) {
+  const french = locale.startsWith("fr");
+  return (
+    [
+      [
+        "maxProperties",
+        "Fields per card",
+        "Champs par carte",
+        [0, 3, 5, 8, 12],
+      ],
+      [
+        "mobileMaxProperties",
+        "Fields per card on mobile",
+        "Champs par carte sur mobile",
+        [0, 2, 3, 5],
+      ],
+      [
+        "maxVisibleGroups",
+        "Groups shown initially",
+        "Groupes affichés au départ",
+        [0, 4, 8, 12, 16],
+      ],
+    ] as const
+  ).map(([id, en, fr, choices]) => ({
+    id,
+    label: french ? fr : en,
+    value: String(limits[id] ?? 0),
+    options: viewLimitOptions(
+      choices,
+      limits[id] ?? 0,
+      french ? "Tout" : "All"
+    ),
+    onChange: (value: string) => update({ [id]: Number(value) }),
+  }));
+}
+
 type TableGalleryAspectRatio = "portrait" | "square" | "video" | "wide";
 type TableGalleryCardSize = "large" | "medium" | "small";
 type TableGalleryImageFit = "contain" | "cover";
 
-export interface GalleryViewState {
+export interface GalleryViewState extends GalleryDisplayLimits {
   imageColumn?: string;
   titleColumn?: string;
   cardColumnIds?: string[];
@@ -72,6 +132,16 @@ export function normalizeGalleryViewConfig(
   }
 
   const normalized: GalleryViewState = {};
+  for (const key of [
+    "maxProperties",
+    "mobileMaxProperties",
+    "maxVisibleGroups",
+  ] as const) {
+    const limit = viewDisplayLimit(config[key]);
+    if (limit !== undefined) {
+      normalized[key] = limit;
+    }
+  }
   const imageColumn = config.imageColumn?.trim();
   const titleColumn = config.titleColumn?.trim();
   const cardColumnIds = normalizeColumnIds(config.cardColumnIds);

@@ -66,17 +66,33 @@ export function useGallerySettings() {
       };
     },
   });
+  const limits = computed(() => ({
+    ...context.config.table.gallery,
+    ...context.state.gallery.value,
+  }));
+  const hasPropertyLimits = computed(
+    () =>
+      limits.value.maxProperties !== undefined ||
+      limits.value.mobileMaxProperties !== undefined
+  );
+  const defaultPropertyIds = computed(() => {
+    const groupBy = context.state.grouping.value[0];
+    const candidates = columns.value.filter(
+      (column) =>
+        ![imageColumn.value, titleColumn.value].includes(column.id) &&
+        (!hasPropertyLimits.value ||
+          (column.id !== groupBy &&
+            context.state.visibility.value[column.id] !== false))
+    );
+    return candidates
+      .slice(0, hasPropertyLimits.value ? undefined : 4)
+      .map((column) => column.id);
+  });
   const propertyIds = computed({
     get: () =>
       context.state.gallery.value.cardColumnIds ??
       context.config.table.gallery?.cardColumnIds ??
-      columns.value
-        .filter(
-          (column) =>
-            ![imageColumn.value, titleColumn.value].includes(column.id)
-        )
-        .slice(0, 4)
-        .map((column) => column.id),
+      defaultPropertyIds.value,
     set: (value: string[]) => {
       context.state.gallery.value = {
         ...context.state.gallery.value,
@@ -146,6 +162,8 @@ export function useGallerySettings() {
   });
 
   return {
+    limits,
+    hasPropertyLimits,
     context,
     translate,
     columns,

@@ -232,6 +232,7 @@ function modelSettingsSuite(test: Test, api: ModelApi) {
         "sizeColumn",
         "updatedColumn",
         "columns",
+        "maxDetailFields",
         "showDetails",
         "foldersFirst",
         "defaultExpandedDepth",

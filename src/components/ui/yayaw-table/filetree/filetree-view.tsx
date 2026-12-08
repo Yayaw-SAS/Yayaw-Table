@@ -1210,7 +1210,7 @@ function FileTreeDetailsBody({
     ...settings.detailFields
       .filter((field) => !settings.columns.includes(field))
       .flatMap((field) => context.columns.filter((column) => column.id === field)),
-  ];
+  ].slice(0, settings.maxDetailFields || undefined);
   const format = (column: Context["columns"][number]) =>
     formatFileTreeValue(record[column.id], column as FileTreeColumn, {
       locale: context.locale,

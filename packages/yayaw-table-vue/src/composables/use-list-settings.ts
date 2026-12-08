@@ -9,6 +9,21 @@ import type { TableListViewConfig } from "../types";
 
 const SYSTEM_COLUMNS = ["select", "actions"];
 
+/** Match the shared card breakpoint on the viewport. */
+export function useListMobile() {
+  const query =
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia(`(max-width: ${LIST_MOBILE_BREAKPOINT - 1}px)`)
+      : undefined;
+  const isMobile = ref(query?.matches ?? false);
+  const onMedia = (event: MediaQueryListEvent) => {
+    isMobile.value = event.matches;
+  };
+  query?.addEventListener("change", onMedia);
+  onBeforeUnmount(() => query?.removeEventListener("change", onMedia));
+  return isMobile;
+}
+
 /** List settings mirror React: every non-title column is shown until the user picks. */
 export function useListSettings() {
   const context = useTableContext();
@@ -34,16 +49,7 @@ export function useListSettings() {
     }
     context.state.list.value = next;
   };
-  const query =
-    typeof window !== "undefined" && typeof window.matchMedia === "function"
-      ? window.matchMedia(`(max-width: ${LIST_MOBILE_BREAKPOINT - 1}px)`)
-      : undefined;
-  const isMobile = ref(query?.matches ?? false);
-  const onMedia = (event: MediaQueryListEvent) => {
-    isMobile.value = event.matches;
-  };
-  query?.addEventListener("change", onMedia);
-  onBeforeUnmount(() => query?.removeEventListener("change", onMedia));
+  const isMobile = useListMobile();
   const wrap = computed({
     get: () => active.value.wrap,
     set: (value: boolean) => update({ wrap: value }),

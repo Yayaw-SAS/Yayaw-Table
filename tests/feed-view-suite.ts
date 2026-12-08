@@ -868,6 +868,7 @@ export function feedViewSuite(
         "mediaColumn",
         "density",
         "pageSize",
+        "maxProperties",
         "infiniteScroll",
       ]
     );

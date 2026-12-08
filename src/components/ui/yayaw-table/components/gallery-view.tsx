@@ -1,5 +1,7 @@
 "use client";
 
+import { useIsMobile } from "../hooks/use-mobile";
+import { galleryPropertyLimit } from "../utils/gallery-view-state";
 import { ExternalLink, ImageIcon, Pencil } from "lucide-react";
 import {
   type MouseEvent,
@@ -882,6 +884,11 @@ export function DataTableGalleryView<TData extends Record<string, unknown>>({
       : table.getRowModel().rows
   ) as Row<TData>[];
   const resolvedConfig = resolveGalleryDisplayConfig(config);
+  const propertyLimit = galleryPropertyLimit(resolvedConfig, useIsMobile());
+  const groupLimit = resolvedConfig.maxVisibleGroups || undefined;
+  const [groupReveal, setGroupReveal] = useState<{ key: string; count: number }>();
+  const groupKey = JSON.stringify([groupBy, groupLimit]);
+  const shownGroups = groupReveal?.key === groupKey ? groupReveal.count : groupLimit;
   const imageColumnId = resolveGalleryImageColumnId({
     columnDefinitions,
     config: resolvedConfig,
@@ -1010,7 +1017,7 @@ export function DataTableGalleryView<TData extends Record<string, unknown>>({
           imageColumnId,
           row,
           titleColumnId,
-        })}
+        }).slice(0, propertyLimit)}
         propertyLabels={propertyLabels}
         renderMedia={resolvedConfig.renderMedia}
         renderProperties={resolvedConfig.renderProperties}
@@ -1028,7 +1035,7 @@ export function DataTableGalleryView<TData extends Record<string, unknown>>({
     <div className={cn("rounded-md border bg-background p-3", className)}>
       {groupBy ? (
         <div className="space-y-5">
-          {galleryGroups.map((group) => (
+          {galleryGroups.slice(0, shownGroups).map((group) => (
             <section key={group.id}>
               <div className="mb-2 flex items-center justify-between gap-3 px-1">
                 <h3 className="min-w-0 truncate font-medium text-sm">
@@ -1053,6 +1060,11 @@ export function DataTableGalleryView<TData extends Record<string, unknown>>({
               </div>
             </section>
           ))}
+          {shownGroups !== undefined && groupLimit && galleryGroups.length > shownGroups ? (
+            <button type="button" className="rounded border px-3 py-1 text-sm" onClick={() => setGroupReveal({ key: groupKey, count: shownGroups + groupLimit })}>
+              {locale.startsWith("fr") ? "Afficher plus de groupes" : "Show more groups"} ({galleryGroups.length - shownGroups})
+            </button>
+          ) : null}
         </div>
       ) : (
         <div

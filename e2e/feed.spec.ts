@@ -244,3 +244,22 @@ test("both editions draw cards with the same measures", async ({ page }) => {
     bodySize: "14px",
   });
 });
+
+test("a feed limit keeps the first visible property and the publication", async ({
+  page,
+}) => {
+  const settings = encodeURIComponent(
+    JSON.stringify({
+      propertyColumnIds: ["status", "category"],
+      maxProperties: 1,
+    })
+  );
+  await page.goto(
+    `${EXAMPLE}&views-display=feed&${SETTINGS_PARAM}=${settings}`
+  );
+  const alpha = card(page, ALPHA);
+  await expect(alpha.locator("[data-feed-property]")).toHaveCount(1);
+  await expect(alpha.locator('[data-feed-property="status"]')).toContainText(
+    "Active"
+  );
+});

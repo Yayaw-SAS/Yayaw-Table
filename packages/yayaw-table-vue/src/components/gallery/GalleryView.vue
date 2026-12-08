@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { Image as ImageIcon } from "lucide-vue-next";
 import TableEmptyState from "../table/TableEmptyState.vue";
-import { computed, defineComponent, onBeforeUnmount, ref } from "vue";
+import { computed, defineComponent, onBeforeUnmount, ref, watch } from "vue";
 import type { PropType, VNodeChild } from "vue";
 import { galleryAspectRatio, resolveGalleryMedia } from "../../media-contract";
 import { mediaViewerLabels, openMediaViewer } from "../../media-viewer";
 import { selectionAfterClick } from "../../selection-interaction";
 import "../../media-viewer.css";
 import GalleryMedia from "./GalleryMedia.vue";
+import { galleryPropertyLimit } from "../../gallery-view-state";
+import { useListMobile } from "../../composables/use-list-settings";
 import { useGallerySettings } from "../../composables/use-gallery-settings";
 import { displayCellValue, imageSource } from "../../core";
 import type {
@@ -22,7 +24,7 @@ import RowActions from "../table/RowActions.vue";
 import InitialsAvatar from "../controls/InitialsAvatar.vue";
 import { avatarInitials, resolveAvatarConfig } from "../../initials-avatar";
 
-const { context, translate, columns, titleColumn, propertyIds, showLabels, imageColumn, aspectRatio, imageFit, cardSize, previewSize } = useGallerySettings();
+const { context, translate, limits, hasPropertyLimits, columns, titleColumn, propertyIds, showLabels, imageColumn, aspectRatio, imageFit, cardSize, previewSize } = useGallerySettings();
 const rows = useCardRows();
 const column = (id: string): ColumnDefinition | undefined =>
   columns.value.find((item) => item.id === id);
@@ -52,6 +54,20 @@ const sections = computed(() => {
   }
   return [...groups.values()];
 });
+const isMobile = useListMobile();
+const cardProperties = computed(() => propertyIds.value.filter((id) =>
+  id !== titleColumn.value && id !== imageColumn.value &&
+  (!hasPropertyLimits.value || (id !== context.state.grouping.value[0] && context.state.visibility.value[id] !== false))
+).slice(0, galleryPropertyLimit(limits.value, isMobile.value)));
+const groupLimit = computed(() => limits.value.maxVisibleGroups || undefined);
+const revealedGroups = ref<number>();
+watch([groupLimit, () => context.state.grouping.value[0]], () => { revealedGroups.value = undefined; });
+const shownGroups = computed(() => revealedGroups.value ?? groupLimit.value);
+const revealGroups = () => {
+  if (groupLimit.value && shownGroups.value !== undefined) {
+    revealedGroups.value = shownGroups.value + groupLimit.value;
+  }
+};
 /** The title as the table shows it, for names, alt text and initials. */
 const titleText = (row: TableRecord): string =>
   fieldText(value(row, titleColumn.value), column(titleColumn.value), context.locale, row);
@@ -125,7 +141,7 @@ const CustomContent = defineComponent({ props: { node: { type: null as unknown a
   />
   <div v-else class="yayaw-card-view-shell yayaw-gallery-panel">
 
-    <section v-for="section in sections" :key="section.id" class="yayaw-gallery-section">
+    <section v-for="section in sections.slice(0, shownGroups)" :key="section.id" class="yayaw-gallery-section">
       <h3 v-if="section.label">{{ section.label }} <span class="yayaw-count">{{ section.rows.length }}</span></h3>
       <div class="yayaw-gallery" :data-size="cardSize">
         <article v-for="row in section.rows" :key="context.getRowId(row)" class="yayaw-card yayaw-gallery-card" :class="{ selected: context.selection.value[context.getRowId(row)] }" :data-yayaw-row-id="context.getRowId(row)" :data-row-id="context.getRowId(row)" tabindex="0" role="button" @click.capture="captureSelection(row, $event)" @contextmenu.capture="event => { if(event.ctrlKey && event.button === 0) captureSelection(row, event); }" @mousedown.capture="event => { if((event.shiftKey || event.ctrlKey || event.metaKey) && !(event.target as Element).closest('[data-tag-button]')) event.preventDefault(); }" @click="activate(row, $event)" @keydown="activate(row, $event)">
@@ -141,11 +157,14 @@ const CustomContent = defineComponent({ props: { node: { type: null as unknown a
             <div class="yayaw-card-header"><strong>{{ displayCellValue(value(row, titleColumn), column(titleColumn) ?? { id: titleColumn, header: titleColumn }, context.locale) }}</strong><RowActions :row="row" /></div>
             <CustomContent v-if="context.config.table.gallery?.renderProperties" :node="context.config.table.gallery.renderProperties(mediaContext(row))" />
             <dl v-else class="yayaw-card-properties" :class="{ labeled: showLabels }">
-              <template v-for="id in propertyIds.filter((item) => ![titleColumn, imageColumn].includes(item))" :key="id"><dt v-if="showLabels">{{ column(id)?.header ?? id }}</dt><dd :data-type="column(id)?.type"><CellRenderer :value="value(row, id)" :row="row" :column="column(id) ?? { id, header: id }" /></dd></template>
+              <template v-for="id in cardProperties" :key="id"><dt v-if="showLabels">{{ column(id)?.header ?? id }}</dt><dd :data-type="column(id)?.type"><CellRenderer :value="value(row, id)" :row="row" :column="column(id) ?? { id, header: id }" /></dd></template>
             </dl>
           </div>
         </article>
       </div>
     </section>
+    <button v-if="shownGroups !== undefined && sections.length > shownGroups" type="button" class="yayaw-button" @click="revealGroups">
+      {{ context.locale.startsWith("fr") ? "Afficher plus de groupes" : "Show more groups" }} ({{ sections.length - shownGroups }})
+    </button>
   </div>
 </template>

@@ -12,6 +12,8 @@ import {
   type ContractRecord,
   compatibleListParams,
   fieldText,
+  viewDisplayLimit,
+  viewLimitOptions,
 } from "./table-contracts";
 import { tagAppearance } from "./tag-colors";
 import {
@@ -43,6 +45,8 @@ export interface FeedViewSettings {
   mediaColumn?: string | null;
   /** Properties shown at the bottom of each card, in order. */
   propertyColumnIds?: string[];
+  /** Maximum visible properties after omitting empty values. Zero shows all. */
+  maxProperties?: number;
   /** Show each property's column name before its value. */
   showPropertyLabels?: boolean;
   /** Lines of body shown before "Show more"; 0 never clamps. */
@@ -89,6 +93,7 @@ export interface ResolvedFeedSettings {
   bodyColumn?: string;
   mediaColumn?: string;
   propertyColumnIds: string[];
+  maxProperties?: number;
   showPropertyLabels: boolean;
   bodyLines: number;
   density: FeedDensity;
@@ -219,6 +224,7 @@ export function normalizeFeedViewConfig(
     density: oneOf(FEED_DENSITIES, value.density),
     bodyLines: boundedInteger(value.bodyLines, 0, FEED_MAX_BODY_LINES),
     pageSize: boundedInteger(value.pageSize, 1, FEED_MAX_PAGE_SIZE),
+    maxProperties: viewDisplayLimit(value.maxProperties),
     showPropertyLabels:
       typeof value.showPropertyLabels === "boolean"
         ? value.showPropertyLabels
@@ -402,6 +408,9 @@ export function resolveFeedSettings(
     ...chosen,
     dateDisplay: merged.dateDisplay,
     propertyColumnIds,
+    ...(merged.maxProperties !== undefined
+      ? { maxProperties: merged.maxProperties }
+      : {}),
     showPropertyLabels: merged.showPropertyLabels,
     bodyLines: merged.bodyLines,
     density: merged.density,
@@ -1174,6 +1183,8 @@ const ENGLISH_LABELS = {
   comfortable: "Comfortable",
   compact: "Compact",
   pageSize: "Posts per page",
+  maxProperties: "Fields per post",
+  allProperties: "All",
   infiniteScroll: "Load more on scroll",
   on: "On",
   off: "Off",
@@ -1219,6 +1230,8 @@ const FRENCH_LABELS: Record<FeedLabelKey, string> = {
   comfortable: "Confortable",
   compact: "Compacte",
   pageSize: "Publications par page",
+  maxProperties: "Champs par publication",
+  allProperties: "Tout",
   infiniteScroll: "Charger la suite au défilement",
   on: "Oui",
   off: "Non",
@@ -1442,6 +1455,17 @@ export function feedSettingFields(input: FeedSettingFieldsInput): {
     ),
     choiceField(context, "density", FEED_DENSITIES),
     numberField(context, "pageSize", PAGE_SIZE_CHOICES),
+    {
+      id: "maxProperties",
+      label: context.label("maxProperties"),
+      value: String(active.maxProperties ?? 0),
+      options: viewLimitOptions(
+        [0, 3, 5, 8, 12],
+        active.maxProperties ?? 0,
+        context.label("allProperties")
+      ),
+      onChange: (value) => set({ maxProperties: Number(value) }),
+    },
     {
       id: "infiniteScroll",
       label: context.label("infiniteScroll"),

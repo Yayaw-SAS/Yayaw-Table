@@ -265,3 +265,17 @@ test.describe("on a phone", () => {
     await expect(list.locator("[data-map-list-item]")).toHaveCount(5);
   });
 });
+
+test("popup limits apply after fields are chosen", async ({ page }) => {
+  await page.goto(
+    mapUrl({
+      cluster: false,
+      popupColumns: ["status", "category"],
+      maxProperties: 1,
+    })
+  );
+  await marker(page, "bravo").click();
+  const popup = page.locator('[data-map-popup="bravo"]');
+  await expect(popup.locator("dd")).toHaveText(["Draft"]);
+  await expect(popup.getByRole("button", { name: "Open" })).toBeVisible();
+});

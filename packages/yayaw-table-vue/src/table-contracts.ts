@@ -1262,3 +1262,10 @@ export function viewLimitOptions(
       label: count === 0 && allLabel ? allLabel : String(count),
     }));
 }
+
+/** Zero explicitly disables a display limit. Omitted values inherit defaults. */
+export function viewDisplayLimit(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
+    ? value
+    : undefined;
+}

@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { galleryLimitFields, type GalleryDisplayLimits } from "../../gallery-view-state";
 import { useGallerySettings } from "../../composables/use-gallery-settings";
 import ViewSettingsPanel from "../controls/ViewSettingsPanel.vue";
 const {
   context,
+  limits,
   translate,
   columnOptions,
   titleColumn,
@@ -18,6 +20,9 @@ const {
   cardSize,
   previewSize,
 } = useGallerySettings();
+const updateLimits = (patch: GalleryDisplayLimits) => {
+  context.state.gallery.value = { ...context.state.gallery.value, ...patch };
+};
 </script>
 <template>
   <div class="yayaw-card-settings">
@@ -76,6 +81,7 @@ const {
               sizeOptions.find((option) => option.value === value)?.value ??
               cardSize),
         },
+        ...galleryLimitFields(limits, context.locale, updateLimits),
       ]"
       :properties="{
         label: translate('properties', 'Properties'),

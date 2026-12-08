@@ -10,7 +10,11 @@ import {
   resolveGalleryMedia,
   type TableGalleryMediaConfig,
 } from "./media-contract";
-import { compatibleListParams } from "./table-contracts";
+import {
+  compatibleListParams,
+  viewDisplayLimit,
+  viewLimitOptions,
+} from "./table-contracts";
 import {
   type ColumnValueFormat,
   formatColumnDate,
@@ -75,6 +79,8 @@ export interface FileTreeViewSettings {
   showDetails?: boolean;
   /** Extra properties listed in the details pane. */
   detailFields?: string[];
+  /** Maximum metadata fields in the detail panel. Zero shows them all. */
+  maxDetailFields?: number;
   /** Folders before files in every folder (default true). */
   foldersFirst?: boolean;
   /** Sort of every folder; defaults to the view's sort, then the name. */
@@ -158,6 +164,7 @@ export interface ResolvedFileTreeSettings {
   columns: string[];
   showDetails: boolean;
   detailFields: string[];
+  maxDetailFields?: number;
   foldersFirst: boolean;
   sort?: FileTreeSort;
   defaultExpandedDepth: number;
@@ -255,6 +262,10 @@ export function normalizeFileTreeViewConfig(
   const columns = cleanIds(source.columns);
   if (columns) {
     normalized.columns = columns;
+  }
+  const maxDetailFields = viewDisplayLimit(source.maxDetailFields);
+  if (maxDetailFields !== undefined) {
+    normalized.maxDetailFields = maxDetailFields;
   }
   const detailFields = cleanIds(source.detailFields);
   if (detailFields) {
@@ -358,6 +369,9 @@ export function resolveFileTreeSettings(
     columns: columnIds.filter((id) => id !== nameColumn),
     showDetails: pick(own.showDetails, base.showDetails, false),
     detailFields: merged.detailFields ?? [],
+    ...(merged.maxDetailFields !== undefined
+      ? { maxDetailFields: merged.maxDetailFields }
+      : {}),
     foldersFirst: pick(own.foldersFirst, base.foldersFirst, true),
     sort: merged.sort,
     defaultExpandedDepth: pick(
@@ -456,6 +470,8 @@ const EN_LABELS = {
   settingsSize: "Size column",
   settingsUpdated: "Modified column",
   settingsColumns: "Columns",
+  settingsMaxDetailFields: "Fields in details",
+  settingsAllDetails: "All",
   settingsDetails: "Details pane",
   settingsFoldersFirst: "Folders first",
   settingsDepth: "Open on load",
@@ -563,6 +579,8 @@ const FR_LABELS: Record<FileTreeLabelKey, string> = {
   settingsSize: "Colonne de taille",
   settingsUpdated: "Colonne de modification",
   settingsColumns: "Colonnes",
+  settingsMaxDetailFields: "Champs dans les détails",
+  settingsAllDetails: "Tout",
   settingsDetails: "Volet de détails",
   settingsFoldersFirst: "Dossiers en premier",
   settingsDepth: "Ouvrir au chargement",
@@ -2152,6 +2170,17 @@ export function fileTreeSettingFields(input: {
           set({ columns: presetColumns(next, active) });
         }
       },
+    },
+    {
+      id: "maxDetailFields",
+      label: label("settingsMaxDetailFields"),
+      value: String(active.maxDetailFields ?? 0),
+      options: viewLimitOptions(
+        [0, 3, 5, 8, 12],
+        active.maxDetailFields ?? 0,
+        label("settingsAllDetails")
+      ),
+      onChange: (next) => set({ maxDetailFields: Number(next) }),
     },
     {
       id: "showDetails",
