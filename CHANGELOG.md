@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.49.0
+
+### Minor Changes
+
+- a6b5503: Support creating tabs in a selected spreadsheet or workbook through the connector's `createChild` callback.
+
 ## 3.48.1
 
 ### Patch Changes
