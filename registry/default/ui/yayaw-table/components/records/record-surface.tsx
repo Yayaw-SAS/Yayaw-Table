@@ -132,6 +132,7 @@ export function RecordSurfaceHeader({
   busy,
   onClose,
   children,
+  trailing,
 }: {
   title: string;
   description?: string;
@@ -139,6 +140,7 @@ export function RecordSurfaceHeader({
   busy?: boolean;
   onClose: () => void;
   children?: ReactNode;
+  trailing?: ReactNode;
 }) {
   return (
     <header className="yayaw-record-header">
@@ -147,6 +149,7 @@ export function RecordSurfaceHeader({
         {description && <p>{description}</p>}
         {children}
       </div>
+      {trailing}
       <Button
         aria-label={closeLabel}
         disabled={busy}

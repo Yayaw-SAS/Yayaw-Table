@@ -625,3 +625,8 @@
   outline-offset: 2px;
   border-radius: 4px;
 }
+
+.yayaw-detail-action-danger,
+.yayaw-detail .yayaw-record-heading > .yayaw-detail-action-error {
+  color: var(--yayaw-danger, var(--destructive, #b91c1c));
+}

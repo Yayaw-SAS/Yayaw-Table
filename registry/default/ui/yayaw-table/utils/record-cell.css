@@ -28,3 +28,16 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.yayaw-record-cell-subtitle[data-tone="warning"] {
+  color: var(--yayaw-warning, #b45309);
+}
+.dark .yayaw-record-cell-subtitle[data-tone="warning"] {
+  color: var(--yayaw-warning, #fbbf24);
+}
+.yayaw-record-cell-subtitle[data-tone="danger"] {
+  color: var(--yayaw-danger, var(--destructive, #b91c1c));
+}
+.dark .yayaw-record-cell-subtitle[data-tone="danger"] {
+  color: var(--yayaw-danger, var(--destructive, #fca5a5));
+}

@@ -9,6 +9,8 @@ import { selectionAfterClick } from "../../selection-interaction";
 import { emptyGroupLabel, fieldText, groupValueKey } from "../../table-contracts";
 import type { ColumnDefinition, TableRecord } from "../../types";
 import TableCheckbox from "../controls/TableCheckbox.vue";
+import { resolveRecordCell } from "../../record-cell";
+import RecordCellFrame from "../table/RecordCellFrame.vue";
 import CellRenderer from "../table/CellRenderer.vue";
 import RowActions from "../table/RowActions.vue";
 import TableEmptyState from "../table/TableEmptyState.vue";
@@ -49,6 +51,7 @@ const rows = computed(() => {
 });
 const column = (id: string): ColumnDefinition | undefined =>
   columns.value.find((item) => item.id === id);
+const titleDefinition = computed(() => column(titleColumn.value) ?? { id: titleColumn.value, header: titleColumn.value });
 const value = (row: TableRecord, id: string): unknown =>
   column(id)?.accessorFn
     ? column(id)?.accessorFn?.(row)
@@ -323,7 +326,7 @@ const activate = (row: TableRecord, event: MouseEvent | KeyboardEvent): void => 
               />
             </span>
             <InitialsAvatar v-if="avatarConfig" decorative :name="avatarName(row)" :source="avatarSource(row)" :shape="avatarConfig.shape" />
-            <strong class="yayaw-list-title" :class="{ 'yayaw-list-wrap': wrap, 'yayaw-list-title-start': propertyAlign === 'start' }">{{ displayCellValue(value(row, titleColumn), column(titleColumn) ?? { id: titleColumn, header: titleColumn }, context.locale) }}</strong>
+            <strong class="yayaw-list-title" :class="{ 'yayaw-list-wrap': wrap, 'yayaw-list-title-start': propertyAlign === 'start' }"><RecordCellFrame :record="resolveRecordCell(titleDefinition, row, value(row, titleColumn))">{{ displayCellValue(value(row, titleColumn), titleDefinition, context.locale, row) }}</RecordCellFrame></strong>
             <dl class="yayaw-list-properties" :data-align="propertyAlign">
               <div v-for="id in properties" :key="id">
                 <dt :class="{ 'yayaw-sr-only': !showLabels }">{{ column(id)?.header ?? id }}</dt>

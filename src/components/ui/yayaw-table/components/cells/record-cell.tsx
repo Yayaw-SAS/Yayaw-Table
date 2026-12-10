@@ -25,7 +25,9 @@ export function RecordCellFrame({
       <span className="yayaw-record-cell-text">
         <span className="yayaw-record-cell-title">{children}</span>
         {record.subtitle ? (
-          <span className="yayaw-record-cell-subtitle">{record.subtitle}</span>
+          <span className="yayaw-record-cell-subtitle" data-tone={record.subtitleTone}>
+            {record.subtitle}
+          </span>
         ) : null}
       </span>
     </span>

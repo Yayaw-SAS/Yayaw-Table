@@ -3,6 +3,18 @@
  * tabs and which move to the "More" menu.
  */
 
+/** Resolve a count without making a failed request block view navigation. */
+export async function loadViewTabCount(
+  loader: () => Promise<number>
+): Promise<number | undefined> {
+  try {
+    const count = await loader();
+    return Number.isFinite(count) ? count : undefined;
+  } catch {
+    return;
+  }
+}
+
 export interface ViewTabsSettings {
   /** Tabs shown before the rest move to the "More" menu (default 4). */
   maxVisible?: number;

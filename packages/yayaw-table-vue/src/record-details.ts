@@ -256,11 +256,21 @@ export function detailSuggestion(
   return suggestion;
 }
 
+/** An application-owned action available from the record header. */
+export interface DetailHeaderAction<TIcon = unknown> {
+  id: string;
+  label: string;
+  icon?: TIcon;
+  variant?: "default" | "destructive";
+  handler: (record: DetailRecord) => void | Promise<void>;
+}
+
 /** `TNode` is what render hooks return, e.g. `RecordDetailsConfig<ReactNode>` in React. */
 export interface RecordDetailsConfig<TNode = unknown> {
   /** Standalone presentation; the table-wide presentation takes precedence. */
   presentation?: RecordPresentationConfig;
   width?: string;
+  headerActions?: readonly DetailHeaderAction<TNode>[];
   title?: (row: DetailRecord) => string;
   description?: (row: DetailRecord) => string;
   /**
@@ -314,6 +324,8 @@ export interface DetailLabels {
   edit: string;
   delete: string;
   close: string;
+  headerActions: string;
+  headerActionError: string;
   cancel: string;
   confirmDelete: string;
   deleteDescription: string;
@@ -371,6 +383,8 @@ export function detailLabels(
         edit: "Modifier",
         delete: "Supprimer",
         close: "Fermer",
+        headerActions: "Actions de la fiche",
+        headerActionError: "Impossible d’exécuter cette action.",
         cancel: "Annuler",
         confirmDelete: "Supprimer cette entrée ?",
         deleteDescription:
@@ -414,6 +428,8 @@ export function detailLabels(
         edit: "Edit",
         delete: "Delete",
         close: "Close",
+        headerActions: "Record actions",
+        headerActionError: "Could not run this action.",
         cancel: "Cancel",
         confirmDelete: "Delete this record?",
         deleteDescription:

@@ -15,12 +15,16 @@ import {
   presentationForm,
   presentationGallery,
   presentationRows,
+  recordOptionColumns,
+  recordOptionViews,
 } from "./record-presentation";
 
 /** Open a record, edit it in place, or select several rows for the shared bulk surface. */
 export function RecordPresentationExample() {
   const params = new URLSearchParams(window.location.search);
   const customActions = params.get("actions") === "custom";
+  const recordOptions = params.has("recordOptions");
+  const [lastAction, setLastAction] = useState("");
   const [desktop, setDesktop] = useState<RecordPresentation>(
     (params.get("desktop") as RecordPresentation) || "drawer"
   );
@@ -37,7 +41,9 @@ export function RecordPresentationExample() {
         id: "record-presentation",
         presentation: { desktop, mobile },
         columns: {
-          definitions: presentationColumns,
+          definitions: recordOptions
+            ? recordOptionColumns
+            : presentationColumns,
           order: presentationColumns.map((column) => column.id),
           visible: ["name", "category", "status", "price", "active"],
           mandatory: [],
@@ -50,7 +56,8 @@ export function RecordPresentationExample() {
           showFilterBar: true,
           defaultDisplayMode: "gallery",
           rowClickMode: "activate",
-          displayModes: ["table", "gallery", "kanban"],
+          displayModes: ["table", "gallery", "kanban", "list"],
+          ...(recordOptions ? { viewTabs: true } : {}),
           // Cards move between lanes when pressed anywhere, not only by the grip.
           kanban: {
             groupBy: "status",
@@ -78,7 +85,7 @@ export function RecordPresentationExample() {
         },
         translations: { namespace: "records", keys: { title: "Products" } },
       }),
-    [customActions, desktop, mobile]
+    [customActions, desktop, mobile, recordOptions]
   );
   const [activity] = useState(() =>
     createRecordActivity(presentationRows, (next) => {
@@ -101,12 +108,25 @@ export function RecordPresentationExample() {
     () => ({
       ...presentationDetails,
       history: activity.history,
+      headerActions: recordOptions
+        ? [
+            {
+              id: "archive-preview",
+              label: "Preview archive",
+              variant: "destructive" as const,
+              icon: <Archive aria-hidden="true" size={16} />,
+              handler: (row: Record<string, unknown>) => {
+                setLastAction(`Archive preview for ${String(row.name)}`);
+              },
+            },
+          ]
+        : undefined,
       labels: {
         deleteDescription:
           "Move this demo record to the trash. Ctrl/Cmd+Z restores it.",
       },
     }),
-    [activity]
+    [activity, recordOptions]
   );
   return (
     <main className="mx-auto max-w-6xl space-y-6 p-6">
@@ -152,6 +172,7 @@ export function RecordPresentationExample() {
           </select>
         </label>
       </div>
+      {recordOptions ? <output>{lastAction}</output> : null}
       <DataTable
         details={details}
         getFormConfig={() => presentationForm}
@@ -161,6 +182,8 @@ export function RecordPresentationExample() {
         initialData={rows}
         initialPageCount={1}
         initialRowCount={rows.length}
+        initialViews={recordOptions ? recordOptionViews : undefined}
+        initialViewsLoaded={recordOptions}
         onRedoActivity={activity.redo}
         onRevertActivity={activity.revert}
         tableType={config.id}

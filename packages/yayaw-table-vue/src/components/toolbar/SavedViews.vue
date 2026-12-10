@@ -51,6 +51,15 @@ const moveActions = computed(() => showTabs.value
       { direction: "next" as const, icon: ArrowDown, text: label("views.moveDown", "moveViewDown") },
     ]);
 const defaultMode = computed(() => context.config.table.defaultDisplayMode ?? "table");
+const tabItems = computed(() => {
+  const counts = new Map(props.initialViews.map((view) => [view.id, view.count]));
+  return orderedViews.value.map((view) => ({
+    id: view.id,
+    name: view.name,
+    displayMode: view.config.displayMode ?? defaultMode.value,
+    count: counts.get(view.id) ?? view.count,
+  }));
+});
 const offeredModes = computed(() => availableDisplayModes(context.config.table.displayModes, {
   columns: context.config.columns.definitions,
   planning: Boolean(context.planning),
@@ -98,7 +107,7 @@ defineExpose({ activeName: computed(() => active.value?.name), resetView, resetD
     <ViewTabs v-if="showTabs && tabSettings" :active-id="context.state.activeViewId.value ?? null"
       :can-create="Boolean(context.config.table.allowViewSave)" :dirty="dirty" :disabled="busy" :max-visible="tabSettings.maxVisible"
       :default-tab="{ id: null, name: label('views.defaultView', 'defaultView'), displayMode: defaultMode }"
-      :views="orderedViews.map((view) => ({ id: view.id, name: view.name, displayMode: view.config.displayMode ?? defaultMode }))"
+      :views="tabItems"
       :labels="{ tabs: label('views.tabs', 'viewTabs'), more: label('views.more', 'moreViews'), newView: label('views.newView', 'newView'), modified: label('views.modified', 'viewModified') }"
       @select="selectTab" @create="openDialog" />
     <ToolbarMenu :open="menuOpen" :compact="compact" :title="layoutOpen ? label('views.display.title', 'displayMode') : showTabs ? currentLabel : label('views.tabs', 'viewTabs')"

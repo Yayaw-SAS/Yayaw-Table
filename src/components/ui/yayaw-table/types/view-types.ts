@@ -23,6 +23,8 @@ import type { AdvancedFiltersState } from "./filter-types";
  * Represents a saved view of the table
  */
 export interface TableView {
+  /** Optional badge for this saved view. The loader runs when its tab or menu item mounts. */
+  count?: number | (() => Promise<number>);
   /** Host-resolved edit permission. Omission preserves the existing non-system behavior. */
   canEdit?: boolean;
   /** Host-resolved delete permission, independent from edit and personal favorites. */

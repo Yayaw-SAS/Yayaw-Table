@@ -24,7 +24,7 @@ import TagButton from "./TagButton.vue";
 import InitialsAvatar from "../controls/InitialsAvatar.vue";
 import ImageCell from "./ImageCell.vue";
 import { resolveRecordCell } from "../../record-cell";
-import "../../record-cell.css";
+import RecordCellFrame from "./RecordCellFrame.vue";
 import TableTooltip from "../toolbar/TableTooltip.vue";
 import { avatarInitials, avatarNameOf, avatarStack, resolveAvatarConfig } from "../../initials-avatar";
 import InlineMultiSelect, { type InlineOptionSearch } from "./InlineMultiSelect.vue";
@@ -670,7 +670,8 @@ const tagChip = (value: unknown) => {
         Retry
       </button>
     </template>
-    <VNodeRenderer v-else-if="customNode" :node="customNode" />
+    <RecordCellFrame v-else :record="recordCell">
+    <VNodeRenderer v-if="customNode" :node="customNode" />
     <span
       v-else-if="effectiveColumn.type === 'location' && place"
       class="yayaw-location-cell"
@@ -784,28 +785,12 @@ const tagChip = (value: unknown) => {
         displayCellValue(value, effectiveColumn, context.locale, props.row)
       }}</span>
     </span>
-    <span v-else-if="recordCell" class="yayaw-record-cell" data-record-cell="">
-      <InitialsAvatar
-        v-if="recordCell.avatar"
-        decorative
-        :name="recordCell.avatar.name"
-        :source="recordCell.avatar.source"
-        :shape="recordCell.avatar.shape"
-      />
-      <span class="yayaw-record-cell-text">
-        <span class="yayaw-record-cell-title">{{
-          displayCellValue(value, effectiveColumn, context.locale, props.row)
-        }}</span>
-        <span v-if="recordCell.subtitle" class="yayaw-record-cell-subtitle">{{
-          recordCell.subtitle
-        }}</span>
-      </span>
-    </span>
     <span
       v-else
       :class="{ 'yayaw-number': effectiveColumn.type === 'number' }"
       >{{ displayCellValue(value, effectiveColumn, context.locale, props.row) }}</span
     >
+    </RecordCellFrame>
     <span
       v-if="canEdit && !editing && editorIcon"
       class="yayaw-inline-icon"

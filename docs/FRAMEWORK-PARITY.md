@@ -4163,3 +4163,16 @@ React and Vue offer **New tab…** for connectors that provide `createChild`. Th
 ### Record cells, table notice and detail suggestion
 
 React and Vue draw a record cell for a column with `subtitleColumn` or, outside image columns, `avatar`: the avatar (the image of `imageColumn`, else initials of the value or of `nameColumn`), the value, and the subtitle column's value as a second line; records without a value there keep one line. Image columns keep `avatar` for their placeholder. `table.notice` draws one line above the records in every display mode, with its optional action and a dismiss button (`dismissible: false` removes it; a dismissed notice returns when its `id` changes). Record details offer `suggestion` above the fields (`onSuggestion` receives `apply` or `dismiss`, then the suggestion hides) and `emptyAction` in place of an empty field's mark, for every field or those listed in `fields`. Shared `utils/record-cell.test.ts`, `utils/table-notice.test.ts` and `utils/record-details.test.ts`; React `components/record-cell-notice.test.tsx`; Vue `components/record-cell-notice.test.ts`.
+
+### Record subtitle tones, header actions, and saved view counts
+
+React and Vue apply `subtitleTone(row)` to `subtitleColumn` in table, list,
+and gallery cells, including card titles. The default is muted, with warning
+and danger variants. `details.headerActions` adds a keyboard-accessible menu
+beside the record title, with default or destructive items and an optional
+native icon (React node or Vue component). A handler receives the current row.
+Saved views take a numeric or asynchronous `count`; zero is shown and an
+unavailable count leaves the tab usable. `initialViews` can attach a count
+to a persisted view by ID. Count loaders run when the corresponding tab or
+overflow item mounts or its loader changes. Both editions are covered by
+`e2e/record-options.spec.ts`.

@@ -10,13 +10,18 @@ import {
   resolveAvatarConfig,
 } from "./initials-avatar";
 
+export type RecordSubtitleTone = "warning" | "danger" | "muted";
+
 /** The column settings a record cell reads. */
-export interface RecordCellColumn {
+export interface RecordCellColumn<
+  TData extends Record<string, unknown> = Record<string, unknown>,
+> {
   /** Avatar before the value; on image columns it replaces the placeholder instead. */
   avatar?: unknown;
   id?: string;
   /** Column whose value is written under the cell's own, as a second line. */
   subtitleColumn?: string;
+  subtitleTone?: (row: TData) => RecordSubtitleTone | undefined;
   type?: string;
 }
 
@@ -25,6 +30,7 @@ export interface RecordCell {
   avatar?: { name: string; shape?: AvatarShape; source?: string };
   /** The second line; absent when the record has no value there. */
   subtitle?: string;
+  subtitleTone?: RecordSubtitleTone;
 }
 
 const textOf = (value: unknown): string => {
@@ -50,7 +56,9 @@ const imageOf = (value: unknown): string | undefined => {
  * Whether the column asks for a record cell. Image columns keep `avatar` for
  * their own placeholder and never draw one.
  */
-export function isRecordCellColumn(column: RecordCellColumn): boolean {
+export function isRecordCellColumn<TData extends Record<string, unknown>>(
+  column: RecordCellColumn<TData>
+): boolean {
   if (column.type === "image") {
     return false;
   }
@@ -64,9 +72,9 @@ export function isRecordCellColumn(column: RecordCellColumn): boolean {
  * The avatar and second line of a record cell, or undefined for an ordinary
  * cell. The avatar's name defaults to the cell's own value.
  */
-export function resolveRecordCell(
-  column: RecordCellColumn,
-  row: Record<string, unknown>,
+export function resolveRecordCell<TData extends Record<string, unknown>>(
+  column: RecordCellColumn<TData>,
+  row: TData,
   value: unknown
 ): RecordCell | undefined {
   if (!isRecordCellColumn(column)) {
@@ -89,6 +97,10 @@ export function resolveRecordCell(
     : "";
   if (subtitle) {
     cell.subtitle = subtitle;
+    const tone = column.subtitleTone?.(row);
+    if (tone !== undefined) {
+      cell.subtitleTone = tone;
+    }
   }
   return cell;
 }
