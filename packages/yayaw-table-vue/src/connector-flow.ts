@@ -110,6 +110,9 @@ export interface ConnectorColumn extends Omit<ColumnValueFormat, "type"> {
   type?: string;
   /** Select and multi-select options, checked against the target's. */
   options?: SchemaColumnOption[];
+  typeKey?: string;
+  /** How a mapped push writes the column. Omission keeps native values. */
+  values?: "raw" | "formatted";
 }
 
 /** A column of the view, with whether it is shown. */
@@ -224,6 +227,10 @@ export interface ConnectorSettings {
   /** The key field's position (sheets), used to follow moved headers. */
   keyFieldIndex?: number;
   mapping: ConnectorMappingEntry[];
+  /** Columns eligible when the mapping was saved, so newly visible ones can join it. */
+  mappedColumnIds?: string[];
+  /** Per-column value mode for spreadsheet pushes. Defaults to raw. */
+  columnValues?: Record<string, "raw" | "formatted">;
   /** Columns offered for mapping: the visible ones (default) or all. */
   columns?: "visible" | "all";
   /** Default "push". The screen always sets it. */
@@ -625,6 +632,9 @@ export type ConnectorLabelKey =
   | "noTargets"
   | "columns"
   | "columnsVisible"
+  | "fieldValues"
+  | "valuesRaw"
+  | "valuesFormatted"
   | "columnsAll"
   | "mapping"
   | "newField"
@@ -858,6 +868,9 @@ const ENGLISH_LABELS: Record<ConnectorLabelKey, string> = {
   noTargets: "No destination available yet.",
   columns: "Columns",
   columnsVisible: "Visible ({count})",
+  fieldValues: "Values for {column}",
+  valuesRaw: "Raw values",
+  valuesFormatted: "As displayed",
   columnsAll: "All ({count})",
   mapping: "Send each column to",
   newField: "New field “{name}”",
@@ -1133,6 +1146,9 @@ const FRENCH_LABELS: Record<ConnectorLabelKey, string> = {
   noTargets: "Aucune destination disponible pour le moment.",
   columns: "Colonnes",
   columnsVisible: "Visibles ({count})",
+  fieldValues: "Valeurs de {column}",
+  valuesRaw: "Données brutes",
+  valuesFormatted: "Telles qu’affichées",
   columnsAll: "Toutes ({count})",
   mapping: "Envoyer chaque colonne vers",
   newField: "Nouveau champ « {name} »",
@@ -1535,6 +1551,8 @@ export function defaultConnectorMapping(
     allowNewFields?: boolean;
     keyField?: string;
     direction?: SyncDirection;
+    /** Fields already assigned by the saved mapping. */
+    reservedFields?: string[];
     /** Names proposed for new fields, by column id (`connectorFieldNames`). */
     fieldNames?: Readonly<Record<string, string>>;
   } = {}
@@ -1557,7 +1575,10 @@ export function defaultConnectorMapping(
       type: field.type,
     })),
     {
-      reserved: options.keyField ? [options.keyField] : [],
+      reserved: [
+        ...(options.keyField ? [options.keyField] : []),
+        ...(options.reservedFields ?? []),
+      ],
       fallback: (source, used) => {
         const header = source.names[0] ?? "";
         return options.allowNewFields && !used.has(normalizeFieldName(header))
@@ -1864,6 +1885,19 @@ export function resolveConnectorSettings({
   const mapped = new Set(
     connectorMappedColumns(columns, scope).map((column) => column.id)
   );
+  const previous = saved?.mappedColumnIds && new Set(saved.mappedColumnIds);
+  const added = new Set(
+    columns
+      .filter((column) => {
+        const kept = remembered.get(column.id);
+        return (
+          saved &&
+          mapped.has(column.id) &&
+          (!kept || (previous && !previous.has(column.id) && !kept.field))
+        );
+      })
+      .map((column) => column.id)
+  );
   const lookup = { taken: savedNames(saved), shift: keyShift(schema, saved) };
   const mapping = defaults.map((entry): ConnectorMappingEntry => {
     const kept = remembered.get(entry.columnId);
@@ -1880,6 +1914,21 @@ export function resolveConnectorSettings({
     // A field the target does not have (yet): kept when it accepts new ones.
     return schema.allowNewFields === true ? kept : entry;
   });
+  const newEntries = new Map(
+    defaultConnectorMapping(
+      columns.filter((column) => added.has(column.id)),
+      schema.fields,
+      {
+        allowNewFields: schema.allowNewFields,
+        direction: direction.direction,
+        fieldNames: connectorFieldNames(languages, locale),
+        keyField,
+        reservedFields: mapping.flatMap((entry) =>
+          !added.has(entry.columnId) && entry.field ? [entry.field] : []
+        ),
+      }
+    ).map((entry) => [entry.columnId, entry])
+  );
   return {
     targetId: target.targetId,
     ...(target.childId ? { childId: target.childId } : {}),
@@ -1890,7 +1939,9 @@ export function resolveConnectorSettings({
     keyField,
     ...(key?.id ? { keyFieldId: key.id } : {}),
     ...(key?.index === undefined ? {} : { keyFieldIndex: key.index }),
-    mapping,
+    mapping: mapping.map((entry) => newEntries.get(entry.columnId) ?? entry),
+    mappedColumnIds: [...mapped],
+    ...(saved?.columnValues ? { columnValues: saved.columnValues } : {}),
     columns: scope,
     ...direction,
     ...(locale ? { locale } : {}),
@@ -1915,8 +1966,13 @@ export function connectorSettingsToSend(
       : null;
   const usable = (field: string | null) =>
     field !== null && (names === null || names.has(field));
+  const { columnValues, ...selection } = settings;
   return {
-    ...settings,
+    ...selection,
+    ...(columnValues && (!schema || schema.provider === "sheets")
+      ? { columnValues }
+      : {}),
+    mappedColumnIds: [...mapped],
     mapping: settings.mapping.map((entry) =>
       mapped.has(entry.columnId) && usable(entry.field)
         ? entry
@@ -3468,7 +3524,8 @@ export interface ConnectorFlowOptions<TContext, TPushContext> {
   /** The push context for the chosen scope and the columns sent. */
   pushContext: (
     scope: "view" | "selection",
-    columns: ConnectorColumn[]
+    columns: ConnectorColumn[],
+    locale?: string
   ) => TPushContext;
   onChange: (state: ConnectorFlowState) => void;
   /** `table.sync` (default true): false offers push only. */
@@ -3499,6 +3556,7 @@ export interface ConnectorFlow {
   resolveInput: (input: string) => Promise<void>;
   /** Push orientation: a column to a field (or `CONNECTOR_SKIP`). */
   setField: (columnId: string, value: string) => void;
+  setColumnValues: (columnId: string, values: "raw" | "formatted") => void;
   /** Pull and two-way orientation: a target field to a column (or `CONNECTOR_SKIP`). */
   setTargetField: (field: string, columnId: string) => void;
   update: (patch: SettingsPatch) => void;
@@ -3558,7 +3616,8 @@ const childFor = (
     : children[0]?.id;
 };
 
-const sentColumns = (
+/** The mapped columns and formatting options to use when pushing records. */
+export const connectorColumnsToSend = (
   columns: readonly ConnectorColumn[],
   settings: ConnectorSettings
 ): ConnectorColumn[] =>
@@ -3568,14 +3627,28 @@ const sentColumns = (
         (entry) => entry.columnId === column.id && entry.field
       )
     )
-    .map(({ id, header, type, spreadsheetNumberFormat }) => ({
-      id,
-      header,
-      ...(type ? { type } : {}),
-      ...(spreadsheetNumberFormat === undefined
-        ? {}
-        : { spreadsheetNumberFormat }),
-    }));
+    .map((column) => {
+      const { id, header, type, spreadsheetNumberFormat } = column;
+      const metadata = { id, header, ...(type ? { type } : {}) };
+      if (
+        !isSyncDirection(settings.direction) &&
+        settings.columnValues?.[id] === "formatted"
+      ) {
+        const { spreadsheetNumberFormat: _, ...formats } =
+          connectorColumnFormats(column);
+        return {
+          ...metadata,
+          ...formats,
+          ...(column.typeKey ? { typeKey: column.typeKey } : {}),
+          ...(column.options ? { options: column.options } : {}),
+          values: "formatted",
+        };
+      }
+      return {
+        ...metadata,
+        ...(spreadsheetNumberFormat ? { spreadsheetNumberFormat } : {}),
+      };
+    });
 
 /** A target field to a column: the column takes the field, whoever had it lets it go. */
 const assignTargetField = (
@@ -3666,6 +3739,24 @@ export function createConnectorFlow<TContext, TPushContext>(
   let notify = options.onChange;
   let draft: Partial<ConnectorSettings> | null = null;
   let preset = options.direction;
+  const resolveForTarget = (
+    schema: ConnectorSchema,
+    target: ConnectorTargetRef,
+    saved: Partial<ConnectorSettings> | null,
+    direction?: SyncDirection
+  ) =>
+    resolveConnectorSettings({
+      columns,
+      modes: connector.modes,
+      saved,
+      schema,
+      target,
+      directions,
+      conflictRules: connector.conflictRules,
+      preset: direction,
+      languages,
+      locale: state.locale,
+    });
   let request = 0;
   let started = false;
   // The settings as the host last stored them: renames are measured against them.
@@ -3735,18 +3826,12 @@ export function createConnectorFlow<TContext, TPushContext>(
       if (ticket !== request) {
         return;
       }
-      const settings = resolveConnectorSettings({
-        columns,
-        modes: connector.modes,
-        saved: draft,
+      const settings = resolveForTarget(
         schema,
-        target: { targetId, childId },
-        directions,
-        conflictRules: connector.conflictRules,
-        preset,
-        languages,
-        locale: state.locale,
-      });
+        { targetId, childId },
+        draft,
+        preset
+      );
       preset = undefined;
       const renames =
         stored?.targetId === targetId &&
@@ -3948,6 +4033,16 @@ export function createConnectorFlow<TContext, TPushContext>(
     });
   };
 
+  const setColumnValues = (columnId: string, values: "raw" | "formatted") => {
+    if (!state.settings) {
+      return;
+    }
+    setSettings({
+      ...state.settings,
+      columnValues: { ...state.settings.columnValues, [columnId]: values },
+    });
+  };
+
   const setTargetField = (field: string, value: string) => {
     if (!state.settings) {
       return;
@@ -3974,8 +4069,11 @@ export function createConnectorFlow<TContext, TPushContext>(
     const policyChanged =
       patch.deletePolicy !== undefined &&
       patch.deletePolicy !== state.settings.deletePolicy;
+    const settings = { ...state.settings, ...patch };
     setSettings(
-      { ...state.settings, ...patch },
+      state.schema && patch.columns && patch.columns !== state.settings.columns
+        ? resolveForTarget(state.schema, settings, settings)
+        : settings,
       policyChanged ? { confirmDeletes: false } : {}
     );
   };
@@ -4073,7 +4171,8 @@ export function createConnectorFlow<TContext, TPushContext>(
   const contextFor = (settings: ConnectorSettings) =>
     options.pushContext(
       isSyncDirection(settings.direction) ? "view" : state.scope,
-      sentColumns(columns, settings)
+      connectorColumnsToSend(columns, settings),
+      settings.locale
     );
 
   /** The current settings as sent, without validating them. */
@@ -4085,7 +4184,11 @@ export function createConnectorFlow<TContext, TPushContext>(
   };
 
   const viewContext = (settings: ConnectorSettings) =>
-    options.pushContext("view", sentColumns(columns, settings));
+    options.pushContext(
+      "view",
+      connectorColumnsToSend(columns, settings),
+      settings.locale
+    );
 
   const targetKey = () => `${state.targetId}/${state.childId ?? ""}`;
 
@@ -4532,6 +4635,7 @@ export function createConnectorFlow<TContext, TPushContext>(
     selectChild,
     resolveInput,
     setField,
+    setColumnValues,
     setTargetField,
     update,
     setScope,
@@ -4596,6 +4700,7 @@ export interface ConnectorScreenField {
 }
 
 const MAP_PREFIX = "map:";
+const VALUES_PREFIX = "values:";
 const FIELD_PREFIX = "field:";
 
 export interface ConnectorScreenOptions {
@@ -4811,24 +4916,42 @@ const pushMappingRows = (
   const mappedColumns = connectorMappedColumns(columns, settings.columns);
   const fieldNames = connectorFieldNames(connector.languages, settings.locale);
   const title = titleField(schema, settings);
-  const rows = mappedColumns.map((column, index) => {
-    const field =
-      settings.mapping.find((entry) => entry.columnId === column.id)?.field ??
-      null;
-    return {
-      id: `${MAP_PREFIX}${column.id}`,
-      heading: index === 0 ? t("mapping") : undefined,
-      label: column.header,
-      inline: true,
-      value: field ?? CONNECTOR_SKIP,
-      options: connectorFieldOptions(column, schema, field, t, {
-        mapping: settings.mapping,
-        columns: mappedColumns,
-        direction: "push",
-        newName: connectorNewFieldName(column, fieldNames),
-      }),
-    };
-  });
+  const rows = mappedColumns.flatMap(
+    (column, index): ConnectorScreenField[] => {
+      const field =
+        settings.mapping.find((entry) => entry.columnId === column.id)?.field ??
+        null;
+      const row = {
+        id: `${MAP_PREFIX}${column.id}`,
+        heading: index === 0 ? t("mapping") : undefined,
+        label: column.header,
+        inline: true,
+        value: field ?? CONNECTOR_SKIP,
+        options: connectorFieldOptions(column, schema, field, t, {
+          mapping: settings.mapping,
+          columns: mappedColumns,
+          direction: "push",
+          newName: connectorNewFieldName(column, fieldNames),
+        }),
+      };
+      if (schema.provider !== "sheets" || !field) {
+        return [row];
+      }
+      return [
+        row,
+        {
+          id: `${VALUES_PREFIX}${column.id}`,
+          label: t("fieldValues", { column: column.header }),
+          inline: true,
+          value: settings.columnValues?.[column.id] ?? "raw",
+          options: [
+            { label: t("valuesRaw"), value: "raw" },
+            { label: t("valuesFormatted"), value: "formatted" },
+          ],
+        },
+      ];
+    }
+  );
   return title ? [titleRow(title, settings, mappedColumns, t), ...rows] : rows;
 };
 
@@ -5208,6 +5331,13 @@ export function applyConnectorField(
   id: string,
   value: string
 ): Promise<void> {
+  if (id.startsWith(VALUES_PREFIX)) {
+    flow.setColumnValues(
+      id.slice(VALUES_PREFIX.length),
+      value === "formatted" ? "formatted" : "raw"
+    );
+    return Promise.resolve();
+  }
   if (id.startsWith(MAP_PREFIX)) {
     flow.setField(id.slice(MAP_PREFIX.length), value);
     return Promise.resolve();
@@ -5246,7 +5376,9 @@ const TARGET_FIELD_IDS = new Set([
 ]);
 
 const isMappingRow = (field: ConnectorScreenField) =>
-  field.id.startsWith(MAP_PREFIX) || field.id.startsWith(FIELD_PREFIX);
+  field.id.startsWith(MAP_PREFIX) ||
+  field.id.startsWith(FIELD_PREFIX) ||
+  field.id.startsWith(VALUES_PREFIX);
 
 /**
  * The screen fields as the column-mapping component takes them: target

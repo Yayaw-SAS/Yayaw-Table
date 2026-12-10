@@ -145,6 +145,71 @@ export function connectorFlowSuite(
     assert.equal(settings.keyField, "Yayaw ID");
   });
 
+  test("newly visible columns join a saved mapping while visible omissions stay skipped", () => {
+    const schema = {
+      fields: [{ name: "ID" }, { name: "Price" }],
+      allowNewFields: true,
+    };
+    const target = { targetId: "report" };
+    const saved = model.connectorSettingsToSend(
+      {
+        targetId: target.targetId,
+        mode: "upsert",
+        keyField: "ID",
+        mapping: [
+          { columnId: "name", field: "Price" },
+          { columnId: "due", field: "Due" },
+          { columnId: "status", field: null },
+          { columnId: "price", field: "Budget" },
+        ],
+      },
+      columns,
+      schema
+    );
+    const changed = [
+      ...columns.map((column) => ({ ...column, visible: true })),
+      { id: "owner", header: "Owner", visible: true },
+    ];
+    const resolved = model.resolveConnectorSettings({
+      columns: changed,
+      saved,
+      schema,
+      target,
+    });
+    assert.deepEqual(saved.mappedColumnIds, ["name", "due", "status"]);
+    assert.equal(
+      resolved.mapping.find((entry) => entry.columnId === "name")?.field,
+      "Price"
+    );
+    assert.equal(
+      resolved.mapping.find((entry) => entry.columnId === "status")?.field,
+      null
+    );
+    assert.equal(
+      resolved.mapping.find((entry) => entry.columnId === "price")?.field,
+      null
+    );
+    assert.equal(
+      resolved.mapping.find((entry) => entry.columnId === "owner")?.field,
+      "Owner"
+    );
+    const free = model.resolveConnectorSettings({
+      columns: changed,
+      saved: {
+        ...saved,
+        mapping: saved.mapping.map((entry) =>
+          entry.columnId === "name" ? { ...entry, field: "Name" } : entry
+        ),
+      },
+      schema,
+      target,
+    });
+    assert.equal(
+      free.mapping.find((entry) => entry.columnId === "price")?.field,
+      "Price"
+    );
+  });
+
   test("remembered settings apply where they still fit the target", () => {
     const schema = {
       fields: [{ name: "Name" }, { name: "Status" }, { name: "ID" }],

@@ -533,6 +533,7 @@ export function createSpreadsheetConnector(table: DemoTable) {
       ): Promise<ConnectorSchema> => {
         const sheet = await sheetOf(target);
         return {
+          provider: "sheets",
           fields: sheet.headers.map((name) => ({
             name,
             sample: sheet.rows.slice(0, 20).map((row) => row[name]),

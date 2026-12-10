@@ -1893,7 +1893,8 @@ export function DataTableAdvancedToolbar<TData>({
         ...(column.type ? { type: String(column.type) } : {}),
         ...(options ? { options } : {}),
         // Previews and conflicts show values in the column's format.
-        ...connectorColumnFormats(column),
+        ...(column.typeKey ? { typeKey: column.typeKey } : {}),
+      ...connectorColumnFormats(column),
         visible: visible.has(column.id),
       };
     });

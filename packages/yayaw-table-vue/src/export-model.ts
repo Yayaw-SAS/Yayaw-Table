@@ -268,7 +268,7 @@ const BOOLEAN_LABELS = new Map<unknown, ExportLabelKey>([
  * (time zone and clock included), yes or no, places by name, in the table
  * locale.
  */
-function formattedCell(
+export function formattedExportCell(
   value: unknown,
   column: ExportColumn,
   { locale, t }: { locale?: string; t: ExportT },
@@ -404,7 +404,7 @@ export function exportMatrix(
         }
         return native.value;
       }
-      return formattedCell(value, column, format, row);
+      return formattedExportCell(value, column, format, row);
     })
   );
   return {

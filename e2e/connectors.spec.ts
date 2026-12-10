@@ -7,6 +7,8 @@ const NAME = /^Name/;
 const STATUS = /^Status/;
 const TEAM_TRACKER = /^Team tracker/;
 const RECORD_ID = /^ID/;
+const AS_DISPLAYED = /^As displayed/;
+const NEW_DETAILS = /New field “Details”/;
 const NEW_DUE = /New field “Due”/;
 const NEW_DUE_FR = /New field “Échéance”/;
 const DUE_FR = /^Échéance/;
@@ -67,6 +69,7 @@ test("a connector maps the view's columns to a target, sends and sends again", a
   await expect(
     panel.getByRole("combobox", { name: "Match records by" })
   ).toHaveText(RECORD_ID);
+  await choose(panel, "Values for Due", "As displayed");
   await choose(panel, "Price", "Don’t send");
 
   await expect(await send(panel)).toHaveText("6 created");
@@ -83,6 +86,17 @@ test("a connector maps the view's columns to a target, sends and sends again", a
   await expect(
     panel.getByRole("combobox", { name: "Price", exact: true })
   ).toHaveText(DONT_SEND);
+  await expect(
+    panel.getByRole("combobox", { name: "Values for Due", exact: true })
+  ).toHaveText(AS_DISPLAYED);
+  await choose(panel, "Columns", "All (13)");
+  await expect(
+    panel.getByRole("combobox", { name: "Details", exact: true })
+  ).toHaveText(NEW_DETAILS);
+  await expect(
+    panel.getByRole("combobox", { name: "Price", exact: true })
+  ).toHaveText(DONT_SEND);
+  await expect(await send(panel)).toHaveText("6 updated");
 });
 
 test("a connector proposes new sheet columns in the language it writes in", async ({

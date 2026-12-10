@@ -1326,6 +1326,7 @@ export function ConnectorPanel({
     direction,
     syncEnabled,
     t: connectorLabels(locale, translate),
+    locale,
   }));
   const syncedRef = useRef(onSynced);
   syncedRef.current = onSynced;
@@ -1341,8 +1342,14 @@ export function ConnectorPanel({
       t: opened.t,
       syncEnabled: opened.syncEnabled,
       direction: opened.direction,
-      pushContext: (scope, sent) =>
-        connectorPushContext(opened.context, scope, sent, opened.selectedRows),
+      pushContext: (scope, sent, locale) =>
+        connectorPushContext(
+          opened.context,
+          scope,
+          sent,
+          opened.selectedRows,
+          locale ?? opened.locale
+        ),
       onChange: setState,
       onSynced: () => syncedRef.current?.(),
     });

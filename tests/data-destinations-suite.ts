@@ -7,9 +7,53 @@ export function dataDestinationsSuite(
   test: (name: string, body: () => void | Promise<void>) => void,
   destinations: Pick<
     typeof Destinations,
-    "dataDestinationQuery" | "groupDataDestinations" | "runDataDestination"
+    | "connectorPushContext"
+    | "dataDestinationQuery"
+    | "groupDataDestinations"
+    | "runDataDestination"
   >
 ) {
+  test("connector pushes mix formatted and raw values for view and selection", async () => {
+    const row = { id: "one", status: 1, total: 40, active: true };
+    const context: Destinations.DataDestinationContext = {
+      tableId: "table",
+      viewId: null,
+      query: destinations.dataDestinationQuery({}),
+      selectedRowIds: [row.id],
+      columns: [],
+      url: "https://example.test/",
+      loadRows: async () => [row],
+    };
+    for (const scope of ["view", "selection"] as const) {
+      const push = destinations.connectorPushContext(
+        context,
+        scope,
+        [
+          {
+            id: "status",
+            header: "Status",
+            type: "select",
+            options: [{ value: 1, label: "Open" }],
+            values: "formatted",
+          },
+          { id: "total", header: "Total", type: "number", values: "raw" },
+          {
+            id: "active",
+            header: "Active",
+            type: "boolean",
+            values: "formatted",
+          },
+        ],
+        [row],
+        "fr"
+      );
+      assert.deepEqual(await push.loadRows(), [
+        { id: "one", status: "Open", total: 40, active: "Oui" },
+      ]);
+    }
+    assert.equal(row.status, 1);
+  });
+
   test("groups destinations by kind, keeps order and skips hidden or duplicate ones", () => {
     const groups = destinations.groupDataDestinations(
       [
