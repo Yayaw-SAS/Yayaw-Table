@@ -4176,3 +4176,15 @@ unavailable count leaves the tab usable. `initialViews` can attach a count
 to a persisted view by ID. Count loaders run when the corresponding tab or
 overflow item mounts or its loader changes. Both editions are covered by
 `e2e/record-options.spec.ts`.
+
+### Spreadsheet mapping and column values
+
+Both editions remember the columns eligible when a connector mapping is saved.
+When the view gains a visible column, the shared resolver proposes a destination
+using the current schema. Existing mappings and explicitly skipped visible
+columns are preserved. Legacy settings establish this baseline on the next save.
+Spreadsheet pushes offer raw values (the default) or displayed values per
+mapped column. Both view and selection row loaders use the shared file export
+formatter for displayed values. Pull and two-way sync keep native values.
+Shared connector and destination suites cover both behaviors, and
+`e2e/connectors.spec.ts` covers the saved format selection in both editions.

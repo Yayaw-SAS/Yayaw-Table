@@ -1,5 +1,6 @@
 import { test } from "bun:test";
 import {
+  connectorPushContext,
   dataDestinationQuery,
   groupDataDestinations,
   runDataDestination,
@@ -7,6 +8,7 @@ import {
 import { dataDestinationsSuite } from "./data-destinations-suite";
 
 dataDestinationsSuite(test, {
+  connectorPushContext,
   dataDestinationQuery,
   groupDataDestinations,
   runDataDestination,

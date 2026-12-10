@@ -656,6 +656,7 @@ const connectorColumns = (): ConnectorViewColumn[] => {
       ...(column.type ? { type: String(column.type) } : {}),
       ...(options ? { options } : {}),
       // Previews and conflicts show values in the column's format.
+      ...(column.typeKey ? { typeKey: column.typeKey } : {}),
       ...connectorColumnFormats(column),
       visible: visibleIds.has(column.id),
     };

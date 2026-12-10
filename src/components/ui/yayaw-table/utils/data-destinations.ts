@@ -4,9 +4,11 @@
  * the table lists them in the settings "Data" section.
  */
 import type {
+  ConnectorColumn,
   ConnectorPushScope,
   DataDestinationConnector,
 } from "./connector-flow";
+import { exportLabels, formattedExportCell } from "./export-model";
 import type { DataDestinationSchedule } from "./schedule-model";
 import { normalizeFilterEnvelope } from "./table-contracts";
 
@@ -31,6 +33,28 @@ export interface DataDestinationColumn {
   header: string;
   /** The table column type (text, number, date, select…). */
   type?: string;
+}
+
+/** Apply the same displayed strings as a formatted export, while retaining raw fields. */
+export function connectorRowsWithValues(
+  rows: Record<string, unknown>[],
+  columns: readonly ConnectorColumn[],
+  locale?: string
+): Record<string, unknown>[] {
+  const formatted = columns.filter((column) => column.values === "formatted");
+  if (formatted.length === 0) {
+    return rows;
+  }
+  const format = { locale, t: exportLabels(locale) };
+  return rows.map((row) => ({
+    ...row,
+    ...Object.fromEntries(
+      formatted.map((column) => [
+        column.id,
+        formattedExportCell(row[column.id], column, format, row),
+      ])
+    ),
+  }));
 }
 
 export interface DataDestinationContext {
@@ -59,7 +83,9 @@ export interface DataDestinationContext {
  */
 export interface ConnectorPushContext
   extends DataDestinationContext,
-    ConnectorPushScope {}
+    ConnectorPushScope {
+  columns: ConnectorColumn[];
+}
 
 export interface DataDestinationResult {
   /** Shown once the destination succeeded. */
@@ -156,18 +182,23 @@ export function dataDestinationQuery({
 export function connectorPushContext(
   context: DataDestinationContext,
   scope: "view" | "selection",
-  columns: DataDestinationColumn[],
-  selectedRows: readonly Record<string, unknown>[]
+  columns: ConnectorColumn[],
+  selectedRows: readonly Record<string, unknown>[],
+  locale?: string
 ): ConnectorPushContext {
-  if (scope === "selection") {
-    return {
-      ...context,
-      scope,
-      columns,
-      loadRows: () => Promise.resolve([...selectedRows]),
-    };
-  }
-  return { ...context, scope, columns, selectedRowIds: [] };
+  const selection = scope === "selection";
+  return {
+    ...context,
+    scope,
+    columns,
+    selectedRowIds: selection ? context.selectedRowIds : [],
+    loadRows: async () =>
+      connectorRowsWithValues(
+        selection ? [...selectedRows] : await context.loadRows(),
+        columns,
+        locale
+      ),
+  };
 }
 
 /** Run a destination; failures become a message instead of an exception. */

@@ -78,7 +78,7 @@ const flow = createConnectorFlow({
   t,
   syncEnabled: opened.syncEnabled,
   direction: props.direction,
-  pushContext: (scope, sent) => connectorPushContext(opened.context, scope, sent, opened.selectedRows),
+  pushContext: (scope, sent, locale) => connectorPushContext(opened.context, scope, sent, opened.selectedRows, locale ?? props.locale),
   onChange: (next) => {
     state.value = next;
   },
