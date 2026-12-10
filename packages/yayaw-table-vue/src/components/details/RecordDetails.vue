@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useSlots, watch } from "vue";
-import { Clock3, History, Pencil, Trash2 } from "lucide-vue-next";
-import { TabsContent, TabsList, TabsRoot, TabsTrigger } from "reka-ui";
+import { type Component, computed, nextTick, ref, shallowRef, useSlots, watch } from "vue";
+import { Clock3, Ellipsis, History, Pencil, Trash2 } from "lucide-vue-next";
+import { DropdownMenuContent, DropdownMenuItem, DropdownMenuPortal, DropdownMenuRoot, DropdownMenuTrigger, TabsContent, TabsList, TabsRoot, TabsTrigger } from "reka-ui";
 import { deleteConfirmationMatches, deleteConfirmationValue, detailActivity, detailDate, detailEmptyAction, detailLabels, detailSuggestion, detailLayout, detailSections, detailTitle, detailValue, type DetailRecord, type RecordDetailsConfig } from "../../record-details";
 import type { ColumnDefinition } from "../../types";
 import FormDialog from "../forms/FormDialog.vue";
@@ -11,7 +11,7 @@ import RecordActivity from "./RecordActivity.vue";
 import RelatedRecords from "./RelatedRecords.vue";
 import TypedConfirmation from "./TypedConfirmation.vue";
 import "../../record-details.css";
-import type { DetailActivity, DetailRevertHandler } from "../../record-details";
+import type { DetailActivity, DetailHeaderAction, DetailRevertHandler } from "../../record-details";
 
 const props = withDefaults(defineProps<{
   editing?: boolean;
@@ -30,6 +30,23 @@ const emit = defineEmits<{ close: []; edit: [row: DetailRecord]; deleted: [row: 
 const editButton = ref<HTMLButtonElement>();
 watch(() => props.editing, async (editing, previous) => { if (previous && !editing) { await nextTick(); editButton.value?.focus(); } });
 const labels = computed(() => detailLabels(props.locale, props.config.labels));
+const actionPending = ref(false);
+const actionFailure = shallowRef<{ row: DetailRecord; message: string }>();
+const runAction = async (action: DetailHeaderAction) => {
+  const row = props.row;
+  actionPending.value = true;
+  actionFailure.value = undefined;
+  try {
+    await action.handler(row);
+  } catch (error) {
+    actionFailure.value = {
+      row,
+      message: error instanceof Error ? error.message : labels.value.headerActionError,
+    };
+  } finally {
+    actionPending.value = false;
+  }
+};
 const title = computed(() => detailTitle(props.config, props.row, labels.value.record));
 const sections = computed(() => detailSections(props.config, props.columns, props.row, labels.value.details));
 const layout = computed(() => detailLayout(props.config, props.columns, props.row, labels.value.details));
@@ -106,11 +123,30 @@ const confirmDelete = async (): Promise<void> => {
     <slot v-if="editing" name="editor" />
     <article v-else class="yayaw-detail yayaw-record-content" :aria-label="title" :aria-busy="deleting || undoPending">
       <RecordSurfaceHeader :title="title" :description="config.description?.(row)" :close-label="labels.close" :busy="confirming || deleting || undoPending" @close="emit('close')">
+        <template #trailing>
+          <DropdownMenuRoot v-if="config.headerActions?.length" :modal="false">
+            <DropdownMenuTrigger as-child>
+              <button type="button" class="yayaw-icon-button" :aria-label="labels.headerActions" :disabled="confirming || deleting || undoPending">
+                <Ellipsis :size="16" aria-hidden="true" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuPortal>
+              <DropdownMenuContent class="yayaw-column-menu" align="end" :side-offset="4">
+                <DropdownMenuItem v-for="action in config.headerActions" :key="action.id" class="yayaw-column-menu-item"
+                  :disabled="actionPending" :class="{ 'yayaw-detail-action-danger': action.variant === 'destructive' }" @select="runAction(action)">
+                  <component v-if="action.icon" :is="action.icon as Component" :size="16" aria-hidden="true" />
+                  {{ action.label }}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenuPortal>
+          </DropdownMenuRoot>
+        </template>
         <div class="yayaw-detail-actions">
           <button v-if="canEdit" ref="editButton" type="button" class="yayaw-button yayaw-button-outline" :disabled="confirming || deleting || undoPending" @click="emit('edit', row)"><Pencil :size="15" aria-hidden="true" />{{ labels.edit }}</button>
           <button v-if="onPlanning" type="button" class="yayaw-button" @click="onPlanning(row)">{{ locale?.startsWith('fr') ? 'Planification' : 'Planning' }}</button>
           <button v-if="canDelete && onDelete" ref="deletionTrigger" type="button" class="yayaw-button yayaw-detail-delete" :disabled="confirming || deleting || undoPending" @click="requestDelete"><Trash2 :size="15" aria-hidden="true" />{{ labels.delete }}</button>
         </div>
+        <p v-if="actionFailure?.row === row" class="yayaw-detail-action-error" role="alert">{{ actionFailure.message }}</p>
       </RecordSurfaceHeader>
       <div v-if="updated" class="yayaw-detail-meta"><Clock3 :size="14" aria-hidden="true" /><span>{{ labels.updated }} <time :datetime="updated instanceof Date ? updated.toISOString() : updated">{{ detailDate(updated, locale, true) }}</time><template v-if="updatedBy"> · {{ labels.by }} <strong>{{ updatedBy }}</strong></template></span></div>
       <TabsRoot default-value="details" :unmount-on-hide="false" class="yayaw-detail-tabs yayaw-record-content">

@@ -326,6 +326,8 @@ export interface ColumnDefinition {
    * Records without a value there keep a single line.
    */
   subtitleColumn?: string;
+  /** Color of the second line for this record; defaults to muted. */
+  subtitleTone?: (row: Record<string, unknown>) => import("../utils/record-cell").RecordSubtitleTone | undefined;
   /**
    * Additional props for the column
    */

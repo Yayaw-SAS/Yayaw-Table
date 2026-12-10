@@ -2,7 +2,7 @@
 
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { Tabs } from "@base-ui/react/tabs";
-import { Clock3, History, Pencil, Trash2 } from "lucide-react";
+import { Clock3, Ellipsis, History, Pencil, Trash2 } from "lucide-react";
 import {
   isValidElement,
   type ReactNode,
@@ -12,11 +12,18 @@ import {
   useState,
 } from "react";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import type { ColumnDefinition } from "../../config/helpers";
 import {
   type DetailActivity,
   type DetailCustomSection,
   type DetailField,
+  type DetailHeaderAction,
   type DetailLabels,
   type DetailRecord,
   type DetailRevertHandler,
@@ -113,6 +120,26 @@ function DetailHeader({
 }) {
   const updated = config.updatedAt?.(row);
   const updatedBy = config.updatedBy?.(row);
+  const [actionPending, setActionPending] = useState(false);
+  const [actionFailure, setActionFailure] = useState<{
+    row: DetailRecord;
+    message: string;
+  }>();
+  const runAction = async (action: DetailHeaderAction) => {
+    setActionPending(true);
+    setActionFailure(undefined);
+    try {
+      await action.handler(row);
+    } catch (error) {
+      setActionFailure({
+        row,
+        message:
+          error instanceof Error ? error.message : labels.headerActionError,
+      });
+    } finally {
+      setActionPending(false);
+    }
+  };
   return (
     <>
       <RecordSurfaceHeader
@@ -121,6 +148,38 @@ function DetailHeader({
         description={config.description?.(row)}
         onClose={onClose}
         title={title}
+        trailing={
+          config.headerActions?.length ? (
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    aria-label={labels.headerActions}
+                    disabled={busy}
+                    size="icon-sm"
+                    type="button"
+                    variant="ghost"
+                  >
+                    <Ellipsis aria-hidden="true" size={16} />
+                  </Button>
+                }
+              />
+              <DropdownMenuContent align="end">
+                {config.headerActions.map((action) => (
+                  <DropdownMenuItem
+                    disabled={actionPending}
+                    key={action.id}
+                    onClick={() => runAction(action)}
+                    variant={action.variant}
+                  >
+                    {asReactNode(action.icon)}
+                    {action.label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null
+        }
       >
         <div className="yayaw-detail-actions">
           {onPlanning && (
@@ -157,6 +216,11 @@ function DetailHeader({
             </Button>
           ) : null}
         </div>
+        {actionFailure?.row === row ? (
+          <p className="yayaw-detail-action-error" role="alert">
+            {actionFailure.message}
+          </p>
+        ) : null}
       </RecordSurfaceHeader>
       {updated ? (
         <div className="yayaw-detail-meta">

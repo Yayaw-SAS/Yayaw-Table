@@ -257,6 +257,10 @@ export interface ColumnDefinition<TData extends TableRecord = TableRecord> {
    * Records without a value there keep a single line.
    */
   subtitleColumn?: string;
+  /** Color of the second line for this record; defaults to muted. */
+  subtitleTone?: (
+    row: TData
+  ) => import("./record-cell").RecordSubtitleTone | undefined;
 }
 
 export interface TableColumnsConfig<TData extends TableRecord = TableRecord> {
@@ -965,6 +969,8 @@ export interface TableViewConfig extends GenericModeViewConfigs {
 }
 
 export interface TableView {
+  /** Optional badge for this saved view. The loader runs when its tab or menu item mounts. */
+  count?: number | (() => Promise<number>);
   /** Host-resolved edit permission. Omission preserves the existing non-system behavior. */
   canEdit?: boolean;
   /** Host-resolved delete permission, independent from edit and personal favorites. */

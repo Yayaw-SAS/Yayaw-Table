@@ -120,6 +120,7 @@ export {
 export type {
   DetailActivity,
   DetailField,
+  DetailHeaderAction,
   DetailPresentation,
   DetailRevertHandler,
   DetailSection,

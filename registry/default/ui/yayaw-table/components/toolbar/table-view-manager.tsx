@@ -797,6 +797,7 @@ function ManagerViewTabs({
   onSelectView,
   savedViews,
   settings,
+  initialViews,
   t,
 }: {
   activeId: string | null;
@@ -810,11 +811,13 @@ function ManagerViewTabs({
   savedViews: TableView[];
   /** No tabs when undefined. */
   settings?: { maxVisible: number };
+  initialViews: TableView[];
   t: ReturnType<typeof useTranslations>["t"];
 }) {
   if (!settings) {
     return null;
   }
+  const counts = new Map(initialViews.map((view) => [view.id, view.count]));
   return (
     <TableViewTabs
       activeId={activeId}
@@ -846,6 +849,7 @@ function ManagerViewTabs({
         id: view.id,
         name: view.name,
         displayMode: view.config.displayMode ?? defaultMode,
+        count: counts.get(view.id) ?? view.count,
       }))}
     />
   );
@@ -1585,6 +1589,7 @@ export function DataTableViewManager({
           }
           dirty={isActiveViewDirty}
           disabled={isMutating}
+          initialViews={initialViews}
           onCreate={openSaveDialog}
           onSelectDefault={handleSelectDefaultView}
           onSelectView={handleSelectView}

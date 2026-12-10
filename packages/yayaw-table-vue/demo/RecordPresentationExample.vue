@@ -2,17 +2,19 @@
 import { Archive } from "lucide-vue-next";
 import { computed, ref } from "vue";
 import { DataTable, defineTableConfig, type RecordPresentation, type TableActions, type TableRecord } from "../src";
-import { presentationActionAppearance, presentationColumns, presentationDetails, presentationForm, presentationGallery, presentationRows } from "../../../examples/record-presentation";
+import { presentationActionAppearance, presentationColumns, presentationDetails, presentationForm, presentationGallery, presentationRows, recordOptionColumns, recordOptionViews } from "../../../examples/record-presentation";
 import { createRecordActivity } from "../../../examples/record-activity";
 const params = new URLSearchParams(window.location.search);
 const customActions = params.get("actions") === "custom";
+const recordOptions = params.has("recordOptions");
+const lastAction = ref("");
 const desktop = ref<RecordPresentation>((params.get("desktop") as RecordPresentation) || "drawer");
 const mobile = ref<RecordPresentation>((params.get("mobile") as RecordPresentation) || "drawer");
 const rows = ref<TableRecord[]>(structuredClone(presentationRows));
 const config = computed(() => defineTableConfig({
   id: "record-presentation", presentation: { desktop: desktop.value, mobile: mobile.value },
-  columns: { definitions: presentationColumns, order: presentationColumns.map(column => column.id), visible: ["name", "category", "status", "price", "active"], mandatory: [] },
-  table: { syncUrl: false, gallery: presentationGallery, coloredTags: false, filterBarColumns: ["category"], showFilterBar: true, defaultDisplayMode: "gallery", rowClickMode: "activate", displayModes: ["table", "gallery", "kanban"], kanban: { groupBy: "status" },
+  columns: { definitions: recordOptions ? recordOptionColumns : presentationColumns, order: presentationColumns.map(column => column.id), visible: ["name", "category", "status", "price", "active"], mandatory: [] },
+  table: { syncUrl: false, gallery: presentationGallery, coloredTags: false, filterBarColumns: ["category"], showFilterBar: true, defaultDisplayMode: "gallery", rowClickMode: "activate", displayModes: ["table", "gallery", "kanban", "list"], ...(recordOptions ? { viewTabs: true } : {}), kanban: { groupBy: "status" },
     ...(customActions ? {
       ...presentationActionAppearance,
       rowActionAppearance: {
@@ -28,7 +30,15 @@ const config = computed(() => defineTableConfig({
 }));
 const activity = createRecordActivity(presentationRows, next => { rows.value = next; });
 const actions: TableActions = activity;
-const details = { ...presentationDetails, history: activity.history, labels: { deleteDescription: "Move this demo record to the trash. Ctrl/Cmd+Z restores it." } };
+const details = { ...presentationDetails,
+  headerActions: recordOptions ? [{
+    id: "archive-preview",
+    label: "Preview archive",
+    variant: "destructive" as const,
+    icon: Archive,
+    handler: (row: TableRecord) => { lastAction.value = `Archive preview for ${String(row.name)}`; },
+  }] : undefined,
+  history: activity.history, labels: { deleteDescription: "Move this demo record to the trash. Ctrl/Cmd+Z restores it." } };
 </script>
 <template>
   <main class="record-example">
@@ -37,7 +47,8 @@ const details = { ...presentationDetails, history: activity.history, labels: { d
       <label>Desktop <select v-model="desktop" aria-label="Desktop presentation"><option value="drawer">Drawer</option><option value="modal">Modal</option><option value="inline">Inline</option></select></label>
       <label>Mobile <select v-model="mobile" aria-label="Mobile presentation"><option value="drawer">Drawer</option><option value="modal">Modal</option><option value="inline">Inline</option></select></label>
     </div>
-    <DataTable :table-type="config.id" :config="config" :data="rows" :get-form-config="() => presentationForm" :get-table-actions="() => actions" :details="details" :on-revert-activity="activity.revert" :on-redo-activity="activity.redo" :translations="{ deleteRowDescription: details.labels.deleteDescription }" />
+    <output v-if="recordOptions">{{ lastAction }}</output>
+    <DataTable :initial-views="recordOptions ? recordOptionViews : undefined" :initial-views-loaded="recordOptions" :table-type="config.id" :config="config" :data="rows" :get-form-config="() => presentationForm" :get-table-actions="() => actions" :details="details" :on-revert-activity="activity.revert" :on-redo-activity="activity.redo" :translations="{ deleteRowDescription: details.labels.deleteDescription }" />
   </main>
 </template>
 <style scoped>

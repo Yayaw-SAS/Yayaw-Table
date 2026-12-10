@@ -1,6 +1,7 @@
 "use client";
 
 import { Ellipsis, Plus } from "lucide-react";
+import { useEffect, useState } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/src/components/ui/button";
 import type { TableDisplayMode } from "../../types/display-types";
 import { TableTooltip } from "../../utils/table-tooltip";
-import { splitViewTabs } from "../../utils/view-tabs";
+import { loadViewTabCount, splitViewTabs } from "../../utils/view-tabs";
 import { DISPLAY_MODE_ICONS } from "./table-display-mode-switcher";
 
 export interface ViewTabItem {
@@ -19,6 +20,7 @@ export interface ViewTabItem {
   id: string | null;
   name: string;
   displayMode: TableDisplayMode;
+  count?: import("../../types/view-types").TableView["count"];
 }
 
 interface TableViewTabsProps {
@@ -33,6 +35,41 @@ interface TableViewTabsProps {
   onCreate: () => void;
   onSelect: (id: string | null) => void;
   views: ViewTabItem[];
+}
+
+function ViewCount({ count }: { count: ViewTabItem["count"] }) {
+  const [loaded, setLoaded] = useState<{
+    loader: () => Promise<number>;
+    value: number | undefined;
+  }>();
+  useEffect(() => {
+    if (typeof count !== "function") {
+      return;
+    }
+    let active = true;
+    const load = async () => {
+      const value = await loadViewTabCount(count);
+      if (active) {
+        setLoaded({ loader: count, value });
+      }
+    };
+    load();
+    return () => {
+      active = false;
+    };
+  }, [count]);
+
+  let value: number | undefined;
+  if (typeof count === "number") {
+    value = count;
+  } else if (loaded?.loader === count) {
+    value = loaded?.value;
+  }
+  return Number.isFinite(value) ? (
+    <span className="shrink-0 rounded-full bg-muted px-1.5 text-muted-foreground text-xs tabular-nums" data-view-count="">
+      {value}
+    </span>
+  ) : null;
 }
 
 function ViewTab({
@@ -70,6 +107,7 @@ function ViewTab({
     >
       <Icon aria-hidden="true" className="size-4 shrink-0" />
       <span className="truncate">{tab.name}</span>
+      <ViewCount count={tab.count} />
       {active && dirty ? (
         <output
           aria-label={modifiedLabel}
@@ -149,6 +187,7 @@ export function TableViewTabs({
                 >
                   <Icon aria-hidden="true" className="size-4" />
                   <span className="truncate">{view.name}</span>
+                  <ViewCount count={view.count} />
                 </DropdownMenuItem>
               );
             })}

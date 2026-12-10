@@ -12,12 +12,14 @@ import type { TableDisplayMode } from "../../types";
 import { splitViewTabs } from "../../view-tabs";
 import { displayModeIcons } from "./display-mode-icons";
 import TableTooltip from "./TableTooltip.vue";
+import ViewCount from "./ViewCount.vue";
 
 export interface ViewTabItem {
   /** `null` for the table's default view. */
   id: string | null;
   name: string;
   displayMode: TableDisplayMode;
+  count?: import("../../types").TableView["count"];
 }
 
 const props = defineProps<{
@@ -59,6 +61,7 @@ const tabs = computed(() => [props.defaultTab, ...split.value.visible]);
       >
         <component :is="displayModeIcons[tab.displayMode]" :size="16" aria-hidden="true" />
         <span class="yayaw-view-name">{{ tab.name }}</span>
+        <ViewCount :count="tab.count" />
         <output v-if="(tab.id || null) === activeId && dirty" class="yayaw-view-dirty" :aria-label="labels.modified" />
       </button>
     </div>
@@ -81,6 +84,7 @@ const tabs = computed(() => [props.defaultTab, ...split.value.visible]);
           >
             <component :is="displayModeIcons[view.displayMode]" :size="16" aria-hidden="true" />
             <span class="yayaw-view-name">{{ view.name }}</span>
+            <ViewCount :count="view.count" />
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenuPortal>

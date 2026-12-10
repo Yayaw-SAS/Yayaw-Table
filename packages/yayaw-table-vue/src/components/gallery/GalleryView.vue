@@ -19,6 +19,8 @@ import type {
 import { useCardRows } from "../../composables/use-card-rows";
 import { emptyGroupLabel, fieldText, groupValueKey } from "../../table-contracts";
 import TableCheckbox from "../controls/TableCheckbox.vue";
+import { resolveRecordCell } from "../../record-cell";
+import RecordCellFrame from "../table/RecordCellFrame.vue";
 import CellRenderer from "../table/CellRenderer.vue";
 import RowActions from "../table/RowActions.vue";
 import InitialsAvatar from "../controls/InitialsAvatar.vue";
@@ -28,6 +30,7 @@ const { context, translate, limits, hasPropertyLimits, columns, titleColumn, pro
 const rows = useCardRows();
 const column = (id: string): ColumnDefinition | undefined =>
   columns.value.find((item) => item.id === id);
+const titleDefinition = computed(() => column(titleColumn.value) ?? { id: titleColumn.value, header: titleColumn.value });
 const value = (row: TableRecord, id: string): unknown =>
   column(id)?.accessorFn
     ? column(id)?.accessorFn?.(row)
@@ -154,7 +157,7 @@ const CustomContent = defineComponent({ props: { node: { type: null as unknown a
             <span v-if="context.config.table.enableRowSelection" class="yayaw-card-select" @click.capture="checkboxShift = $event.shiftKey" @click.stop><TableCheckbox :label="translate('selectRow', 'Select') + ' ' + titleText(row)" :model-value="Boolean(context.selection.value[context.getRowId(row)])" :disabled="context.config.table.canSelectRow?.(row) === false" @update:model-value="toggleSelection(row, $event, checkboxShift); checkboxShift = false" /></span>
           </div>
           <div class="yayaw-gallery-body">
-            <div class="yayaw-card-header"><strong>{{ displayCellValue(value(row, titleColumn), column(titleColumn) ?? { id: titleColumn, header: titleColumn }, context.locale) }}</strong><RowActions :row="row" /></div>
+            <div class="yayaw-card-header"><strong><RecordCellFrame :record="resolveRecordCell(titleDefinition, row, value(row, titleColumn))">{{ displayCellValue(value(row, titleColumn), titleDefinition, context.locale, row) }}</RecordCellFrame></strong><RowActions :row="row" /></div>
             <CustomContent v-if="context.config.table.gallery?.renderProperties" :node="context.config.table.gallery.renderProperties(mediaContext(row))" />
             <dl v-else class="yayaw-card-properties" :class="{ labeled: showLabels }">
               <template v-for="id in cardProperties" :key="id"><dt v-if="showLabels">{{ column(id)?.header ?? id }}</dt><dd :data-type="column(id)?.type"><CellRenderer :value="value(row, id)" :row="row" :column="column(id) ?? { id, header: id }" /></dd></template>

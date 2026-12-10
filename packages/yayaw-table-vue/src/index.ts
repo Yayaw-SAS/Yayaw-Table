@@ -175,6 +175,7 @@ export type {
   DetailActivity,
   DetailCustomSection,
   DetailField,
+  DetailHeaderAction,
   DetailPresentation,
   DetailRelatedAction,
   DetailRelatedActionEvent,

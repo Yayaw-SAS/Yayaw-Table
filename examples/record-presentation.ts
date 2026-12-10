@@ -81,6 +81,42 @@ export const presentationColumns = [
   { id: "description", header: "Description", type: "text" as const },
 ];
 
+export const recordOptionColumns = presentationColumns.map((column) =>
+  column.id === "name"
+    ? {
+        ...column,
+        subtitleColumn: "status",
+        subtitleTone: (row: Record<string, unknown>) =>
+          row.status === "Draft" ? ("warning" as const) : undefined,
+      }
+    : column
+);
+
+export const recordOptionViews = [
+  {
+    id: "table-count",
+    name: "Table counts",
+    count: 0,
+    config: { displayMode: "table" as const },
+  },
+  {
+    id: "list-count",
+    name: "List counts",
+    count: () => Promise.resolve(3),
+    config: { displayMode: "list" as const },
+  },
+  {
+    id: "gallery-count",
+    name: "Gallery counts",
+    count: () => Promise.reject(new Error("Count unavailable")),
+    config: { displayMode: "gallery" as const },
+  },
+].map((view) => ({
+  ...view,
+  createdById: "demo",
+  tableId: "record-presentation",
+}));
+
 const rule = (id: string, when: FormRule["when"], then: FormRule["then"]) => ({
   id,
   when,
