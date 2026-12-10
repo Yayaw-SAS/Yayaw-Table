@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.51.0
+
+### Minor Changes
+
+- 122d991: Add per-row record subtitle tones, record detail header actions, and optional saved-view count badges to React and Vue.
+- e5b6e0f: Include newly visible columns in saved connector mappings and choose raw or displayed values per column in spreadsheet pushes.
+
 ## 3.50.0
 
 ### Minor Changes
