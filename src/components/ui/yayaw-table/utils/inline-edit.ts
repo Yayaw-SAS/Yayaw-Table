@@ -784,7 +784,8 @@ export function inlineCreateOption<TContext>(
   | ((label: string, signal: AbortSignal) => Promise<FieldCreateOption>)
   | undefined {
   const onCreate = create?.onCreate;
-  if (!(create && onCreate) || createPermission(create, context) !== "allowed") {
+  const allowed = createPermission(create, context) === "allowed";
+  if (!(create && onCreate && allowed)) {
     return;
   }
   return async (label, signal) =>
