@@ -9,6 +9,15 @@ import type { FieldTranslate } from "../field-kit";
 const FIELD_TYPE_LABELS = {
   "types.amount": { en: "Amount", fr: "Montant" },
   "types.currency": { en: "Currency", fr: "Devise" },
+  "types.pickCurrency": { en: "Pick a currency", fr: "Choisissez une devise" },
+  "types.invalidCurrency": {
+    en: "Currency not allowed: {currency}",
+    fr: "Devise non autorisée : {currency}",
+  },
+  "types.percentRange": {
+    en: "A percentage is between 0 and 100",
+    fr: "Un pourcentage est compris entre 0 et 100",
+  },
   "types.unit": { en: "Unit", fr: "Unité" },
   "types.value": { en: "Value", fr: "Valeur" },
   "types.min": { en: "Minimum", fr: "Minimum" },
@@ -34,6 +43,10 @@ const FIELD_TYPE_LABELS = {
   "types.pickRange": { en: "Pick the dates", fr: "Choisir les dates" },
   "types.date": { en: "Date", fr: "Date" },
   "types.time": { en: "Time", fr: "Heure" },
+  "types.invalidTime": {
+    en: "Enter a time such as 14:30",
+    fr: "Saisissez une heure comme 14:30",
+  },
   "types.timeZone": { en: "Time zone", fr: "Fuseau horaire" },
   "types.searchTimeZone": {
     en: "Search a time zone",

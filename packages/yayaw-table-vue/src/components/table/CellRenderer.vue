@@ -26,7 +26,7 @@ import ImageCell from "./ImageCell.vue";
 import { resolveRecordCell } from "../../record-cell";
 import FieldTypeInlinePanel from "../../field-kit/types/FieldTypeInlinePanel.vue";
 import FieldTypeValue from "../../field-kit/types/FieldTypeValue.vue";
-import { type FieldKitEditorId, fieldKitEditor } from "../../field-types/registry";
+import { type FieldKitEditorId, fieldKitEditor, isFieldType, validateFieldType } from "../../field-types/registry";
 import RecordCellFrame from "./RecordCellFrame.vue";
 import TableTooltip from "../toolbar/TableTooltip.vue";
 import { avatarInitials, avatarNameOf, avatarStack, resolveAvatarConfig } from "../../initials-avatar";
@@ -323,6 +323,17 @@ const parseDraft = (): unknown => {
       return draft.value;
     }
     return draft.value.trim() ? JSON.parse(draft.value) : null;
+  }
+  const kit = kitEditor.value;
+  if (kit && isFieldType(kit)) {
+    // A field type is checked with its options (bounds, currencies…) in the table's language.
+    const problem = validateFieldType(kit, draft.value, formField.value?.typeOptions ?? props.column.typeOptions, {
+      locale: context.locale,
+      translate: translationLookup(context.translations.value),
+      row: props.row,
+    });
+    if (problem) throw new Error(problem);
+    return draft.value ?? null;
   }
   const issue = dataTypeValueError(editor.value, draft.value);
   if (issue) throw new Error(issue);

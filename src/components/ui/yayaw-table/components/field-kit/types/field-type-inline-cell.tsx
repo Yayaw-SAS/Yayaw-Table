@@ -73,8 +73,15 @@ export function FieldTypeInlineCell({
     setOpen(false);
     trigger.current?.focus();
   };
+  const panel = useRef<HTMLDivElement>(null);
   const commit = async () => {
     if (saving) {
+      return;
+    }
+    // Text that does not read as a value yet (an amount out of bounds, a day
+    // that does not exist) stays in the panel, focused, instead of being dropped.
+    if (panel.current?.querySelector('[data-slot="field-type-part-error"]')) {
+      panel.current.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
       return;
     }
     const problem = isFieldType(editor)
@@ -150,7 +157,7 @@ export function FieldTypeInlineCell({
         </PopoverTrigger>
         <PopoverContent align="start" className="w-[min(28rem,calc(100vw-2rem))] min-w-72 gap-3" collisionPadding={8}>
           {/* biome-ignore lint/a11y/noStaticElementInteractions: Enter saves from any control of the panel. */}
-          <div className="flex flex-col gap-3" data-field-type-panel={editor} onKeyDown={onKeyDown}>
+          <div className="flex flex-col gap-3" data-field-type-panel={editor} onKeyDown={onKeyDown} ref={panel}>
             <p className="font-medium text-sm">{label}</p>
             <FieldTypeEditor
               choices={choices}

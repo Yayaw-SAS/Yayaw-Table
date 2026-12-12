@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { PopoverAnchor, PopoverContent, PopoverPortal, PopoverRoot } from "reka-ui";
-import { useId } from "vue";
+import { useId, useTemplateRef } from "vue";
 import { useLayerTarget, useLayerZIndex } from "../../composables/use-layer";
 import type {
   FieldKitEditorId,
@@ -42,6 +42,20 @@ const t = useFieldTypeLabel();
 const layerTarget = useLayerTarget();
 const zIndex = useLayerZIndex("popover");
 const errorId = `yayaw-type-cell-${useId()}-error`;
+const body = useTemplateRef<HTMLElement>("body");
+/**
+ * Saves unless a part still holds text that does not read as a value
+ * (an amount out of bounds, a day that does not exist): that text stays
+ * in the panel, focused, instead of being dropped.
+ */
+const commit = (): void => {
+  const typing = body.value?.querySelector('[data-slot="field-type-part-error"]');
+  if (typing) {
+    body.value?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    return;
+  }
+  emit("commit");
+};
 const MULTILINE = new Set<FieldKitEditorId>([
   "richText",
   "templateText",
@@ -58,7 +72,7 @@ const onOutside = (event: Event): void => {
   if (target?.closest?.("[data-reka-popper-content-wrapper]")) {
     return;
   }
-  emit("commit");
+  commit();
 };
 const onKeydown = (event: KeyboardEvent): void => {
   if (event.key !== "Enter" || event.defaultPrevented) {
@@ -74,7 +88,7 @@ const onKeydown = (event: KeyboardEvent): void => {
     return;
   }
   event.preventDefault();
-  emit("commit");
+  commit();
 };
 </script>
 
@@ -93,7 +107,7 @@ const onKeydown = (event: KeyboardEvent): void => {
         @escape-key-down.prevent="emit('cancel')"
         @interact-outside="onOutside"
       >
-        <div class="yayaw-field-type" :data-field-type-panel="editor" @keydown="onKeydown">
+        <div ref="body" class="yayaw-field-type" :data-field-type-panel="editor" @keydown="onKeydown">
           <p class="yayaw-field-type-panel-title">{{ label }}</p>
           <FieldTypeEditor
             :editor="editor"
@@ -117,7 +131,7 @@ const onKeydown = (event: KeyboardEvent): void => {
             <span class="yayaw-help">{{ t("types.editHint") }}</span>
             <span class="yayaw-field-type-row">
               <button type="button" class="yayaw-button yayaw-button-ghost" @click="emit('cancel')">{{ t("types.cancel") }}</button>
-              <button type="button" class="yayaw-button" data-field-type-save="" :disabled="pending" @click="emit('commit')">{{ t("types.done") }}</button>
+              <button type="button" class="yayaw-button" data-field-type-save="" :disabled="pending" @click="commit">{{ t("types.done") }}</button>
             </span>
           </div>
         </div>

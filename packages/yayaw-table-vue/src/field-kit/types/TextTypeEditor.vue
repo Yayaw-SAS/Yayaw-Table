@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import { Braces, Plus, Trash2 } from "lucide-vue-next";
-import { computed, nextTick, ref, useId, useTemplateRef, watch } from "vue";
+import {
+  computed,
+  nextTick,
+  ref,
+  toRaw,
+  useId,
+  useTemplateRef,
+  watch,
+} from "vue";
 import {
   insertAtCursor,
   KEY_VALUE_KINDS,
@@ -157,7 +165,9 @@ const entryText = (entry: KeyValueEntry): string =>
 
 watch(
   () => props.value,
-  (value) => {
+  (next) => {
+    // A parent's reactive copy of what was emitted is the same value.
+    const value = toRaw(next);
     if (props.type === "pastedList" && !Object.is(value, lastList)) {
       lastList = value;
       pasted.value = listText(value);

@@ -136,7 +136,7 @@ export function DateRangeEditor(props: FieldTypeEditorBaseProps) {
         </Popover>
       </fieldset>
       {typing ? (
-        <p className="text-destructive text-xs" id={errorId}>
+        <p className="text-destructive text-xs" data-slot="field-type-part-error" id={errorId}>
           {typing}
         </p>
       ) : null}

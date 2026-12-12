@@ -419,13 +419,13 @@ const money: FieldTypeDefinition = {
       return;
     }
     if (moneyStoresCurrency(options) && !currency) {
-      return context.label("types.currency");
+      return context.label("types.pickCurrency");
     }
     const allowed = typeChoices(options.currencies).map(
       (choice) => choice.value
     );
     if (currency && allowed.length && !allowed.includes(currency)) {
-      return context.label("types.currency");
+      return context.label("types.invalidCurrency", { currency });
     }
     return boundsProblem(amount, options, context);
   },
@@ -582,7 +582,7 @@ const priceOrPercent: FieldTypeDefinition = {
       return;
     }
     if (parts.kind === "percent" && (parts.value < 0 || parts.value > 100)) {
-      return context.label("types.kindPercent").concat(" : 0 – 100");
+      return context.label("types.percentRange");
     }
     return parts.kind === "amount"
       ? boundsProblem(parts.value, options, context)
@@ -751,14 +751,14 @@ const time: FieldTypeDefinition = {
     }
     return typeof value === "string" && parseClockTime(value)
       ? undefined
-      : context.label("types.time");
+      : context.label("types.invalidTime");
   },
   toRaw: (value) => (isBlank(value) ? null : String(value)),
   fromText(text, _options, context) {
     const result = timeFormat(context.locale)?.parse(text);
     return result?.ok
       ? { ok: true, value: result.value ?? null }
-      : { ok: false, message: context.label("types.time") };
+      : { ok: false, message: context.label("types.invalidTime") };
   },
   filterValue: (value) => value,
 };
@@ -1385,7 +1385,13 @@ export function importFieldTypeValue(
       context
     );
   }
-  return DEFINITIONS[type].fromText(text, options, resolve(context));
+  const result = DEFINITIONS[type].fromText(text, options, resolve(context));
+  if (!result.ok) {
+    return result;
+  }
+  // An imported value meets the same checks as a typed one (min ≤ max…).
+  const problem = validateFieldType(type, result.value, options, context);
+  return problem ? { ok: false, message: problem } : result;
 }
 
 /** The scalar the filters compare for a value of the type. */

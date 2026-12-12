@@ -265,7 +265,7 @@ const textOf = (next: unknown): string | undefined =>
           </PopoverPortal>
         </PopoverRoot>
       </fieldset>
-      <p v-if="typing" :id="`${baseId}-typing`" class="yayaw-field-error">{{ typing }}</p>
+      <p v-if="typing" :id="`${baseId}-typing`" class="yayaw-field-error" data-slot="field-type-part-error">{{ typing }}</p>
     </template>
     <TimeZonePicker
       v-else-if="type === 'timeZone'"
