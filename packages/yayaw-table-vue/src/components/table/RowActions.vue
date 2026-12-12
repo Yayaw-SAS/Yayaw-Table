@@ -302,7 +302,8 @@ const confirmDelete = async (): Promise<void> => {
       :locale="context.locale"
       :words="askWords"
       :run="runAsked"
-      @close="asking = undefined; trigger?.focus()"
+      :return-focus="trigger"
+      @close="asking = undefined"
     />
   </div>
 </template>

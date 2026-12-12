@@ -230,3 +230,38 @@ it("confirms a row action, or asks its parameters, before running it", async () 
   await flushPromises();
   expect(move).toHaveBeenCalledWith(rows[0], { folder: "Alpha archive" });
 });
+
+it("traps the row action dialog, closes it on Escape and returns the focus to the menu", async () => {
+  const archive = vi.fn();
+  const wrapper = mountTable({
+    rowActions: [
+      {
+        label: "Archive",
+        onClick: archive,
+        confirm: { description: "The record leaves the active list." },
+      },
+    ],
+    data: rows.slice(0, 1),
+  });
+  const trigger = wrapper.get('[aria-label="Open actions menu"]');
+  (trigger.element as HTMLElement).focus();
+  await trigger.trigger("keydown", { key: "Enter" });
+  await flushPromises();
+  await body()
+    .findAll('[role="menuitem"]')
+    .find((entry) => entry.text().includes("Archive"))
+    ?.trigger("keydown", { key: "Enter" });
+  await flushPromises();
+  const surface = new DOMWrapper(
+    dialog().element.closest<HTMLElement>('[role="dialog"]') as HTMLElement
+  );
+  expect(surface.attributes("aria-labelledby")).toBeTruthy();
+  expect(surface.element.contains(document.activeElement)).toBe(true);
+  expect(document.activeElement?.hasAttribute("data-action-run")).toBe(true);
+  await surface.trigger("keydown", { key: "Escape" });
+  await flushPromises();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(dialog().exists()).toBe(false);
+  expect(archive).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(trigger.element);
+});

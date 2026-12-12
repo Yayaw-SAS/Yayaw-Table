@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from "vue";
+import { computed, nextTick, ref } from "vue";
 import { CircleAlert, CircleCheck } from "lucide-vue-next";
 import { type BulkPrecheck, type BulkRowResult, fillBulkWords } from "../../bulk-operations";
 import { type BulkWords, revealBulkRow } from "../../bulk-words";
 import { cloneFormValue, initialFormValues, validateForm } from "../../form-runtime";
 import type { FormConfig, FormFieldContext, FormFieldDefinition, TableRecord } from "../../types";
 import DynamicField from "../forms/DynamicField.vue";
+import FormDialog from "../forms/FormDialog.vue";
+import RecordSurfaceHeader from "../forms/RecordSurfaceHeader.vue";
 import BulkResultList from "./BulkResultList.vue";
 
 /** What a run answers: per-row results to list, an error to show, or nothing (done). */
@@ -31,6 +33,8 @@ const props = defineProps<{
   words: BulkWords;
   run: (params: TableRecord | undefined, only?: string[]) => Promise<ActionRunOutcome | undefined>;
   onShowRow?: (id: string) => void;
+  /** Where the focus returns on close (the trigger that opened the dialog). */
+  returnFocus?: HTMLElement;
 }>();
 const emit = defineEmits<{ close: [] }>();
 
@@ -97,22 +101,18 @@ const close = (): void => {
 };
 const surface = ref<HTMLElement>();
 // Focus moves into the dialog: the first parameter, else the run button.
-onMounted(async () => {
+const focusFirst = async (event: Event): Promise<void> => {
+  event.preventDefault();
   await nextTick();
   surface.value?.querySelector<HTMLElement>("[data-action-params] input, [data-action-params] textarea, [data-action-params] button, [data-action-run]")?.focus();
-});
+};
 </script>
 
 <template>
-  <Teleport to="body">
-  <div class="yayaw-dialog-backdrop" @mousedown.self="close" @keydown.esc="close">
-    <section ref="surface" class="yayaw-form-surface yayaw-confirm-surface" data-presentation="modal" data-action-dialog="" role="dialog" aria-modal="true" :aria-label="title">
-      <header class="yayaw-form-header">
-        <div>
-          <h3>{{ title }}</h3>
-          <p v-if="description ?? params?.description">{{ description ?? params?.description }}</p>
-        </div>
-      </header>
+  <!-- The shared dialog foundation: focus trap, layer stack, Escape and focus return. -->
+  <FormDialog :open="true" :title="title" presentation="modal" width="min(520px, 94vw)" headerless :busy="busy" :return-focus="returnFocus" :close-label="words.close" @close="close" @open-auto-focus="focusFirst">
+    <div ref="surface" class="yayaw-action-run-dialog" data-action-dialog="">
+      <RecordSurfaceHeader :title="title" :description="description ?? params?.description" :busy="busy" :close-label="words.close" @close="close" />
       <form class="yayaw-action-run" novalidate @submit.prevent="submit">
         <BulkResultList v-if="results" :results="results" :labels="labels" :words="words" :busy="busy" retry :on-show-row="onShowRow ?? revealBulkRow" @retry="execute(lastParams, failedIds)" />
         <template v-else>
@@ -136,7 +136,6 @@ onMounted(async () => {
           <button v-if="!results" type="submit" class="yayaw-button" :class="{ 'yayaw-button-danger': destructive }" data-action-run="" :disabled="busy || blockedAll">{{ busy ? words.saving : runLabel }}</button>
         </footer>
       </form>
-    </section>
-  </div>
-  </Teleport>
+    </div>
+  </FormDialog>
 </template>

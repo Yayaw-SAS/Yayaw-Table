@@ -7983,6 +7983,11 @@
   overflow: auto;
   color: var(--yayaw-muted-foreground);
 }
+.yayaw-action-run-dialog {
+  display: grid;
+  min-height: 0;
+  overflow: auto;
+}
 .yayaw-action-run {
   display: grid;
   gap: 12px;
