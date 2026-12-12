@@ -89,13 +89,13 @@ async function setup(
     );
     await settle();
   });
-  await waitFor(() => container.querySelector('[role="combobox"]') !== null);
+  await waitFor(() => document.querySelector('[role="combobox"]') !== null);
 }
 const choices = () => [
   ...document.querySelectorAll<HTMLElement>('[role="option"]'),
 ];
 const search = () =>
-  required(container.querySelector<HTMLInputElement>('[role="combobox"]'));
+  required(document.querySelector<HTMLInputElement>('[role="combobox"]'));
 async function fill(value: string) {
   await act(async () => {
     required(
@@ -204,7 +204,7 @@ it("adds server results to an inline multi-select and keeps their labels", async
   );
   await fill("strat");
   await clickOption("Strategies Newsletter");
-  expect(container.textContent).toContain("Strategies Newsletter");
+  expect(document.body.textContent).toContain("Strategies Newsletter");
   expect(writes).toEqual([]);
   await act(async () => {
     const outside = required(
@@ -237,7 +237,7 @@ it("adds the highlighted result with Enter and saves the inline multi-select", a
     "Strategies Newsletter"
   );
   expect(writes).toEqual([[1, 42]]);
-  expect(container.querySelector('[role="combobox"]')).toBeNull();
+  expect(document.querySelector('[role="combobox"]')).toBeNull();
 });
 
 it("shows a failed server search in the list and keeps the editor open", async () => {
@@ -259,7 +259,7 @@ it("shows a failed server search in the list and keeps the editor open", async (
   expect(required(document.querySelector('[role="alert"]')).textContent).toBe(
     "Search unavailable"
   );
-  expect(container.querySelector('[role="combobox"]')).not.toBeNull();
+  expect(document.querySelector('[role="combobox"]')).not.toBeNull();
   expect(writes).toEqual([]);
 });
 
@@ -321,9 +321,9 @@ it("creates an option from an inline multi-select search and adds it to the sele
   await clickOption('Create "Rumble"');
   expect(created).toEqual(["Rumble"]);
   await waitFor(
-    () => container.textContent?.includes("Rumble Weekly") === true
+    () => document.body.textContent?.includes("Rumble Weekly") === true
   );
-  expect(container.textContent).toContain("Rumble Weekly");
+  expect(document.body.textContent).toContain("Rumble Weekly");
   await leaveEditor();
   expect(writes).toEqual([[1, 77]]);
 });
@@ -359,7 +359,7 @@ it("waits for a highlighted creation before saving the inline multi-select", asy
     await settle();
   });
   expect(writes).toEqual([[1, 77]]);
-  expect(container.querySelector('[role="combobox"]')).toBeNull();
+  expect(document.querySelector('[role="combobox"]')).toBeNull();
 });
 
 it("keeps the multi-select editor while an option is created outside it", async () => {
@@ -392,7 +392,7 @@ it("keeps the multi-select editor while an option is created outside it", async 
     await settle();
   });
   await waitFor(
-    () => container.textContent?.includes("Rumble Weekly") === true
+    () => document.body.textContent?.includes("Rumble Weekly") === true
   );
   await leaveEditor();
   expect(writes).toEqual([[1, 77]]);
@@ -444,7 +444,7 @@ it("offers no creation for an existing label and shows a failed creation", async
   expect(required(document.querySelector('[role="alert"]')).textContent).toBe(
     "Creation refused"
   );
-  expect(container.querySelector('[role="combobox"]')).not.toBeNull();
+  expect(document.querySelector('[role="combobox"]')).not.toBeNull();
   expect(writes).toEqual([]);
 });
 

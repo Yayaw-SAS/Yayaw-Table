@@ -1,4 +1,5 @@
 import {
+  DOMWrapper,
   enableAutoUnmount,
   flushPromises,
   mount,
@@ -209,7 +210,10 @@ it("edits a date and time cell inline and saves an ISO instant", async () => {
   await wrapper.trigger("click");
   await flushPromises();
   // The cell types its date and time as the form does (field kit).
-  const input = wrapper.get<HTMLInputElement>("input[data-inline-formatted]");
+  // The editor opens in a panel teleported to the page.
+  const input = new DOMWrapper(document.body).get<HTMLInputElement>(
+    "input[data-inline-formatted]"
+  );
   expect(input.element.value).toBe("10/14/2026 09:30");
   await input.setValue("10/14/2026 11:00");
   await input.trigger("blur");

@@ -2,21 +2,62 @@
 
 import { useRef, useState } from "react";
 import { DataTable } from "../src/components/ui/yayaw-table/components/data-table";
-import { defineTableConfig } from "../src/components/ui/yayaw-table/config/helpers";
+import {
+  defineTableConfig,
+  type InlineCustomEditorProps,
+} from "../src/components/ui/yayaw-table/config/helpers";
 import type { TableActions } from "../src/components/ui/yayaw-table/providers/table-provider";
-import { dataTypeColumns, dataTypeRow } from "./data-types";
+import { dataTypeColumns, dataTypeRows } from "./data-types";
+
+const RATINGS = [1, 2, 3, 4, 5];
+
+/** A custom type edited in the cell's panel with the column's own editor. */
+function RatingEditor({
+  value,
+  label,
+  onChange,
+  onCommit,
+}: InlineCustomEditorProps) {
+  return (
+    <fieldset className="flex gap-1 border-0 p-0">
+      <legend className="sr-only">{label}</legend>
+      {RATINGS.map((rating) => (
+        <button
+          aria-pressed={value === rating}
+          className="rounded-md border px-2 py-1 text-sm aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+          key={rating}
+          onClick={() => {
+            onChange(rating);
+            onCommit(rating);
+          }}
+          type="button"
+        >
+          {"★".repeat(rating)}
+        </button>
+      ))}
+    </fieldset>
+  );
+}
+
+const columns = [
+  ...dataTypeColumns,
+  {
+    id: "rating",
+    header: "Rating (custom editor)",
+    type: "number" as const,
+    inlineEdit: { enabled: true, component: RatingEditor },
+  },
+];
 
 const config = defineTableConfig({
   id: "data-types",
   columns: {
-    definitions: dataTypeColumns,
-    visible: dataTypeColumns.map((column) => column.id),
-    order: dataTypeColumns.map((column) => column.id),
+    definitions: columns,
+    visible: columns.map((column) => column.id),
+    order: columns.map((column) => column.id),
     mandatory: [],
   },
   table: {
-    enableAutoPageSize: true,
-    defaultAutoPageSize: true,
     allowInlineEdit: true,
     inlineEdit: { enabled: true },
     allowCreate: true,
@@ -35,9 +76,9 @@ const config = defineTableConfig({
 
 /** Mount inside the application's NuqsAdapter. No form catalogue is needed. */
 export function DataTypesExample() {
-  const [rows, setRows] = useState<Record<string, unknown>[]>([
-    { ...dataTypeRow },
-  ]);
+  const [rows, setRows] = useState<Record<string, unknown>[]>(() =>
+    dataTypeRows.map((row, index) => ({ ...row, rating: index + 2 }))
+  );
   const current = useRef(rows);
   current.current = rows;
   const actions: TableActions = {
@@ -71,7 +112,9 @@ export function DataTypesExample() {
         initialRowCount={rows.length}
         tableType="data-types"
       />
-      <pre>{JSON.stringify(rows, null, 2)}</pre>
+      <figure aria-label="Saved typed values">
+        <pre>{JSON.stringify(rows, null, 2)}</pre>
+      </figure>
     </section>
   );
 }

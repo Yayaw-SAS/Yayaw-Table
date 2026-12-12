@@ -10,7 +10,8 @@ import FormDialog from "../src/components/forms/FormDialog.vue";
 import TableSelect from "../src/components/controls/TableSelect.vue";
 import "vue-sonner/style.css";
 import { productFormBlocks } from "../../../examples/form-layout";
-import { dataTypeColumns, dataTypeRow } from "../../../examples/data-types";
+import { dataTypeColumns, dataTypeRows } from "../../../examples/data-types";
+import RatingEditor from "./RatingEditor.vue";
 import { z } from "zod";
 import {
   DataTable,
@@ -37,6 +38,8 @@ interface Product extends TableRecord {
 
 const recordExample = new URLSearchParams(window.location.search).get("example") === "records";
 const ganttExample = new URLSearchParams(window.location.search).get("example") === "gantt";
+// `?example=data-types` shows only the typed table, to try inline editing of each type.
+const dataTypesExample = new URLSearchParams(window.location.search).get("example") === "data-types";
 const seed: Product[] = Array.from({ length: 34 }, (_, index) => ({
   id: `product-${index + 1}`,
   name: `Product ${index + 1}`,
@@ -323,9 +326,11 @@ const activateProduct = (row: TableRecord): void => {
   activity.value = `Activated: ${String(row.name ?? row.id)}`;
 };
 // This table deliberately has no form catalogue: column types generate every standard editor.
-const typeRows = ref<TableRecord[]>([{ ...dataTypeRow }]);
+const typeRows = ref<TableRecord[]>(dataTypeRows.map((row, index) => ({ ...row, rating: index + 2 })));
+// A custom type edited in the cell with the column's own editor.
+const typeColumns = [...dataTypeColumns, { id: "rating", header: "Rating (custom editor)", type: "number" as const, inlineEdit: { enabled: true, component: RatingEditor } }];
 const typesConfig = defineTableConfig({
-  id: "data-types", columns: { definitions: dataTypeColumns, visible: dataTypeColumns.map(column => column.id), order: dataTypeColumns.map(column => column.id), mandatory: [] },
+  id: "data-types", columns: { definitions: typeColumns, visible: typeColumns.map(column => column.id), order: typeColumns.map(column => column.id), mandatory: [] },
   table: { allowInlineEdit: true, inlineEdit: { enabled: true }, allowCreate: true, allowEdit: true, syncUrl: false },
   translations: { namespace: "data-types", keys: { title: "Declare each type once", description: "Cells, inline editing, filters and generated forms share the same declaration." } },
 });
@@ -340,6 +345,10 @@ const typesActions: TableActions = {
   <ServerKanbanExample v-if="serverExample" />
   <RecordPresentationExample v-else-if="recordExample" />
   <main v-else-if="ganttExample" class="demo-shell"><GanttExample /></main>
+  <main v-else-if="dataTypesExample" class="demo-shell">
+    <DataTable table-type="data-types" :config="typesConfig" :data="typeRows" :get-table-actions="() => typesActions" locale="en" />
+    <pre aria-label="Saved typed values">{{ JSON.stringify(typeRows, null, 2) }}</pre>
+  </main>
   <main v-else class="demo-shell">
     <header class="demo-header">
       <p class="demo-eyebrow">YaYaw Table · Vue 3</p>

@@ -1,0 +1,51 @@
+import { test } from "vitest";
+import { inlineEditSuite } from "../../../tests/inline-edit-suite";
+import {
+  createInlineUndoStack,
+  INLINE_PANEL_MIN_WIDTH,
+  INLINE_UNDO_MS,
+  inlineBatchChanges,
+  inlineBatchHeadline,
+  inlineCellKeyAction,
+  inlineEditorKeyAction,
+  inlineEditorUsesPanel,
+  inlineLabel,
+  inlineValuesEqual,
+  isInlineUndoKey,
+  parseBooleanText,
+  parseClipboardColumn,
+  parseInlineText,
+  resolveInlineEditBehavior,
+  summarizeInlineBatch,
+  withPrimaryFirst,
+} from "./inline-edit";
+import {
+  applyInlineBatch,
+  planInlineFill,
+  planInlinePaste,
+  revertInlineBatch,
+} from "./inline-grid";
+
+inlineEditSuite(test, {
+  applyInlineBatch,
+  createInlineUndoStack,
+  INLINE_PANEL_MIN_WIDTH,
+  INLINE_UNDO_MS,
+  inlineBatchChanges,
+  inlineBatchHeadline,
+  inlineCellKeyAction,
+  inlineEditorKeyAction,
+  inlineEditorUsesPanel,
+  inlineLabel,
+  inlineValuesEqual,
+  isInlineUndoKey,
+  parseBooleanText,
+  parseClipboardColumn,
+  parseInlineText,
+  planInlineFill,
+  planInlinePaste,
+  resolveInlineEditBehavior,
+  revertInlineBatch,
+  summarizeInlineBatch,
+  withPrimaryFirst,
+});

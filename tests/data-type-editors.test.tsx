@@ -27,7 +27,8 @@ for (const [type, value, selector] of [
   ["code", "const a = 1;", "textarea"],
   // Numbers and dates are typed in the column's format (field kit).
   ["number", -12.5, 'input[data-field-kind="number"]'],
-  ["boolean", false, '[role="switch"]'],
+  // A boolean flips and saves on the click: no editor opens.
+  ["boolean", false, ""],
   ["date", new Date(2026, 8, 8), 'input[data-field-kind="date"]'],
   ["url", "https://example.com", 'input[type="url"]'],
   ["image", "https://example.com/image.png", 'input[type="url"]'],
@@ -44,6 +45,7 @@ for (const [type, value, selector] of [
     const client = new QueryClient();
     clients.push(client);
     const row = { id: "one", kind: "url", value };
+    const committed: unknown[] = [];
     const column = {
       id: "value",
       header: "Value",
@@ -72,7 +74,10 @@ for (const [type, value, selector] of [
               <DataTypeCell column={column} row={row} value={value} />
             }
             inlineConfig={inlineConfig}
-            onCommit={async () => ({ success: true })}
+            onCommit={(next) => {
+              committed.push(next);
+              return Promise.resolve({ success: true });
+            }}
             rowData={row}
           />
         </TableProvider>
@@ -89,16 +94,21 @@ for (const [type, value, selector] of [
         .querySelector("button")
         ?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     );
-    expect(container.querySelector(selector)).toBeTruthy();
+    if (type === "boolean") {
+      expect(committed).toEqual([true]);
+      return;
+    }
+    // The editor opens in the panel anchored to the cell (portalled to the page).
+    expect(document.querySelector(selector)).toBeTruthy();
     if (type === "date") {
       // The table's language writes the date (en: month first).
-      expect(container.querySelector<HTMLInputElement>(selector)?.value).toBe(
+      expect(document.querySelector<HTMLInputElement>(selector)?.value).toBe(
         "09/08/2026"
       );
     }
     if (type === "json") {
       expect(
-        container.querySelector<HTMLTextAreaElement>(selector)?.value
+        document.querySelector<HTMLTextAreaElement>(selector)?.value
       ).toContain('"active": false');
     }
   });

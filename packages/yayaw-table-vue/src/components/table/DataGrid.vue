@@ -18,7 +18,10 @@ import {
   type Updater,
   useYayawTable,
 } from "../../tanstack";
-import { ArrowDown, ArrowUp, ChartGantt, GripVertical } from "lucide-vue-next";
+import { ArrowDown, ArrowUp, ChartGantt, GripVertical, Lock } from "lucide-vue-next";
+import { inlineLabel } from "../../inline-edit";
+import { translationLookup } from "../../field-kit";
+import { resolveDataType as resolveColumnDataType, TABLE_DATA_TYPES as COLUMN_DATA_TYPES } from "../../table-contracts";
 import { type CSSProperties, computed, h, ref, watch, onBeforeUnmount } from "vue";
 import { useTableContext } from "../../context";
 import { applyTableQuery, calculateColumn } from "../../core";
@@ -30,11 +33,37 @@ import type {
   TableRecord,
 } from "../../types";
 import CellRenderer from "./CellRenderer.vue";
+
 import CalculationMenu from "./CalculationMenu.vue";
 import ColumnMenu from "./ColumnMenu.vue";
 import RowActions from "./RowActions.vue";
 
 const context = useTableContext();
+/** Whether a column edits in place, as its cells decide before row permissions. */
+const inlineColumnEditable = (id: string): boolean => {
+  const definition = context.config.columns.definitions.find((column) => column.id === id);
+  if (!definition || definition.inlineEdit === false) return false;
+  const inline = typeof definition.inlineEdit === "object" ? definition.inlineEdit : { enabled: definition.inlineEdit };
+  if (inline.readonly || (definition.accessorFn && !inline.formField)) return false;
+  if (!(inline.enabled ?? context.config.table.inlineEdit?.enabled)) return false;
+  return (
+    Boolean(inline.component) ||
+    (Boolean(inline.editor) && inline.editor !== "auto") ||
+    definition.type === "dynamicType" ||
+    COLUMN_DATA_TYPES[resolveColumnDataType(definition.type)].inline !== null
+  );
+};
+// In a table that edits in place, a lock tells which columns do not.
+const inlineReadOnlyLabel = computed(() =>
+  context.config.table.allowInlineEdit &&
+  context.config.table.allowEdit !== false &&
+  context.actions.value?.update &&
+  context.config.columns.definitions.some((column) => !["select", "actions"].includes(column.id) && inlineColumnEditable(column.id))
+    ? inlineLabel("inline.read_only", context.locale, translationLookup(context.translations.value))
+    : undefined
+);
+const showsInlineLock = (id: string): boolean =>
+  Boolean(inlineReadOnlyLabel.value) && !["select", "actions"].includes(id) && !inlineColumnEditable(id);
 // The task dialog edits dates, parents and dependencies: a read-only planning gets no button to open it.
 const planningEditable = computed(() => {
   const config = context.planning?.config;
@@ -879,6 +908,14 @@ const pinnedStyle = (column: Column<TableRecord>): CSSProperties => {
                 </button>
                 <!-- An empty header renders no node: hydration would take the next fragment for its own. -->
                 <FlexRender v-else-if="!header.isPlaceholder && header.column.columnDef.header !== ''" :render="header.column.columnDef.header" :props="header.getContext()" />
+                <span
+                  v-if="!header.isPlaceholder && showsInlineLock(header.column.id)"
+                  class="yayaw-header-lock"
+                  data-inline-locked=""
+                  role="img"
+                  :aria-label="inlineReadOnlyLabel"
+                  :title="inlineReadOnlyLabel"
+                ><Lock :size="12" aria-hidden="true" /></span>
                 <ColumnMenu v-if="!header.isPlaceholder" :column="header.column" />
                 <div
                   v-if="header.column.getCanResize()"

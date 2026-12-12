@@ -13,6 +13,8 @@ export { default as RecordDetails } from "./components/details/RecordDetails.vue
 export { default as CatalogueForm } from "./components/forms/CatalogueForm.vue";
 export { default as GalleryView } from "./components/gallery/GalleryView.vue";
 export { default as KanbanView } from "./components/kanban/KanbanView.vue";
+// Inline editing: the panel editor outside a table, its contract and grid helpers.
+export { default as InlineEditField } from "./components/table/InlineEditField.vue";
 export {
   default as DataTable,
   default as YayawDataTable,
@@ -176,6 +178,26 @@ export {
   avatarInitials,
   initialsAvatar,
 } from "./initials-avatar";
+export {
+  createInlineUndoStack,
+  INLINE_PANEL_MIN_WIDTH,
+  type InlineBatchItem,
+  type InlineEditBehavior,
+  type InlineLabelKey,
+  inlineCellKeyAction,
+  inlineEditorKeyAction,
+  inlineLabel,
+  parseClipboardColumn,
+  parseInlineText,
+  resolveInlineEditBehavior,
+  summarizeInlineBatch,
+} from "./inline-edit";
+export {
+  adjacentInlineCell,
+  type InlineCellHandle,
+  planInlineFill,
+  planInlinePaste,
+} from "./inline-grid";
 export {
   arrangeKanbanLanes,
   type KanbanLaneSettings,

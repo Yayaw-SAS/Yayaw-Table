@@ -359,6 +359,36 @@ export {
   useFieldEditor,
   useFieldLabel,
 } from "./components/field-kit/use-field-editor";
+// Inline editing: the panel editor outside a table, its contract and grid helpers.
+export {
+  InlineEditField,
+  type InlineEditFieldProps,
+  type InlineEditFieldSaveResult,
+} from "./components/cells/inline-edit-field";
+export type { InlineCustomEditorProps } from "./config/helpers";
+export {
+  createInlineUndoStack,
+  INLINE_PANEL_MIN_WIDTH,
+  type InlineBatchItem,
+  type InlineEditBehavior,
+  type InlineEditHint,
+  type InlineEditSaveMode,
+  type InlineEditSurface,
+  type InlineLabelKey,
+  inlineCellKeyAction,
+  inlineEditorKeyAction,
+  inlineLabel,
+  parseClipboardColumn,
+  parseInlineText,
+  resolveInlineEditBehavior,
+  summarizeInlineBatch,
+} from "./utils/inline-edit";
+export {
+  adjacentInlineCell,
+  type InlineCellHandle,
+  planInlineFill,
+  planInlinePaste,
+} from "./utils/inline-grid";
 // Location columns and the Map mode: shared helpers a host can use on its server.
 export {
   boundsContain,

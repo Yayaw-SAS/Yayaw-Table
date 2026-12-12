@@ -108,6 +108,8 @@ for (const file of [
   "field-kit.ts",
   "form-experience.ts",
   "form-experience.css",
+  "inline-edit.ts",
+  "inline-grid.ts",
 ]) {
   await copyFile(
     new URL(`../src/components/ui/yayaw-table/utils/${file}`, import.meta.url),
