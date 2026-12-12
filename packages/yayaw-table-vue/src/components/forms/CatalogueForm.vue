@@ -3,14 +3,6 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useTableContext } from "../../context";
 import { resolveFormBlocks } from "../../form-layout";
 import {
-  bulkCompletion,
-  bulkFieldEditable,
-  bulkRuleContext,
-  bulkFormConfig,
-  bulkFormValues,
-  validateBulkDraft,
-} from "../../bulk-form";
-import {
   cloneFormValue,
   formSubmissionValues,
   initialFormValues,
@@ -30,7 +22,6 @@ import DynamicField from "./DynamicField.vue";
 import FormDialog from "./FormDialog.vue";
 import FormBlocks from "./FormBlocks.vue";
 import FormActivityTabs from "./FormActivityTabs.vue";
-import { bulkEditorMessages } from "../../bulk-editor";
 import { type FieldLabelKey, fieldLabel, translationLookup } from "../../field-kit";
 import { detailActivity, detailLabels, type DetailField, type DetailType } from "../../record-details";
 import {
@@ -80,22 +71,11 @@ const values = ref<TableRecord>({});
 const initial = ref<TableRecord>({});
 const errors = ref<Record<string, string>>({});
 const touched = ref<Record<string, boolean>>({});
-const applied = ref<string[]>([]);
-const isBulk = computed(() => Boolean(context.form.value.bulk));
 const label = (key: string, fallback: string): string =>
   String(context.translations.value[key] ?? fallback);
 /** A field kit label in the table's language (host translations first). */
 const kitLabel = (key: FieldLabelKey): string =>
   fieldLabel(key, context.locale, translationLookup(context.translations.value));
-const messages = computed(() => {
-  const defaults = bulkEditorMessages(context.locale);
-  for (const key of Object.keys(defaults) as (keyof typeof defaults)[]) {
-    const translated = context.translations.value[`bulk.editor.${key}`];
-    if (typeof translated === "string") defaults[key] = translated;
-  }
-  return defaults;
-});
-const bulkCount = computed(() => context.form.value.bulk?.ids.length ?? 0);
 const submitting = ref(false);
 watch(submitting, busy => emit("busy", busy));
 onBeforeUnmount(() => emit("busy", false));
@@ -112,7 +92,7 @@ const formType = computed(
     context.config.id
 );
 const generatedFields = (): FormFieldDefinition[] => {
-  const fields = generateDataTypeFields(context.config.columns.definitions, { ...context.form.value.row, ...values.value }, context.form.value.bulk?.rows) as FormFieldDefinition[];
+  const fields = generateDataTypeFields(context.config.columns.definitions, { ...context.form.value.row, ...values.value }) as FormFieldDefinition[];
   // A column's group titles the section of its field.
   const groups = new Map(context.config.columns.definitions.map((column) => [column.id, column.group]));
   return fields.map((field) => (field.section || !groups.get(field.name) ? field : { ...field, section: groups.get(field.name) }));
@@ -124,13 +104,6 @@ const setFieldValue = (name: string, value: unknown): void => {
   if (touched.value[name]) void touchField(name);
 };
 const formContext = computed<FormFieldContext>(() => ({
-  bulkEdit: context.form.value.bulk
-    ? {
-        ids: context.form.value.bulk.ids,
-        rows: context.form.value.bulk.rows,
-        fields: applied.value,
-      }
-    : undefined,
   formType: formType.value,
   initialData: initial.value,
   locale: context.locale,
@@ -155,9 +128,7 @@ const config = computed<FormConfig>(() => {
   return translateFormConfig({ ...selected, blocks: selected.blocks ?? context.config.form?.blocks });
 });
 const title = computed(() =>
-  isBulk.value
-    ? (bulkCount.value === 1 ? messages.value.titleOne : messages.value.titleMany).replace("{count}", String(bulkCount.value))
-    : typeof config.value.title === "function"
+  typeof config.value.title === "function"
     ? config.value.title(context.form.value.mode, context.form.value.row)
     : config.value.title ??
       String(
@@ -166,20 +137,15 @@ const title = computed(() =>
         ]
       )
 );
-// The rules of the form (declared ones only in bulk, where mixed values never match).
-const ruledContext = computed<FormFieldContext>(() =>
-  isBulk.value
-    ? bulkRuleContext(config.value, formContext.value)
-    : withFormRules(config.value, formContext.value)
-);
-// Bulk editing owns a flat list of explicitly added properties.
-const blocks = computed(() => !isBulk.value && config.value.blocks
+// The rules of the form. Bulk drafts open in BulkEditor.vue, never here.
+const ruledContext = computed<FormFieldContext>(() => withFormRules(config.value, formContext.value));
+const blocks = computed(() => config.value.blocks
   ? resolveFormBlocks(config.value.blocks, config.value.fields.map(field => field.name))
   : undefined);
 // An edited record shows its activity next to its fields when the host keeps one (record details' activity or history).
 const activityConfig = computed(() => {
   const details = context.recordDetails?.value;
-  return !isBulk.value && context.form.value.mode === "edit" && (details?.activity || details?.history) ? details : undefined;
+  return context.form.value.mode === "edit" && (details?.activity || details?.history) ? details : undefined;
 });
 const activity = computed(() => activityConfig.value && context.form.value.row ? detailActivity(activityConfig.value, context.form.value.row) : []);
 const activityLabels = computed(() => detailLabels(context.locale, activityConfig.value?.labels));
@@ -200,44 +166,15 @@ const reverted = async (): Promise<void> => {
 const fieldFor = (name: string): FormFieldDefinition =>
   (shownFields.value.find((field) => field.name === name) ??
     config.value.fields.find((field) => field.name === name))!;
-const submissionConfig = (): FormConfig =>
-  isBulk.value ? bulkFormConfig(config.value, ruledContext.value) : config.value;
-const bulkConfig = computed(() => bulkFormConfig(config.value, ruledContext.value));
-const bulkDraft = ref<{ valid: boolean; clearValues: TableRecord }>({ valid: false, clearValues: {} });
-watch([bulkConfig, ruledContext], async (_next, _previous, onCleanup) => {
-  if (!isBulk.value) return;
-  let cancelled = false;
-  onCleanup(() => { cancelled = true; });
-  bulkDraft.value = { ...bulkDraft.value, valid: false };
-  try {
-    const next = await validateBulkDraft(bulkConfig.value, ruledContext.value);
-    if (!cancelled) bulkDraft.value = next;
-  } catch {
-    if (!cancelled) bulkDraft.value = { valid: false, clearValues: {} };
-  }
-}, { immediate: true });
-const submissionValues = (current: FormConfig): TableRecord =>
-  isBulk.value
-    ? bulkFormValues(current, values.value)
-    : cloneFormValue(values.value);
-const bulkCanSave = (fields: FormFieldDefinition[]): boolean => {
-  const bulk = context.form.value.bulk;
-  if (!bulk) return true;
-  return context.config.table.allowBulkEdit &&
-    bulk.rows.every(row => context.config.table.canEditRow?.(row) !== false) &&
-    fields.every(field => {
-      const latest = config.value.fields.find(candidate => candidate.name === field.name);
-      return Boolean(latest && bulkFieldEditable(latest, ruledContext.value));
-    });
-};
+const submissionConfig = (): FormConfig => config.value;
+const submissionValues = (): TableRecord => cloneFormValue(values.value);
 const closeNow = (): void => {
   if (!submitting.value)
     context.form.value = { ...context.form.value, open: false };
 };
 // Escape, the close button and outside clicks keep unsaved changes behind the discard guard.
 const close = (): void => {
-  if (isBulk.value) closeNow();
-  else session.requestClose();
+  session.requestClose();
 };
 const touchField = async (name: string): Promise<void> => {
   touched.value[name] = true;
@@ -246,7 +183,7 @@ const touchField = async (name: string): Promise<void> => {
     const current = submissionConfig();
     const result = await validateForm(
       current,
-      submissionValues(current),
+      submissionValues(),
       ruledContext.value
     );
     if (version !== validationVersion) return;
@@ -261,16 +198,14 @@ const touchField = async (name: string): Promise<void> => {
         cause instanceof Error ? cause.message : String(cause);
   }
 };
-// The record form's experience (not bulk editing): session, sections, steps, markers and Revert.
+// The record form's experience: session, sections, steps, markers and Revert.
 const { ux } = useFormUx();
 const submitted = ref(false);
 const prefilled = ref<Record<string, string>>({});
 const formRoot = ref<HTMLElement>();
 const summary = ref<{ focus: () => void }>();
-const shownFields = computed<FormFieldDefinition[]>(() =>
-  isBulk.value
-    ? config.value.fields
-    : (prepareExperienceFields(config.value.fields, values.value, context.locale) as FormFieldDefinition[])
+const shownFields = computed<FormFieldDefinition[]>(
+  () => prepareExperienceFields(config.value.fields, values.value, context.locale) as FormFieldDefinition[]
 );
 const sectionShapes = computed(() =>
   layoutFormSections(
@@ -305,7 +240,7 @@ const session = useFormSession({
       mode: context.form.value.mode === "create" ? "create" : "update",
       rowId: context.form.value.row ? context.getRowId(context.form.value.row) : undefined,
     }),
-  active: () => context.form.value.open && !isBulk.value,
+  active: () => context.form.value.open,
   busy: () => submitting.value,
   close: closeNow,
   savePatch: () => {
@@ -442,7 +377,7 @@ let prefillRequest: AbortController | undefined;
 watch(
   () => config.value.fields.filter((field) => field.afterChange).map((field) => values.value[field.name]),
   async (next, previous) => {
-    if (isBulk.value || loading.value || !previous) return;
+    if (loading.value || !previous) return;
     const changedField = config.value.fields
       .filter((field) => field.afterChange)
       .find((_field, index) => JSON.stringify(next[index]) !== JSON.stringify(previous[index]));
@@ -472,14 +407,13 @@ const initialize = async (): Promise<void> => {
   validationVersion += 1;
   errors.value = {};
   touched.value = {};
-  applied.value = [];
   loadError.value = undefined;
   const selected = context.form.value;
   values.value = initialFormValues(config.value, selected.row ?? selected.initial, formContext.value);
   initial.value = cloneFormValue(values.value);
-  loading.value = !selected.bulk && Boolean(config.value.loadInitialValues);
+  loading.value = Boolean(config.value.loadInitialValues);
   try {
-    if (!selected.bulk && config.value.loadInitialValues) {
+    if (config.value.loadInitialValues) {
       const loaded = await config.value.loadInitialValues(
         selected.row,
         formContext.value,
@@ -500,7 +434,7 @@ const initialize = async (): Promise<void> => {
       loading.value = false;
       submitted.value = false;
       prefilled.value = {};
-      if (!selected.bulk) session.start();
+      session.start();
     }
   }
 };
@@ -528,14 +462,12 @@ const submitShortcut = (event: KeyboardEvent): void => {
 
 const submit = async (): Promise<void> => {
   if (submitting.value || loading.value || loadError.value) return;
-  if (!isBulk.value) {
-    // A wizard moves on until its last step; an unchanged or locked form does not save.
-    if (!session.lastStep.value) {
-      await session.nextStep();
-      return;
-    }
-    if (session.footer.value.primaryDisabled || session.uncertain.value !== undefined || session.autoMode.value) return;
+  // A wizard moves on until its last step; an unchanged or locked form does not save.
+  if (!session.lastStep.value) {
+    await session.nextStep();
+    return;
   }
+  if (session.footer.value.primaryDisabled || session.uncertain.value !== undefined || session.autoMode.value) return;
   submitting.value = true;
   validationVersion += 1;
   const selected = context.form.value;
@@ -545,29 +477,15 @@ const submit = async (): Promise<void> => {
     values: cloneFormValue(values.value),
   };
   try {
-    if (!bulkCanSave(currentConfig.fields)) {
-      errors.value.form = label(
-        "bulkEditDenied",
-        "These rows can no longer be edited."
-      );
-      return;
-    }
-    if (selected.bulk && !currentConfig.fields.length) {
-      errors.value.form = label(
-        "bulkChooseFields",
-        "Choose at least one field to apply."
-      );
-      return;
-    }
     const validated = await validateForm(
       currentConfig,
-      submissionValues(currentConfig),
+      submissionValues(),
       currentContext
     );
     if (context.form.value !== selected) return;
     errors.value = validated.errors;
     if (Object.keys(validated.errors).length) {
-      if (!selected.bulk) await revealErrors();
+      await revealErrors();
       return;
     }
     const prepared = formSubmissionValues(
@@ -580,23 +498,9 @@ const submit = async (): Promise<void> => {
       ? await currentConfig.transform(prepared, currentContext)
       : prepared;
     if (context.form.value !== selected) return;
-    if (!bulkCanSave(currentConfig.fields)) {
-      errors.value.form = label(
-        "bulkEditDenied",
-        "These rows can no longer be edited."
-      );
-      return;
-    }
     // Sub-objects saved apart leave the record's payload and are saved by their own handler.
-    const split = selected.bulk
-      ? { main: payload, separate: [] }
-      : splitSeparateSaves(payload, currentConfig.fields, new Set(session.changed.value.length ? session.changed.value : Object.keys(payload)));
-    const result = selected.bulk
-      ? await context.actions.value?.bulkUpdate?.(
-          [...selected.bulk.ids],
-          payload
-        )
-      : selected.mode === "create"
+    const split = splitSeparateSaves(payload, currentConfig.fields, new Set(session.changed.value.length ? session.changed.value : Object.keys(payload)));
+    const result = selected.mode === "create"
       ? await context.actions.value?.create?.(split.main)
       : await context.actions.value?.update?.(
           context.getRowId(selected.row ?? {}),
@@ -604,19 +508,7 @@ const submit = async (): Promise<void> => {
           { row: { ...selected.row } }
         );
     if (context.form.value !== selected) return;
-    let completed: string[] = [];
-    if (selected.bulk && result) {
-      const bulk = selected.bulk;
-      const progress = bulkCompletion(bulk.ids, result);
-      completed = progress.completed;
-      bulk.completed(completed);
-      // Keep the draft but retry only failed targets after partial completion.
-      bulk.rows = bulk.rows.filter((_row, index) =>
-        progress.remaining.includes(bulk.ids[index] ?? "")
-      );
-      bulk.ids = progress.remaining;
-    }
-    if (!selected.bulk && (result as { uncertain?: boolean } | undefined)?.uncertain) {
+    if ((result as { uncertain?: boolean } | undefined)?.uncertain) {
       // The answer was lost: lock the form instead of letting it send again.
       session.setUncertain(result?.error ?? "");
       return;
@@ -626,16 +518,13 @@ const submit = async (): Promise<void> => {
         ...normalizeFieldErrors(result?.fieldErrors),
         form: result?.error ?? "The form could not be saved",
       };
-      if (completed.length) await context.refresh();
-      if (!selected.bulk) await revealErrors();
+      await revealErrors();
       return;
     }
-    if (!selected.bulk) {
-      const savedRow = { ...selected.row, ...(result.data && typeof result.data === "object" ? result.data : {}) } as TableRecord;
-      await saveSeparately(split.separate as { field: FormFieldDefinition; value: unknown }[], savedRow);
-      session.clearDraft();
-    }
-    if (!selected.bulk && selected.mode === "create" && session.createAnother.value) {
+    const savedRow = { ...selected.row, ...(result.data && typeof result.data === "object" ? result.data : {}) } as TableRecord;
+    await saveSeparately(split.separate as { field: FormFieldDefinition; value: unknown }[], savedRow);
+    session.clearDraft();
+    if (selected.mode === "create" && session.createAnother.value) {
       // Create another: the form stays open, empty, for the next record.
       context.status.value = { type: "success", message: label("rowCreated", "Row created") };
       values.value = initialFormValues(config.value, selected.initial, formContext.value);
@@ -650,16 +539,14 @@ const submit = async (): Promise<void> => {
     context.form.value = { ...selected, open: false };
     context.status.value = {
       type: "success",
-      message: selected.bulk
-        ? label("bulkUpdated", "Selected rows updated")
-        : selected.mode === "create"
+      message: selected.mode === "create"
         ? label("rowCreated", "Row created")
         : label("rowUpdated", "Row updated"),
     };
     await context.refresh();
   } catch (cause) {
     const outcome = classifySaveOutcome({ error: cause });
-    if (context.form.value === selected && !selected.bulk && outcome.kind === "uncertain")
+    if (context.form.value === selected && outcome.kind === "uncertain")
       session.setUncertain(outcome.error);
     else if (context.form.value === selected)
       errors.value.form =
@@ -687,7 +574,7 @@ const validate = async (): Promise<boolean> => {
     errors.value = result.errors;
     touched.value = Object.fromEntries(config.value.fields.map(field => [field.name, true]));
     // An action that validates shows every error, as a save attempt does.
-    if (!isBulk.value) submitted.value = true;
+    submitted.value = true;
     return Object.keys(result.errors).length === 0;
   } catch (cause) {
     if (version === validationVersion) errors.value.form = cause instanceof Error ? cause.message : String(cause);
@@ -711,31 +598,26 @@ const blockContext = computed<FormBlockContext>(() => ({
   <FormDialog
     :open="context.form.value.open"
     :title="title"
-    :description="
-      isBulk
-        ? messages.description
-        : config.description
-    "
+    :description="config.description"
     :presentation="context.config.presentation ?? config.presentation ?? context.config.form?.presentation ?? context.config.form?.layout?.mode"
     :embedded="props.embedded"
-    :bulk="isBulk"
     :width="config.width ?? context.config.form?.width ?? context.config.form?.layout?.width"
     :busy="submitting || activityPending"
-    :close-label="isBulk ? messages.close : label('close', 'Close')"
+    :close-label="label('close', 'Close')"
     :return-focus="context.form.value.returnFocus"
     @close="close"
   >
     <FormActivityTabs :enabled="Boolean(activityConfig)" :row="context.form.value.row" :activity="activity" :fields="activityFields" :labels="activityLabels" :locale="context.locale"
       :disabled="submitting" :on-revert-activity="context.onRevertActivity" :can-revert="activityConfig?.canRevert" @pending="activityPending = $event" @reverted="reverted">
-    <form ref="formElement" class="yayaw-form yayaw-record-content" novalidate :class="{ 'yayaw-bulk-form': isBulk }" @submit.prevent="submit" @keydown="submitShortcut">
+    <form ref="formElement" class="yayaw-form yayaw-record-content" novalidate @submit.prevent="submit" @keydown="submitShortcut">
       <div class="yayaw-record-body">
       <p v-if="loading" role="status">{{ label("loading", "Loading…") }}</p>
-      <p v-if="loadError || (isBulk && errors.form)" class="yayaw-error" role="alert">
-        {{ loadError ?? errors.form }}
+      <p v-if="loadError" class="yayaw-error" role="alert">
+        {{ loadError }}
       </p>
-      <FormSessionBanners v-if="!isBulk" :session="session" />
+      <FormSessionBanners :session="session" />
       <FormErrorSummary
-        v-if="!isBulk && submitted"
+        v-if="submitted"
         ref="summary"
         :errors="visibleErrors"
         :fields="shownFields.map((field) => ({ name: field.name, label: field.label }))"
@@ -753,7 +635,6 @@ const blockContext = computed<FormBlockContext>(() => ({
         class="yayaw-form-fields"
         :disabled="submitting || loading || Boolean(loadError)"
       >
-        <!-- Bulk drafts open in BulkEditor.vue. -->
         <FormBlocks v-if="blocks" :blocks="blocks" :context="blockContext" :custom-slots="$slots">
           <template #field="{ fieldName }">
             <DynamicField
@@ -846,7 +727,6 @@ const blockContext = computed<FormBlockContext>(() => ({
       </fieldset>
       </div>
       <FormSessionFooter
-        v-if="!isBulk"
         :session="session"
         :mode="sessionMode"
         :disabled="submitting || loading || Boolean(loadError)"
@@ -855,23 +735,6 @@ const blockContext = computed<FormBlockContext>(() => ({
         :allow-create-another="session.experience.value.createAnother"
         @submit="submit"
       />
-      <footer v-else class="yayaw-record-footer">
-        <button
-          type="button"
-          class="yayaw-button yayaw-button-outline"
-          :disabled="submitting"
-          @click="close"
-        >
-          {{ isBulk ? messages.cancel : config.cancelLabel ?? kitLabel("form.cancel") }}
-        </button>
-        <button
-          type="submit"
-          class="yayaw-button"
-          :disabled="submitting || loading || Boolean(loadError) || (isBulk && (!bulkDraft.valid || !bulkCanSave(bulkConfig.fields)))"
-        >
-          {{ isBulk ? (submitting ? messages.saving : (bulkCount === 1 ? messages.applyOne : messages.applyMany).replace("{count}", String(bulkCount))) : submitting ? kitLabel("form.saving") : config.submitLabel ?? kitLabel("form.save") }}
-        </button>
-      </footer>
     </form>
     </FormActivityTabs>
     <RecordForm

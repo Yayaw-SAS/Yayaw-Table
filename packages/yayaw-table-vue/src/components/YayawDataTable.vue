@@ -424,6 +424,10 @@ const closeDetails = () => {
   if (detailRow.value && form.value.open) form.value = { ...form.value, open: false };
   detailRow.value = undefined;
 };
+// A bulk draft always opens in BulkEditor: an open record view closes first.
+watch(() => form.value.bulk, (bulk) => {
+  if (bulk) detailRow.value = undefined;
+});
 const currentDetailRow = computed(() => {
   const selected = detailRow.value;
   return selected && (tableData.rows.value.find(row => getRowId(row) === getRowId(selected)) ?? selected);
@@ -950,12 +954,12 @@ defineExpose({ refresh, getViewConfig: () => viewConfig.value });
     </div>
 
     <BulkActions v-if="selectedRows.length" />
-    <BulkEditor v-if="form.open && form.bulk && !currentDetailRow" :key="form.bulk.ids.join('|')" />
+    <BulkEditor v-if="form.open && form.bulk" :key="form.bulk.ids.join('|')" />
     <CatalogueForm v-else-if="form.open && !currentDetailRow">
       <template v-for="(_, name) in $slots" #[name]="scope"><slot :name="name" v-bind="scope" /></template>
     </CatalogueForm>
     <PlanningSurface v-if="planning" :session="planning" :labels="ganttLabels" :locale="locale" :formatters="planningFormat" :on-open-record="recordDetails || onOpenDetails ? (task) => {if (task.record) openDetails(task.record)} : undefined" />
-    <RecordDetails v-if="recordDetails && currentDetailRow" :key="getRowId(currentDetailRow)" :row="currentDetailRow" :config="{ ...recordDetails, presentation: config.presentation ?? recordDetails.presentation, deleteConfirmation: recordDetails.deleteConfirmation ?? config.table.deleteConfirmation }" :editing="form.open" :editor-busy="detailEditorBusy" :columns="config.columns.definitions" :locale="locale"
+    <RecordDetails v-if="recordDetails && currentDetailRow" :key="getRowId(currentDetailRow)" :row="currentDetailRow" :config="{ ...recordDetails, presentation: config.presentation ?? recordDetails.presentation, deleteConfirmation: recordDetails.deleteConfirmation ?? config.table.deleteConfirmation }" :editing="form.open && !form.bulk" :editor-busy="detailEditorBusy" :columns="config.columns.definitions" :locale="locale"
       :can-edit="config.table.allowEdit && Boolean(actions?.update) && config.table.canEditRow?.(currentDetailRow) !== false"
       :can-delete="config.table.allowDelete && Boolean(actions?.delete) && config.table.canDeleteRow?.(currentDetailRow) !== false"
       :on-planning="planning ? (row) => planning?.open({source: planning.config.sourceId, id: getRowId(row)}) : undefined"
