@@ -144,7 +144,8 @@ const shapes = computed(() => new Map(applied.value.flatMap(name => {
 })));
 const operationOf = (name: string): BulkFieldOperation => {
   const op = opOf(name);
-  return { op, value: bulkOperationIsAmount(op) ? amounts.value[name] : values.value[name] };
+  // A plain copy: the planner clones the value, which a reactive proxy cannot be.
+  return { op, value: cloneFormValue(bulkOperationIsAmount(op) ? amounts.value[name] : values.value[name]) };
 };
 const drafts = computed<BulkDraftField[]>(() => applied.value.flatMap(name => {
   const field = fieldOf(name);
