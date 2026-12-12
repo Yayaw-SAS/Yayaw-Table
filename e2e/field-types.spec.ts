@@ -75,10 +75,17 @@ test("keeps an inverted range in the panel with its message, Escape keeps the va
     page,
     page.locator('[data-field-type-value="range"]').first()
   );
-  await panel.getByLabel("Budget – Maximum").fill("10");
+  const maximum = panel.getByLabel("Budget – Maximum");
+  await maximum.fill("10");
   await panel.locator("[data-field-type-save]").click();
-  await expect(panel.getByRole("alert")).toContainText(MINIMUM_ERROR);
+  const alert = panel.getByRole("alert");
+  await expect(alert).toContainText(MINIMUM_ERROR);
   await expect(panel).toBeVisible();
+  // The focused, refused input keeps the error colour, not the focus one.
+  await maximum.focus();
+  await expect(maximum).toHaveAttribute("aria-invalid", "true");
+  const errorColor = await alert.evaluate((node) => getComputedStyle(node).color);
+  await expect(maximum).toHaveCSS("border-top-color", errorColor);
   await page.keyboard.press("Escape");
   await expect(panel).toBeHidden();
   expect((await savedRows(page))[0]?.budget).toEqual({ min: 5000, max: 8000 });

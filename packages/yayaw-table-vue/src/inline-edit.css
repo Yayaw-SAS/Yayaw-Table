@@ -50,11 +50,7 @@
   color: var(--yayaw-danger);
   font-size: 0.75rem;
 }
-.yayaw-inline-panel .yayaw-inline-editor[aria-invalid="true"],
-.yayaw-inline-panel .yayaw-inline-editor[aria-invalid="true"]:focus {
-  border-color: var(--yayaw-danger);
-  box-shadow: 0 0 0 1px var(--yayaw-danger);
-}
+/* Invalid editors take the shared aria-invalid style (styles.css). */
 .yayaw-inline-panel-hint {
   margin: 0;
   padding-inline: 4px;

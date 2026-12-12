@@ -176,6 +176,15 @@
   box-shadow: 0 0 0 2px
     color-mix(in srgb, var(--yayaw-foreground) 12%, transparent);
 }
+/* An invalid field keeps the danger colour while focused, as React's aria-invalid styles. */
+:is(.yayaw-input, .yayaw-select, .yayaw-textarea)[aria-invalid="true"] {
+  border-color: var(--yayaw-danger);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--yayaw-danger) 20%, transparent);
+}
+.dark :is(.yayaw-input, .yayaw-select, .yayaw-textarea)[aria-invalid="true"] {
+  border-color: color-mix(in srgb, var(--yayaw-danger) 50%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--yayaw-danger) 40%, transparent);
+}
 .yayaw-textarea {
   width: 100%;
   resize: vertical;
