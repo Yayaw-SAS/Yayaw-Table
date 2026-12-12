@@ -22,6 +22,7 @@ import {
   type FormExperienceOptions,
   type FormSectionShape,
   collectionInlineTable,
+  fieldCellSelector,
   prepareExperienceFields,
   type ResolvedFormStep,
   requiredMarkers,
@@ -1324,7 +1325,7 @@ export function FormBuilder<TFieldValues extends FieldValues>({
     }
     requestAnimationFrame(() => {
       const cell = rootRef.current?.querySelector<HTMLElement>(
-        `[data-field-name="${CSS.escape(name)}"]`
+        fieldCellSelector(name)
       );
       cell?.scrollIntoView?.({ block: "center" });
       cell

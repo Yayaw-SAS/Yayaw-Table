@@ -7,6 +7,7 @@ import { formUxLocaleKey, useFormUx } from "../../composables/use-form-ux";
 import {
   applyComputedValues,
   classifySaveOutcome,
+  fieldCellSelector,
   fieldGridSpan,
   fieldValueChanged,
   firstErrorField,
@@ -87,11 +88,12 @@ const emit = defineEmits<{
   back: [];
 }>();
 const table = inject(tableContextKey, undefined);
-provide(formUxLocaleKey, {
+const language = {
   locale: computed(() => props.locale ?? table?.locale ?? "en"),
   translations: computed(() => props.translations ?? table?.translations.value),
-});
-const { ux, locale } = useFormUx();
+};
+provide(formUxLocaleKey, language);
+const { ux, locale } = useFormUx(language);
 const formId = useId();
 const mode = computed(() => props.mode ?? "create");
 const open = ref(true);
@@ -222,7 +224,7 @@ const changed = (field: FormFieldDefinition): boolean =>
 const focusField = async (name: string): Promise<void> => {
   await nextTick();
   root.value
-    ?.querySelector<HTMLElement>(`[data-field-name="${CSS.escape(name)}"]`)
+    ?.querySelector<HTMLElement>(fieldCellSelector(name))
     ?.querySelector<HTMLElement>('input:not([type="hidden"]), textarea, select, [role="combobox"], button')
     ?.focus();
 };
@@ -269,16 +271,16 @@ const save = async (): Promise<void> => {
     return;
   }
   if (session.footer.value.primaryDisabled) return;
+  const current = cloneFormValue(values.value);
+  const validated = await validateForm(shownConfig.value, current, formContext.value);
+  errors.value = validated.errors;
+  if (Object.keys(validated.errors).length) {
+    await reveal();
+    return;
+  }
   busy.value = true;
   let outcome: ReturnType<typeof classifySaveOutcome>;
-  const current = cloneFormValue(values.value);
   try {
-    const validated = await validateForm(shownConfig.value, current, formContext.value);
-    errors.value = validated.errors;
-    if (Object.keys(validated.errors).length) {
-      await reveal();
-      return;
-    }
     const prepared = formSubmissionValues(
       shownConfig.value,
       validated.values,

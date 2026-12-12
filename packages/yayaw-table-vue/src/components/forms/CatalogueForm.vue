@@ -40,6 +40,7 @@ import {
   applyComputedValues,
   applyPrefill,
   classifySaveOutcome,
+  fieldCellSelector,
   fieldGridSpan,
   fieldValueChanged,
   firstErrorField,
@@ -428,12 +429,18 @@ const focusField = async (name: string): Promise<void> => {
     activeSection.value = section.id;
   }
   await nextTick();
-  const cell = formRoot.value?.querySelector<HTMLElement>(`[data-field-name="${CSS.escape(name)}"]`);
+  const cell = formRoot.value?.querySelector<HTMLElement>(fieldCellSelector(name));
   cell?.scrollIntoView?.({ block: "center" });
   cell?.querySelector<HTMLElement>('input:not([type="hidden"]), textarea, select, [role="combobox"], button')?.focus();
 };
+let focusAfterSubmit = false;
 const revealErrors = async (): Promise<void> => {
   submitted.value = true;
+  // While saving, the fields are disabled: the focus moves once they are enabled again.
+  if (submitting.value) {
+    focusAfterSubmit = true;
+    return;
+  }
   const first = firstErrorField(errors.value, shownFields.value.map((field) => field.name));
   if (first) await focusField(first);
   else if (errors.value.form) {
@@ -675,6 +682,10 @@ const submit = async (): Promise<void> => {
       };
   } finally {
     submitting.value = false;
+    if (focusAfterSubmit) {
+      focusAfterSubmit = false;
+      await revealErrors();
+    }
   }
 };
 const validate = async (): Promise<boolean> => {

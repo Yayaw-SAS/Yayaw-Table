@@ -1,5 +1,7 @@
 "use client";
 
+import { QueryClient } from "@tanstack/react-query";
+
 /**
  * `RecordForm`: the record form's engine outside a table (a page, a card, a
  * stacked panel), with the same fields, rules, validation, sections, footer,
@@ -95,17 +97,22 @@ export interface RecordFormProps {
   quickFields?: string[];
   /** Content under the header (a back link). */
   header?: ReactNode;
+  /** The app's query client, when the form is drawn outside a table. */
+  queryClient?: QueryClient;
 }
 
 /** The record form outside a table. */
 export function RecordForm(props: RecordFormProps) {
   const provided = useOptionalTranslations();
+  // Outside a table, a private client serves the fields' lookups.
+  const [ownClient] = useState(() => props.queryClient ?? new QueryClient());
   if (provided) {
     return <RecordFormSurface {...props} />;
   }
   return (
     <TableProvider
       locale={props.locale ?? "en"}
+      queryClient={props.queryClient ?? ownClient}
       tableId={`record-form-${props.config.id}`}
       translations={props.translations ?? defaultTranslations}
     >

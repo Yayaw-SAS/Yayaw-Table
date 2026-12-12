@@ -17,6 +17,7 @@ import {
   deriveFormSections,
   type FormExperienceOptions,
   type FormSectionShape,
+  fieldCellSelector,
   fieldErrorVisible,
   fieldGridSpan,
   fieldIsReadOnly,
@@ -1412,7 +1413,7 @@ export function FormBuilder<TFieldValues extends FieldValues>({
     }
     requestAnimationFrame(() => {
       const cell = rootRef.current?.querySelector<HTMLElement>(
-        `[data-field-name="${CSS.escape(name)}"]`
+        fieldCellSelector(name)
       );
       cell?.scrollIntoView?.({ block: "center" });
       cell

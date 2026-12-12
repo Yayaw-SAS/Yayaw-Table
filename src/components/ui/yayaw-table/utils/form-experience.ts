@@ -1977,3 +1977,10 @@ export function collectionInlineTable(field: {
     items.every((item) => INLINE_CELL_TYPES.has(item.type))
   );
 }
+
+const QUOTE_OR_BACKSLASH = /["\\]/g;
+
+/** The selector of a field's cell (`[data-field-name="…"]`), safe for any name. */
+export function fieldCellSelector(name: string): string {
+  return `[data-field-name="${name.replace(QUOTE_OR_BACKSLASH, (char) => `\\${char}`)}"]`;
+}

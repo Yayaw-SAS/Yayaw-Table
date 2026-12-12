@@ -15,12 +15,16 @@ export type FormUx = (
 ) => string;
 
 /** The record form's labels (EN and FR), host translations first. */
-export function useFormUx(): {
+export function useFormUx(override?: {
+  locale: ComputedRef<string>;
+  translations: ComputedRef<Record<string, unknown> | undefined>;
+}): {
   ux: ComputedRef<FormUx>;
   locale: ComputedRef<string>;
 } {
   const table = inject(tableContextKey, undefined);
-  const own = inject(formUxLocaleKey, undefined);
+  // A component that provides the language passes it here: its own provide is not visible to it.
+  const own = override ?? inject(formUxLocaleKey, undefined);
   const locale = computed(() => own?.locale.value ?? table?.locale ?? "en");
   const ux = computed<FormUx>(() => {
     const translate = translationLookup(
