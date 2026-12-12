@@ -619,6 +619,16 @@
           "target": "components/ui/yayaw-table/components/forms/fields/dynamic-value-field.tsx"
         },
         {
+          "path": "registry/default/ui/yayaw-table/components/forms/fields/field-a11y.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/forms/fields/field-a11y.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/forms/fields/field-create.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/forms/fields/field-create.tsx"
+        },
+        {
           "path": "registry/default/ui/yayaw-table/components/forms/fields/form-select-content.tsx",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/components/forms/fields/form-select-content.tsx"
@@ -709,9 +719,19 @@
           "target": "components/ui/yayaw-table/components/forms/form-builder.tsx"
         },
         {
+          "path": "registry/default/ui/yayaw-table/components/forms/form-experience-view.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/forms/form-experience-view.tsx"
+        },
+        {
           "path": "registry/default/ui/yayaw-table/components/forms/form-runtime.ts",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/components/forms/form-runtime.ts"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/forms/form-session.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/forms/form-session.tsx"
         },
         {
           "path": "registry/default/ui/yayaw-table/components/forms/generated-form-config.ts",
@@ -757,6 +777,11 @@
           "path": "registry/default/ui/yayaw-table/components/forms/lazy-forms.tsx",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/components/forms/lazy-forms.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/forms/record-form.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/forms/record-form.tsx"
         },
         {
           "path": "registry/default/ui/yayaw-table/components/forms/types.ts",
@@ -1752,6 +1777,16 @@
           "path": "registry/default/ui/yayaw-table/utils/form-conditions.ts",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/utils/form-conditions.ts"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/utils/form-experience.css",
+          "type": "registry:style",
+          "target": "components/ui/yayaw-table/utils/form-experience.css"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/utils/form-experience.ts",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/utils/form-experience.ts"
         },
         {
           "path": "registry/default/ui/yayaw-table/utils/form-layout.ts",
