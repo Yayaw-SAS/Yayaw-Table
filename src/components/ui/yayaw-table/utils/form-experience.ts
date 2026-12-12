@@ -753,7 +753,7 @@ export function formFooterState(input: {
   const explicit = saveMode === "explicit" || input.mode === "create";
   return {
     primary: input.mode === "create" ? "formUx.create" : "formUx.save",
-    status: footerStatus(input.mode, status, input.changes),
+    status: footerStatus(input.mode, status, input.changes, explicit),
     statusParams: { count: input.changes },
     shortcut: isMacPlatform(input.platform) ? "⌘↵" : "Ctrl+↵",
     shortcutAria: isMacPlatform(input.platform)
@@ -772,7 +772,8 @@ export function formFooterState(input: {
 function footerStatus(
   mode: "create" | "edit",
   status: FormSaveStatus,
-  changes: number
+  changes: number,
+  explicit: boolean
 ): FormUxLabelKey {
   const byStatus: Partial<Record<FormSaveStatus, FormUxLabelKey>> = {
     saving: "formUx.statusSaving",
@@ -782,7 +783,9 @@ function footerStatus(
     uncertain: "formUx.uncertainTitle",
   };
   const fromStatus = byStatus[status];
-  if (fromStatus && !(status === "saved" && changes > 0)) {
+  // Automatic saving counts changes from the opening: once saved, they are.
+  const staleSaved = status === "saved" && changes > 0 && explicit;
+  if (fromStatus && !staleSaved) {
     return fromStatus;
   }
   if (changes > 0) {
@@ -998,7 +1001,7 @@ export interface FormStepDefinition {
   description?: string;
   /** Field names of the step. */
   fields?: string[];
-  /** Or section ids whose fields the step shows. */
+  /** Or sections (ids or titles) whose fields the step shows. */
   sections?: string[];
 }
 
@@ -1013,7 +1016,11 @@ export interface ResolvedFormStep {
 export function resolveFormSteps(
   steps: readonly FormStepDefinition[] | undefined,
   names: readonly string[],
-  sections: readonly { id: string; fields: readonly string[] }[] = []
+  sections: readonly {
+    id: string;
+    title?: string;
+    fields: readonly string[];
+  }[] = []
 ): ResolvedFormStep[] {
   if (!steps?.length) {
     return [];
@@ -1021,7 +1028,10 @@ export function resolveFormSteps(
   const remaining = new Set(names);
   const resolved = steps.map((step) => {
     const fromSections = (step.sections ?? []).flatMap(
-      (id) => sections.find((section) => section.id === id)?.fields ?? []
+      // A section by its id, or by the title its fields name (`field.section`).
+      (id) =>
+        sections.find((section) => section.id === id || section.title === id)
+          ?.fields ?? []
     );
     const fields = [...(step.fields ?? []), ...fromSections].filter((name) =>
       remaining.delete(name)

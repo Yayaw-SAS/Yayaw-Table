@@ -1,6 +1,6 @@
 "use client";
 
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, QueryClientContext } from "@tanstack/react-query";
 
 /**
  * `RecordForm`: the record form's engine outside a table (a page, a card, a
@@ -14,6 +14,7 @@ import { ArrowLeft } from "lucide-react";
 import {
   type ReactNode,
   useCallback,
+  useContext,
   useEffect,
   useId,
   useMemo,
@@ -101,8 +102,11 @@ export interface RecordFormProps {
 /** The record form outside a table. */
 export function RecordForm(props: RecordFormProps) {
   const provided = useOptionalTranslations();
-  // Outside a table, a private client serves the fields' lookups.
-  const [ownClient] = useState(() => props.queryClient ?? new QueryClient());
+  // Outside a table, the app's client (or a private one) serves the lookups.
+  const surrounding = useContext(QueryClientContext);
+  const [ownClient] = useState(
+    () => props.queryClient ?? surrounding ?? new QueryClient()
+  );
   if (provided) {
     return <RecordFormSurface {...props} />;
   }

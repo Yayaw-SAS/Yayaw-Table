@@ -10,6 +10,7 @@ import { FeedExample } from "../feed-react";
 import { FormExample } from "../form-react";
 import { LayersExample } from "../layers-react";
 import { ProductsExample } from "../products-react";
+import { RecordFormExample } from "../record-form-react";
 import { RecordPresentationExample } from "../record-presentation-react";
 import { ScreenExample } from "../screen-react";
 import { ServerKanbanExample } from "../server-kanban-react";
@@ -57,6 +58,9 @@ const renderExample = () => {
   }
   if (example === "layers") {
     return <LayersExample />;
+  }
+  if (example === "record-form") {
+    return <RecordFormExample />;
   }
   if (example === "formats-dashboard") {
     return <ValueFormatsDashboardExample />;

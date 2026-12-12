@@ -144,6 +144,11 @@
   content: " *" / "";
   color: var(--fx-destructive);
 }
+/* The frame draws the marker: hide one the field's label already carries. */
+.yayaw-fx-field[data-required-marker] :is(label, .yayaw-label):first-of-type
+  > span[aria-hidden="true"] {
+  display: none;
+}
 .yayaw-fx-field[data-required-marker="optional"]
   :is(label, [data-slot="field-label"], .yayaw-label):first-of-type::after {
   content: " (" var(--fx-optional-label, "optional") ")" / "";
@@ -172,11 +177,14 @@
   cursor: pointer;
 }
 .yayaw-fx-hint {
+  display: block;
   margin: 0;
   color: var(--fx-muted);
   font-size: 0.75rem;
 }
 .yayaw-fx-readonly {
+  display: block;
+  box-sizing: border-box;
   min-height: 2.25rem;
   padding: 0.5rem 0.75rem;
   border: 1px dashed var(--fx-border);
@@ -447,6 +455,14 @@
   color: var(--fx-destructive);
   font-size: 0.8125rem;
 }
+/* Hosts without a global reset: controls and the footer keep to their cell. */
+.yayaw-fx-form :is(input, textarea, select, button, output),
+.yayaw-fx-footer {
+  box-sizing: border-box;
+}
+.yayaw-fx-cell :is(input:not([type="checkbox"], [type="radio"]), textarea) {
+  max-width: 100%;
+}
 .yayaw-fx-footer {
   display: flex;
   flex-wrap: wrap;
@@ -460,7 +476,8 @@
   font-size: 0.8125rem;
 }
 .yayaw-fx-footer [data-shortcut]::after {
-  content: attr(data-shortcut);
+  /* Shown, not read: `aria-keyshortcuts` announces it. */
+  content: attr(data-shortcut) / "";
   margin-inline-start: 0.375rem;
   opacity: 0.7;
   font-family: inherit;

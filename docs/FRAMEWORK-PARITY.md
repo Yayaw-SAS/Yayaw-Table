@@ -4190,3 +4190,33 @@ mapped column. Both view and selection row loaders use the shared file export
 formatter for displayed values. Pull and two-way sync keep native values.
 Shared connector and destination suites cover both behaviors, and
 `e2e/connectors.spec.ts` covers the saved format selection in both editions.
+
+## Record form experience
+
+React and Vue draw record forms (the table's create and edit forms and the
+standalone `RecordForm`) from the shared `utils/form-experience.ts` and
+`utils/form-experience.css`: sections from `field.section` or a column's
+`group`, a 6-column grid, anchors or tabs (`sectionNav`), required markers
+and rule hints, an error summary that focuses fields, changed fields with
+Revert, a status line with the Ctrl/⌘+Enter shortcut, a discard confirmation,
+session drafts, "Create another", steps, automatic or immediate saving, locked
+uncertain saves and separate saves. Fields share the choice control rule
+(`control`, a list up to 7 options, a search above, segmented on request),
+date shortcuts, follow-ups, computed and read-only values (shown, not sent),
+prefill after a choice, linked records and inline collection tables (totals,
+uniqueness, a primary item, templates). `field.create` proposes similar
+records, checks `canCreate`, creates inline or in a stacked form and offers
+undo (a toast in React, an inline button in Vue).
+
+APIs: React `RecordForm` (`onSubmit`, `onSavePatch`, `queryClient`),
+`useFormSession`, `useFieldCreate`; Vue `RecordForm` (`submit`, `savePatch`),
+`useFormSession`, `useFieldCreate`, `useStackedCreate`, `useFormUx`,
+`createPanelKey`, `formUxLocaleKey`. Steps name sections by id or by the
+title their fields declare.
+
+Shared `tests/form-experience-suite.ts` (runners `tests/form-experience.test.ts`
+and Vue `src/form-experience.test.ts`); React
+`tests/record-form-experience.test.tsx` and Vue
+`components/forms/record-form.test.ts` run the same scenarios;
+`e2e/forms-experience.spec.ts` drives `?example=record-form` in both editions
+(`&steps=1`, `&mode=edit`, `&create=denied`, `&lang=fr`).

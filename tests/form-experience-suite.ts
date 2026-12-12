@@ -303,6 +303,20 @@ export function formExperienceSuite(test: Test, api: FormExperienceApi): void {
         .primaryDisabled,
       true
     );
+    // Saved automatically: the changes since the opening are saved.
+    assert.equal(
+      api.formFooterState({
+        mode: "edit",
+        changes: 1,
+        saveMode: "auto",
+        status: "saved",
+      }).status,
+      "formUx.statusSaved"
+    );
+    assert.equal(
+      api.formFooterState({ mode: "edit", changes: 1, status: "saved" }).status,
+      "formUx.statusChanged"
+    );
   });
 
   test("an uncertain save is told apart from a refusal", () => {
@@ -394,6 +408,22 @@ export function formExperienceSuite(test: Test, api: FormExperienceApi): void {
       ["a"]
     );
     assert.deepEqual(api.resolveFormSteps(undefined, ["a"]), []);
+    // A step names a section by the title its fields declare.
+    const byTitle = api.resolveFormSteps(
+      [
+        { id: "one", sections: ["Project"] },
+        { id: "two", sections: ["Client"] },
+      ],
+      ["a", "b"],
+      [
+        { id: "section-project", title: "Project", fields: ["a"] },
+        { id: "section-client", title: "Client", fields: ["b"] },
+      ]
+    );
+    assert.deepEqual(
+      byTitle.map((step) => step.fields),
+      [["a"], ["b"]]
+    );
   });
 
   test("follow-ups appear after their field while the value matches", () => {

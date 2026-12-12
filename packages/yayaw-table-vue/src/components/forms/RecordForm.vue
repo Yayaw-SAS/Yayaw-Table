@@ -15,6 +15,8 @@ import {
   prepareExperienceFields,
   requiredMarkers,
   resolveFormSteps,
+  resolveSectionNav,
+  sectionErrorCount,
 } from "../../form-experience";
 import {
   cloneFormValue,
@@ -37,6 +39,7 @@ import DynamicField from "./DynamicField.vue";
 import FormDialog from "./FormDialog.vue";
 import FormErrorSummary from "./FormErrorSummary.vue";
 import FormFieldFrame from "./FormFieldFrame.vue";
+import FormSectionNav from "./FormSectionNav.vue";
 import FormSessionBanners from "./FormSessionBanners.vue";
 import FormSessionFooter from "./FormSessionFooter.vue";
 import "../../form-experience.css";
@@ -196,10 +199,26 @@ const shownSections = computed(() => {
   return sections.value
     .map((section) => ({
       ...section,
+      domId: `${formId}-section-${section.id}`,
       fields: allowed ? section.fields.filter((name) => allowed.has(name)) : section.fields,
     }))
     .filter((section) => section.fields.length > 0);
 });
+/** Anchors from three sections, or tabs on request: as in the table's form. */
+const navMode = computed(() =>
+  resolveSectionNav(session.experience.value.sectionNav, shownSections.value.length)
+);
+const activeSection = ref<string>();
+const shownSection = computed(() =>
+  navMode.value === "tabs" ? (activeSection.value ?? shownSections.value[0]?.id) : undefined
+);
+const selectSection = async (id: string): Promise<void> => {
+  activeSection.value = id;
+  if (navMode.value === "tabs") return;
+  await nextTick();
+  const domId = shownSections.value.find((section) => section.id === id)?.domId;
+  document.getElementById(domId ?? "")?.scrollIntoView?.({ block: "start" });
+};
 const markers = computed(() =>
   requiredMarkers(
     shownFields.value.map((field) => field.name),
@@ -222,6 +241,8 @@ const changed = (field: FormFieldDefinition): boolean =>
   !field.compute &&
   fieldValueChanged(values.value[field.name], initial.value[field.name]);
 const focusField = async (name: string): Promise<void> => {
+  const owner = shownSections.value.find((section) => section.fields.includes(name));
+  if (owner && navMode.value === "tabs") activeSection.value = owner.id;
   await nextTick();
   root.value
     ?.querySelector<HTMLElement>(fieldCellSelector(name))
@@ -359,10 +380,20 @@ const disabled = computed(() => busy.value || session.uncertain.value !== undefi
         />
         <fieldset class="yayaw-form-fields" :disabled="disabled">
           <div class="yayaw-fx-form">
+            <FormSectionNav
+              v-if="navMode !== 'none'"
+              :mode="navMode"
+              :sections="shownSections"
+              :errors="Object.fromEntries(shownSections.map((section) => [section.id, sectionErrorCount(section, visibleErrors)]))"
+              :active="activeSection ?? shownSection"
+              @select="selectSection"
+            />
             <section
               v-for="section in shownSections"
+              :id="section.domId"
               :key="section.id"
               class="yayaw-fx-section"
+              :hidden="navMode === 'tabs' && section.id !== shownSection"
             >
               <h4 v-if="section.title" class="yayaw-fx-section-title">{{ section.title }}</h4>
               <div class="yayaw-fx-grid">

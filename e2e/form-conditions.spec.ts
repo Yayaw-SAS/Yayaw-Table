@@ -264,13 +264,14 @@ test("the create form applies its condition and picks dates in a calendar", asyn
       year: "numeric",
     }).format(today)
   );
-  await dialog.getByRole("button", { name: "Save" }).click();
+  // A create form names its action "Create" (it said "Save" before).
+  await dialog.getByRole("button", { name: "Create", exact: true }).click();
   await expect(
     dialog.getByText("Description is required").first()
   ).toBeVisible();
 
   await choose(page, "Category", "Service");
-  await dialog.getByRole("button", { name: "Save" }).click();
+  await dialog.getByRole("button", { name: "Create", exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText("Rack server").first()).toBeVisible();
 });

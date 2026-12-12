@@ -134,7 +134,8 @@ test("remote Tag and Media lists save choices and resolve their labels on reopen
   await page.getByRole("option", { name: "Launch image", exact: true }).click();
   await expect(media).toContainText("Launch image");
 
-  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  // A create form names its action "Create" (it said "Save" before).
+  await dialog.getByRole("button", { name: "Create", exact: true }).click();
   await expect(dialog).toBeHidden();
   await page.getByText("Remote record", { exact: true }).first().click();
   await page.getByRole("button", { name: "Edit", exact: true }).click();

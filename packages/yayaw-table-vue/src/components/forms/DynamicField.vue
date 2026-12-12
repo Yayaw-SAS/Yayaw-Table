@@ -660,11 +660,6 @@ watch(valueType, (next, previous) => {
       @invalid-text="(text) => update(text)"
       @blur="touch"
     />
-    <DateShortcuts
-      v-if="effectiveType === 'date' && field.dateShortcuts !== false && !disabled && !readOnly && !context.bulkEdit"
-      :with-time="field.withTime"
-      @pick="(value) => { update(value); touch(); }"
-    />
     <FormattedInput
       v-else-if="effectiveType === 'number'"
       :id="fieldId"
@@ -737,6 +732,12 @@ watch(valueType, (next, previous) => {
       :autocomplete="field.autocomplete"
       :inputmode="field.inputMode"
       @input="updateInput"
+    />
+    <!-- After the control chain: a v-if inside it would start a new chain. -->
+    <DateShortcuts
+      v-if="effectiveType === 'date' && field.dateShortcuts !== false && !disabled && !readOnly && !context.bulkEdit"
+      :with-time="field.withTime"
+      @pick="(value) => { update(value); touch(); }"
     />
     <p
       v-if="fieldColumn && fieldSpec.hint"

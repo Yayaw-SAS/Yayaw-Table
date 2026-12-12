@@ -8,6 +8,7 @@ import FormExample from "./FormExample.vue";
 import LayersExample from "./LayersExample.vue";
 import ProductsExample from "./ProductsExample.vue";
 import RecordDetailsExample from "./RecordDetailsExample.vue";
+import RecordFormExample from "./RecordFormExample.vue";
 import ScreenExample from "./ScreenExample.vue";
 import ValueFormatsDashboardExample from "./ValueFormatsDashboardExample.vue";
 import ValueFormatsExample from "./ValueFormatsExample.vue";
@@ -30,6 +31,7 @@ const examples = {
   products: ProductsExample,
   "formats-dashboard": ValueFormatsDashboardExample,
   "record-details": RecordDetailsExample,
+  "record-form": RecordFormExample,
   screen: ScreenExample,
   views: ViewsExample,
 };
