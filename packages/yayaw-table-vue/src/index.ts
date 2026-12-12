@@ -2,6 +2,39 @@ import type { App, Plugin } from "vue";
 import YayawDataTableComponent from "./components/YayawDataTable.vue";
 import "./styles.css";
 
+// Bulk edit and actions: operations, plan, run and precheck (shared with Vue).
+export {
+  applyBulkOperation,
+  BULK_CONFIRM_ABOVE,
+  BULK_OPERATIONS,
+  type BulkApplyOptions,
+  type BulkConfirmReason,
+  type BulkEditPlan,
+  type BulkFieldConfig,
+  type BulkFieldOperation,
+  type BulkFieldSetting,
+  type BulkOperationId,
+  type BulkPlanChange,
+  type BulkPlanRow,
+  type BulkPrecheck,
+  type BulkPrecheckRow,
+  type BulkRowChange,
+  type BulkRowResult,
+  type BulkUpdateAdapter,
+  type BulkUpdateResponse,
+  type BulkValueSummary,
+  bulkActionRowResults,
+  bulkConfirmReasons,
+  bulkEditorWords,
+  bulkFieldOperations,
+  bulkPlanChanges,
+  bulkPrecheck,
+  bulkUndoChanges,
+  planBulkEdit,
+  runBulkChanges,
+  shiftBulkDate,
+  summarizeBulkValues,
+} from "./bulk-operations";
 export {
   type CellActionDefinition,
   type CellActionPlacement,
@@ -9,6 +42,10 @@ export {
   cellCopyText,
   resolveCellActions,
 } from "./cell-actions";
+export {
+  type ActionRunOutcome,
+  default as ActionRunDialog,
+} from "./components/bulk/ActionRunDialog.vue";
 export { default as RecordDetails } from "./components/details/RecordDetails.vue";
 export { default as CatalogueForm } from "./components/forms/CatalogueForm.vue";
 export { default as GalleryView } from "./components/gallery/GalleryView.vue";

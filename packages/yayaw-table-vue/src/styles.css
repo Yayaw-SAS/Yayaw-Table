@@ -7972,6 +7972,22 @@
   margin: 0;
   padding-inline-start: 20px;
 }
+.yayaw-precheck p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.yayaw-precheck-blocked {
+  max-height: 10rem;
+  overflow: auto;
+  color: var(--yayaw-muted-foreground);
+}
+.yayaw-action-run {
+  display: grid;
+  gap: 12px;
+  padding: 0 16px 16px;
+}
 @media (max-width: 767px) {
   .yayaw-bulk-op,
   .yayaw-bulk-link,
@@ -7981,8 +7997,10 @@
   .yayaw-bulk-action-label {
     display: none;
   }
+  .yayaw-bulk-action-tab,
   .yayaw-bulk-action-tab:has(.yayaw-bulk-action-label) {
-    width: 36px;
+    width: 44px;
+    min-height: 44px;
     padding: 0;
   }
 }

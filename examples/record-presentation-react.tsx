@@ -2,7 +2,7 @@ import { createRecordActivity } from "./record-activity";
 
 ("use client");
 
-import { Archive } from "lucide-react";
+import { Archive, Send } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { DataTable } from "../src/components/ui/yayaw-table/components/data-table";
 import { defineTableConfig } from "../src/components/ui/yayaw-table/config/helpers";
@@ -10,10 +10,13 @@ import type { TableActions } from "../src/components/ui/yayaw-table/providers/ta
 import type { RecordPresentation } from "../src/components/ui/yayaw-table/utils/record-presentation";
 import {
   presentationActionAppearance,
+  presentationBulkEdit,
   presentationColumns,
   presentationDetails,
   presentationForm,
   presentationGallery,
+  presentationReminder,
+  presentationRowActions,
   presentationRows,
   recordOptionColumns,
   recordOptionViews,
@@ -56,6 +59,7 @@ export function RecordPresentationExample() {
           showFilterBar: true,
           defaultDisplayMode: "gallery",
           rowClickMode: "activate",
+          bulkEdit: presentationBulkEdit,
           displayModes: ["table", "gallery", "kanban", "list"],
           ...(recordOptions ? { viewTabs: true } : {}),
           // Cards move between lanes when pressed anywhere, not only by the grip.
@@ -103,6 +107,49 @@ export function RecordPresentationExample() {
         }),
     }),
     [activity]
+  );
+  const rowActions = useMemo(
+    () => [
+      {
+        ...presentationRowActions.draft,
+        onClick: async (row: Record<string, unknown>) =>
+          (await activity.update(String(row.id), { status: "Draft" })).success,
+      },
+      {
+        ...presentationRowActions.price,
+        onClick: async (
+          row: Record<string, unknown>,
+          values?: Record<string, unknown>
+        ) =>
+          (
+            await activity.update(String(row.id), {
+              price: Number(values?.price),
+            })
+          ).success,
+      },
+    ],
+    [activity]
+  );
+  const bulkActions = useMemo(
+    () => [
+      {
+        ...presentationReminder,
+        icon: Send,
+        onClick: ({
+          readyRows = [],
+          params: values,
+        }: {
+          readyRows?: Record<string, unknown>[];
+          params?: Record<string, unknown>;
+        }) => {
+          setLastAction(
+            `Reminder "${String(values?.message)}" sent to ${readyRows.length} products`
+          );
+          return { success: true, message: "Reminder sent" };
+        },
+      },
+    ],
+    [setLastAction]
   );
   const details = useMemo(
     () => ({
@@ -172,8 +219,11 @@ export function RecordPresentationExample() {
           </select>
         </label>
       </div>
-      {recordOptions ? <output>{lastAction}</output> : null}
+      {recordOptions || lastAction ? (
+        <output data-example-action="">{lastAction}</output>
+      ) : null}
       <DataTable
+        customBulkActions={bulkActions}
         details={details}
         getFormConfig={() => presentationForm}
         getRowId={(row) => String(row.id)}
@@ -186,6 +236,7 @@ export function RecordPresentationExample() {
         initialViewsLoaded={recordOptions}
         onRedoActivity={activity.redo}
         onRevertActivity={activity.revert}
+        rowActions={rowActions}
         tableType={config.id}
       />
     </main>

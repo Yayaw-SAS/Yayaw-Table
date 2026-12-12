@@ -18,6 +18,8 @@ import FormDialog from "../forms/FormDialog.vue";
 import TypedConfirmation from "../details/TypedConfirmation.vue";
 import { deleteConfirmationMatches, deleteConfirmationValue, detailLabels, detailTitle } from "../../record-details";
 import { useLayerTarget } from "../../composables/use-layer";
+import { bulkWords } from "../../bulk-words";
+import ActionRunDialog, { type ActionRunOutcome } from "../bulk/ActionRunDialog.vue";
 
 const layerTarget = useLayerTarget();
 
@@ -50,8 +52,33 @@ const copyLink = async () => {
   catch (error) { context.status.value = { type: "error", message: error instanceof Error ? error.message : String(error) }; }
 };
 const actionDisabled = (action: RowActionItem) => Boolean(pending.value || (typeof action.disabled === "function" ? action.disabled(props.row) : action.disabled));
+// A row action with `confirm` or `params` asks first.
+const asking = ref<RowActionItem>();
+const askWords = computed(() => bulkWords(context.locale, context.translations.value));
+const askConfirm = computed(() => (typeof asking.value?.confirm === "object" ? asking.value.confirm : undefined));
+const askParams = computed(() => {
+  const params = asking.value?.params;
+  if (!params) return;
+  const defaults = typeof params.defaultValues === "function" ? params.defaultValues(props.row) : params.defaultValues;
+  return { ...params, defaultValues: defaults };
+});
+const runAsked = async (params: TableRecord | undefined): Promise<ActionRunOutcome | undefined> => {
+  const action = asking.value;
+  if (!action) return;
+  try {
+    await action.onClick?.(props.row, params);
+    if (action.type !== "view") await context.refresh();
+    return;
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : String(error) };
+  }
+};
 const runCustom = async (action: RowActionItem) => {
   if (actionDisabled(action)) return;
+  if (action.confirm || action.params) {
+    asking.value = action;
+    return;
+  }
   pending.value = action.label;
   try { await action.onClick?.(props.row); if (action.type !== "view") await context.refresh(); }
   catch (error) { context.status.value = { type: "error", message: error instanceof Error ? error.message : String(error) }; }
@@ -264,5 +291,18 @@ const confirmDelete = async (): Promise<void> => {
           :style="{ color: appearance?.delete?.color }" :disabled="Boolean(pending) || !deleteConfirmed" @click="confirmDelete">{{ appearance?.delete?.confirmLabel ?? deleteLabel }}</button>
       </div>
     </FormDialog>
+    <ActionRunDialog
+      v-if="asking"
+      :title="askConfirm?.title ?? asking.params?.title ?? `${asking.label}?`"
+      :description="askConfirm?.description"
+      :confirm-label="askConfirm?.confirmLabel"
+      :cancel-label="askConfirm?.cancelLabel"
+      :destructive="asking.variant === 'destructive'"
+      :params="askParams"
+      :locale="context.locale"
+      :words="askWords"
+      :run="runAsked"
+      @close="asking = undefined; trigger?.focus()"
+    />
   </div>
 </template>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, useId } from "vue";
 import { CircleAlert, CircleCheck } from "lucide-vue-next";
 import { type BulkRowResult, fillBulkWords } from "../../bulk-operations";
 import { type BulkWords, revealBulkRow } from "../../bulk-words";
@@ -14,6 +14,7 @@ const props = defineProps<{
   onShowRow?: (id: string) => void;
 }>();
 const emit = defineEmits<{ retry: [] }>();
+const titleId = `yayaw-bulk-result-${useId()}`;
 const failed = computed(() => props.results.filter(result => !result.success));
 const done = computed(() => props.results.length - failed.value.length);
 const reason = (result: BulkRowResult): string =>
@@ -22,8 +23,8 @@ const show = (id: string): void => (props.onShowRow ?? revealBulkRow)(id);
 </script>
 
 <template>
-  <section class="yayaw-bulk-result" data-bulk-result="" aria-labelledby="bulk-result-title">
-    <h3 id="bulk-result-title" class="yayaw-bulk-section-title">{{ words.resultTitle }}</h3>
+  <section class="yayaw-bulk-result" data-bulk-result="" :aria-labelledby="titleId">
+    <h3 :id="titleId" class="yayaw-bulk-section-title">{{ words.resultTitle }}</h3>
     <p class="yayaw-bulk-result-counts" role="status" aria-live="polite">
       <span><CircleCheck :size="16" aria-hidden="true" />{{ fillBulkWords(words.resultDone, { count: done }) }}</span>
       <span v-if="failed.length" class="yayaw-bulk-danger"><CircleAlert :size="16" aria-hidden="true" />{{ fillBulkWords(words.resultFailed, { count: failed.length }) }}</span>
