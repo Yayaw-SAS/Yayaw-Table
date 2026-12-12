@@ -223,12 +223,9 @@ const optionSearch = computed<InlineOptionSearch | undefined>(() => {
     debounceMs: field.searchDebounceMs ?? 300,
   };
 });
-const canEdit = computed(() => {
-  if (props.column.accessorFn && !inlineConfig.value.formField) return false;
-  if (["actions", "select"].includes(props.column.id)) return false;
-  if (!TABLE_DATA_TYPES[dynamicType.value].inline && (!inlineConfig.value.editor || inlineConfig.value.editor === "auto") && !inlineConfig.value.component) return false;
-  if (formConfig.value && !formField.value) return false;
-  if (
+/** The catalogue field is neither hidden nor disabled by its rules (true without a field). */
+const formFieldOpen = computed(() =>
+  !(
     formField.value &&
     (fieldIsHidden(
       formField.value,
@@ -236,7 +233,13 @@ const canEdit = computed(() => {
     ) ||
       fieldIsDisabled(formField.value, formContext.value))
   )
-    return false;
+);
+const canEdit = computed(() => {
+  if (props.column.accessorFn && !inlineConfig.value.formField) return false;
+  if (["actions", "select"].includes(props.column.id)) return false;
+  if (!TABLE_DATA_TYPES[dynamicType.value].inline && (!inlineConfig.value.editor || inlineConfig.value.editor === "auto") && !inlineConfig.value.component) return false;
+  if (formConfig.value && !formField.value) return false;
+  if (!formFieldOpen.value) return false;
   if (
     formField.value &&
     !inlineConfig.value.component &&
@@ -432,6 +435,8 @@ const parseDraft = (): unknown => {
 /** A value through the column's check, the catalogue field and its schema; throws the message. */
 const checkValue = async (row: TableRecord, field: string, input: unknown): Promise<unknown> => {
   let value = input;
+  // A rule can hide or lock the field while its editor is open.
+  if (formConfig.value && !(formField.value && formFieldOpen.value)) throw new Error(il("inline.not_editable"));
   const ownIssue = inlineConfig.value.validate?.(value, row);
   if (ownIssue) throw new Error(ownIssue);
   const candidate = { ...cloneFormValue(row), [field]: value };

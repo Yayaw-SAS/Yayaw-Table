@@ -348,5 +348,9 @@ export function inlineEditSuite(test: Test, api: InlineEditApi): void {
       inlineLabel("inline.undo", "en", (key) => key),
       "Undo"
     );
+    assert.equal(
+      inlineLabel("inline.not_editable", "fr"),
+      "Ce champ ne peut pas être modifié dans le tableau."
+    );
   });
 }

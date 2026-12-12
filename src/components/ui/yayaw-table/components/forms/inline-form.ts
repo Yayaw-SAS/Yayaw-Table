@@ -1,4 +1,6 @@
 import type { InlineEditCommitResult } from "../../hooks/use-inline-edit-runtime";
+import { translationLookup } from "../../utils/field-kit";
+import { inlineLabel } from "../../utils/inline-edit";
 import {
   fieldIsDisabled,
   fieldIsHidden,
@@ -59,7 +61,11 @@ export async function validateInlineFormValue(
   if (!canEditInlineFormField(config, field, context, options)) {
     return {
       success: false,
-      errorMessage: "This field cannot be edited inline.",
+      errorMessage: inlineLabel(
+        "inline.not_editable",
+        context.locale,
+        translationLookup(context.translations)
+      ),
     };
   }
   if (!config) {

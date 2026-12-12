@@ -62,3 +62,25 @@ it("validates async field schemas and commits their transformed value exactly on
     await validateInlineFormValue(config, "name", "", context)
   ).toMatchObject({ success: false });
 });
+
+it("refuses a field that cannot be edited inline in the table language", async () => {
+  const config: FormConfig = {
+    id: "items",
+    fields: [{ name: "name", label: "Name", type: "text", disabled: true }],
+  };
+  expect(
+    await validateInlineFormValue(config, "name", "After", context)
+  ).toEqual({
+    success: false,
+    errorMessage: "This field cannot be edited inline.",
+  });
+  expect(
+    await validateInlineFormValue(config, "name", "After", {
+      ...context,
+      locale: "fr-FR",
+    })
+  ).toEqual({
+    success: false,
+    errorMessage: "Ce champ ne peut pas être modifié dans le tableau.",
+  });
+});
