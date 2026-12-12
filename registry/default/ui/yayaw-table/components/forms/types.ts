@@ -116,11 +116,18 @@ export type AnyFieldDefinition<TFieldValues extends FieldValues = FieldValues> =
   | TextareaFieldDefinition<TFieldValues>
   | TextFieldDefinition<TFieldValues>
   | UrlFieldDefinition<TFieldValues>
-  | ValueTypeFieldDefinition<TFieldValues>;
+  | ValueTypeFieldDefinition<TFieldValues>
+  | FieldTypeFieldDefinition<TFieldValues>;
 
 export interface FormSelectOption {
   /** URL of a monochrome icon that follows the option label color. */
   iconUrl?: string;
+  /** Country or region code (ISO 3166-1 alpha-2) shown as a flag. */
+  flag?: string;
+  /** Picture of the option (a person's photo); initials otherwise. */
+  avatar?: string;
+  /** A second, quieter line under the label. */
+  description?: string;
   label: string;
   value: boolean | number | string;
   disabled?: boolean;
@@ -175,6 +182,8 @@ export interface BaseFieldDefinition<
   dependsOn?: { field: string; transform: (value: unknown) => unknown };
   label: string;
   labelKey?: string;
+  /** Options of a field type (money, ranges, files, rich text…) or of the `choices` editor. */
+  typeOptions?: import("../../utils/field-types/registry").FieldTypeOptions;
   name: Path<TFieldValues>;
   placeholder?: string;
   placeholderKey?: string;
@@ -534,4 +543,15 @@ export interface ValueTypeFieldDefinition<
   supportedTypes?: Array<"boolean" | "json" | "number" | "string">;
   type: "value-type";
   valueTypeField: Path<TFieldValues>;
+}
+
+/**
+ * A field type of the kit (money, range, priceOrPercent, measure, time,
+ * dateRange, zonedDateTime, timeZone, color, file, image, richText,
+ * templateText, pastedList, keyValue), configured with `typeOptions`.
+ */
+export interface FieldTypeFieldDefinition<
+  TFieldValues extends FieldValues = FieldValues,
+> extends BaseFieldDefinition<TFieldValues> {
+  type: import("../../utils/field-types/registry").FieldTypeId;
 }

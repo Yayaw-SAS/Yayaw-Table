@@ -47,7 +47,7 @@ export function ImagePreview({
     );
   }
   return (
-    // biome-ignore lint/performance/noImgElement: registry components stay framework-agnostic.
+    // biome-ignore lint/a11y/noNoninteractiveElementInteractions: onError swaps broken media to the fallback.
     <img
       alt={alt}
       className={cn("rounded-md border object-cover", className)}
@@ -62,6 +62,269 @@ export function ImagePreview({
 
 type Status = { kind: "error" | "progress"; text: string } | undefined;
 
+type FieldTypeLabel = ReturnType<typeof useFieldTypeLabel>;
+
+/** The message for the first picked file that breaks the type or size rule. */
+const pickedFileProblem = (
+  picked: File[],
+  options: { accept?: string; maxSize?: number },
+  label: FieldTypeLabel,
+  locale: string | undefined
+) => {
+  for (const file of picked) {
+    const problem = fileProblem(file, options);
+    if (problem === "type") {
+      return label("types.fileType", { name: file.name, accept: options.accept ?? "" });
+    }
+    if (problem === "size") {
+      return label("types.fileSize", {
+        name: file.name,
+        size: formatFileSize(options.maxSize ?? 0, locale),
+      });
+    }
+  }
+  return;
+};
+
+const uploadedFile = (result: string | FileValue, file: File): FileValue =>
+  typeof result === "string"
+    ? { url: result, name: file.name, size: file.size, type: file.type }
+    : { size: file.size, type: file.type, ...result };
+
+/** What the field stores: a link or file value for an image, a list or one file otherwise. */
+const storedFiles = (
+  next: FileValue[],
+  mode: { image?: boolean; multiple: boolean; storeFileValue?: boolean }
+): unknown => {
+  const last = next.at(-1) ?? null;
+  if (mode.multiple) {
+    return next.length ? next : null;
+  }
+  if (mode.image && last && !mode.storeFileValue) {
+    return last.url;
+  }
+  return last;
+};
+
+interface LibraryState {
+  items: FileValue[];
+  error?: boolean;
+}
+
+/** The picked files: previewed, linked, replaced or removed. */
+function FileItems({
+  files,
+  image,
+  label: listLabel,
+  disabled,
+  busy,
+  onReplace,
+  onRemove,
+}: {
+  files: FileValue[];
+  image?: boolean;
+  label: string;
+  disabled?: boolean;
+  busy: boolean;
+  onReplace?: () => void;
+  onRemove: (index: number) => void;
+}) {
+  const label = useFieldTypeLabel();
+  const { locale } = useFieldTranslate();
+  if (files.length === 0) {
+    return null;
+  }
+  return (
+    <ul className="flex flex-col gap-1.5" aria-label={listLabel}>
+      {files.map((file, index) => (
+        <li className="flex items-center gap-2 rounded-md border p-1.5" data-file-item={file.name} key={`${file.url}-${file.name}`}>
+          {image || isImageFile(file) ? (
+            <ImagePreview alt={file.name} className="size-12 shrink-0" url={file.url} />
+          ) : (
+            <FileIcon aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+          )}
+          <span className="min-w-0 flex-1 truncate text-sm">
+            {safeFileUrl(file.url) ? (
+              <a className="underline-offset-2 hover:underline" href={file.url} rel="noopener noreferrer" target="_blank">
+                {file.name}
+              </a>
+            ) : (
+              file.name
+            )}
+            {file.size ? (
+              <span className="ml-1 text-muted-foreground text-xs">{formatFileSize(file.size, locale)}</span>
+            ) : null}
+          </span>
+          {onReplace ? (
+            <Button disabled={disabled || busy} onClick={onReplace} size="sm" type="button" variant="ghost">
+              {label("types.replace")}
+            </Button>
+          ) : null}
+          <Button
+            aria-label={label("types.removeItem", { item: file.name })}
+            className="max-sm:size-11"
+            data-file-remove=""
+            disabled={disabled || busy}
+            onClick={() => onRemove(index)}
+            size="icon"
+            type="button"
+            variant="ghost"
+          >
+            <X aria-hidden="true" />
+          </Button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The host's stored files, picked with a button each. */
+function FileLibrary({ library, onPick }: { library: LibraryState; onPick: (item: FileValue) => void }) {
+  const label = useFieldTypeLabel();
+  return (
+    <ul aria-label={label("types.library")} className="grid max-h-56 grid-cols-3 gap-2 overflow-auto rounded-md border p-2">
+      {library.items.map((item) => (
+        <li key={`${item.url}-${item.name}`}>
+          <button
+            className="flex w-full flex-col items-center gap-1 rounded-md p-1 text-xs hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+            data-library-item={item.name}
+            onClick={() => onPick(item)}
+            type="button"
+          >
+            {isImageFile(item) ? (
+              <ImagePreview alt={item.name} className="size-14" url={item.url} />
+            ) : (
+              <FileIcon aria-hidden="true" className="size-6 text-muted-foreground" />
+            )}
+            <span className="w-full truncate">{item.name}</span>
+          </button>
+        </li>
+      ))}
+      {library.items.length === 0 ? (
+        <li className="col-span-3 text-muted-foreground text-sm">
+          {label(library.error ? "types.libraryFailed" : "types.libraryEmpty")}
+        </li>
+      ) : null}
+    </ul>
+  );
+}
+
+/** Upload progress, or the reason a file was refused. */
+function FileStatus({ id, status }: { id: string; status: NonNullable<Status> }) {
+  const error = status.kind === "error";
+  return (
+    <p className={cn("text-xs", error ? "text-destructive" : "text-muted-foreground")} id={id} role={error ? "alert" : "status"}>
+      {status.text}
+    </p>
+  );
+}
+
+/** The drop area; the labelled file input behind it is the keyboard path. */
+function FileDropzone({
+  inputId,
+  image,
+  maxSize,
+  disabled,
+  onFiles,
+}: {
+  inputId: string;
+  image?: boolean;
+  maxSize?: number;
+  disabled?: boolean;
+  onFiles: (files: File[]) => Promise<void>;
+}) {
+  const label = useFieldTypeLabel();
+  const { locale } = useFieldTranslate();
+  const [dragging, setDragging] = useState(false);
+  const onDrop = async (event: DragEvent<HTMLElement>) => {
+    event.preventDefault();
+    setDragging(false);
+    if (!disabled) {
+      await onFiles([...event.dataTransfer.files]);
+    }
+  };
+  return (
+    // biome-ignore lint/a11y/noNoninteractiveElementInteractions: dropping is a shortcut; the labelled file input is the keyboard path.
+    <label
+      className={cn(
+        "flex min-h-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-md border border-dashed p-3 text-center text-muted-foreground text-sm focus-within:ring-3 focus-within:ring-ring/50",
+        dragging && "border-ring bg-muted"
+      )}
+      data-dropzone=""
+      htmlFor={inputId}
+      onDragLeave={() => setDragging(false)}
+      onDragOver={(event) => {
+        event.preventDefault();
+        setDragging(true);
+      }}
+      onDrop={onDrop}
+    >
+      <Upload aria-hidden="true" className="size-5" />
+      {label(image ? "types.dropImage" : "types.dropFiles")}
+      {maxSize ? <span className="text-xs">≤ {formatFileSize(maxSize, locale)}</span> : null}
+    </label>
+  );
+}
+
+/** A link typed by hand; Enter or the button adds it. */
+function FileLinkInput({
+  id,
+  describedBy,
+  invalid,
+  disabled,
+  image,
+  onAdd,
+}: {
+  id?: string;
+  describedBy?: string;
+  invalid?: boolean;
+  disabled?: boolean;
+  image?: boolean;
+  onAdd: (url: string) => boolean;
+}) {
+  const label = useFieldTypeLabel();
+  const [link, setLink] = useState("");
+  const submit = () => {
+    const url = link.trim();
+    if (url && onAdd(url)) {
+      setLink("");
+    }
+  };
+  return (
+    <div className="flex min-w-48 flex-1 gap-1">
+      <Input
+        aria-describedby={describedBy}
+        aria-invalid={invalid || undefined}
+        aria-label={label(image ? "types.imageUrl" : "types.fileUrl")}
+        disabled={disabled}
+        id={id}
+        inputMode="url"
+        onChange={(event) => setLink(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            event.stopPropagation();
+            submit();
+          }
+        }}
+        placeholder="https://"
+        type="url"
+        value={link}
+      />
+      <Button
+        aria-label={label("types.addLink")}
+        disabled={disabled || !link.trim()}
+        onClick={submit}
+        size="icon"
+        type="button"
+        variant="outline"
+      >
+        <Link2 aria-hidden="true" />
+      </Button>
+    </div>
+  );
+}
+
 /**
  * Files or one image: drop or pick (type and size checked), sent with the
  * host's `upload` action, picked from the host's `library`, or added by
@@ -74,48 +337,24 @@ export function FileEditor(props: FieldTypeEditorBaseProps & { image?: boolean }
   const statusId = useId();
   const picker = useRef<HTMLInputElement>(null);
   const request = useRef<AbortController | null>(null);
-  const [dragging, setDragging] = useState(false);
   const [status, setStatus] = useState<Status>();
-  const [link, setLink] = useState("");
-  const [library, setLibrary] = useState<{ items: FileValue[]; error?: boolean } | null>(null);
+  const [library, setLibrary] = useState<LibraryState | null>(null);
   const files = fileValues(value);
   const multiple = !image && options.multiple === true;
   const { locale } = useFieldTranslate();
   useEffect(() => () => request.current?.abort(), []);
-  const store = (next: FileValue[]) => {
-    if (image) {
-      const first = next.at(-1);
-      onValueChange(first ? (options.storeFileValue ? first : first.url) : null);
-      return;
-    }
-    if (multiple) {
-      onValueChange(next.length ? next : null);
-    } else {
-      onValueChange(next.at(-1) ?? null);
-    }
-  };
+  const store = (next: FileValue[]) =>
+    onValueChange(storedFiles(next, { image, multiple, storeFileValue: options.storeFileValue }));
   const add = (added: FileValue[]) => store(multiple ? [...files, ...added] : added);
   const upload = async (picked: File[]) => {
-    const checked: File[] = [];
-    for (const file of picked) {
-      const problem = fileProblem(file, options);
-      if (problem) {
-        setStatus({
-          kind: "error",
-          text:
-            problem === "type"
-              ? label("types.fileType", { name: file.name, accept: options.accept ?? "" })
-              : label("types.fileSize", {
-                  name: file.name,
-                  size: formatFileSize(options.maxSize ?? 0, locale),
-                }),
-        });
-        return;
-      }
-      checked.push(file);
+    const problem = pickedFileProblem(picked, options, label, locale);
+    if (problem) {
+      setStatus({ kind: "error", text: problem });
+      return;
     }
-    const max = multiple ? options.maxFiles : 1;
-    if (multiple && max !== undefined && files.length + checked.length > max) {
+    const checked = picked;
+    const max = multiple ? options.maxFiles : undefined;
+    if (max !== undefined && files.length + checked.length > max) {
       setStatus({ kind: "error", text: label("types.fileCount", { max }) });
       return;
     }
@@ -129,13 +368,9 @@ export function FileEditor(props: FieldTypeEditorBaseProps & { image?: boolean }
     try {
       for (const file of checked) {
         setStatus({ kind: "progress", text: label("types.uploading", { name: file.name }) });
-        // biome-ignore lint/nursery/noAwaitInLoop: files are sent one after another so progress names each.
+        // Files are sent one after another so the progress names each.
         const result = await options.upload(file, { signal: controller.signal, row: props.row });
-        uploaded.push(
-          typeof result === "string"
-            ? { url: result, name: file.name, size: file.size, type: file.type }
-            : { size: file.size, type: file.type, ...result }
-        );
+        uploaded.push(uploadedFile(result, file));
       }
       if (!controller.signal.aborted) {
         add(uploaded);
@@ -150,25 +385,14 @@ export function FileEditor(props: FieldTypeEditorBaseProps & { image?: boolean }
       }
     }
   };
-  const onDrop = async (event: DragEvent<HTMLElement>) => {
-    event.preventDefault();
-    setDragging(false);
-    if (!props.disabled) {
-      await upload([...event.dataTransfer.files]);
-    }
-  };
-  const addLink = () => {
-    const url = link.trim();
-    if (!url) {
-      return;
-    }
+  const addLink = (url: string) => {
     if (!safeFileUrl(url)) {
       setStatus({ kind: "error", text: label("types.invalidUrl") });
-      return;
+      return false;
     }
     setStatus(undefined);
-    setLink("");
     add(fileValues(url));
+    return true;
   };
   const openLibrary = async () => {
     if (!options.library) {
@@ -194,75 +418,23 @@ export function FileEditor(props: FieldTypeEditorBaseProps & { image?: boolean }
       data-field-type={image ? "image" : "file"}
       data-slot="field-type-editor"
     >
-      {files.length ? (
-        <ul className="flex flex-col gap-1.5" aria-label={props.label}>
-          {files.map((file, index) => (
-            <li className="flex items-center gap-2 rounded-md border p-1.5" data-file-item={file.name} key={`${file.url}-${file.name}`}>
-              {image || isImageFile(file) ? (
-                <ImagePreview alt={file.name} className="size-12 shrink-0" url={file.url} />
-              ) : (
-                <FileIcon aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
-              )}
-              <span className="min-w-0 flex-1 truncate text-sm">
-                {safeFileUrl(file.url) ? (
-                  <a className="underline-offset-2 hover:underline" href={file.url} rel="noopener noreferrer" target="_blank">
-                    {file.name}
-                  </a>
-                ) : (
-                  file.name
-                )}
-                {file.size ? (
-                  <span className="ml-1 text-muted-foreground text-xs">{formatFileSize(file.size, locale)}</span>
-                ) : null}
-              </span>
-              {canUpload && !multiple ? (
-                <Button
-                  disabled={props.disabled || busy}
-                  onClick={() => picker.current?.click()}
-                  size="sm"
-                  type="button"
-                  variant="ghost"
-                >
-                  {label("types.replace")}
-                </Button>
-              ) : null}
-              <Button
-                aria-label={label("types.removeItem", { item: file.name })}
-                className="max-sm:size-11"
-                data-file-remove=""
-                disabled={props.disabled || busy}
-                onClick={() => remove(index)}
-                size="icon"
-                type="button"
-                variant="ghost"
-              >
-                <X aria-hidden="true" />
-              </Button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <FileItems
+        busy={busy}
+        disabled={props.disabled}
+        files={files}
+        image={image}
+        label={props.label}
+        onRemove={remove}
+        onReplace={canUpload && !multiple ? () => picker.current?.click() : undefined}
+      />
       {canUpload && (multiple || files.length === 0) ? (
-        <label
-          className={cn(
-            "flex min-h-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-md border border-dashed p-3 text-center text-muted-foreground text-sm focus-within:ring-3 focus-within:ring-ring/50",
-            dragging && "border-ring bg-muted"
-          )}
-          data-dropzone=""
-          htmlFor={inputId}
-          onDragLeave={() => setDragging(false)}
-          onDragOver={(event) => {
-            event.preventDefault();
-            setDragging(true);
-          }}
-          onDrop={onDrop}
-        >
-          <Upload aria-hidden="true" className="size-5" />
-          {label(image ? "types.dropImage" : "types.dropFiles")}
-          {options.maxSize ? (
-            <span className="text-xs">≤ {formatFileSize(options.maxSize, locale)}</span>
-          ) : null}
-        </label>
+        <FileDropzone
+          disabled={props.disabled}
+          image={image}
+          inputId={inputId}
+          maxSize={options.maxSize}
+          onFiles={upload}
+        />
       ) : null}
       <input
         accept={options.accept ?? (image ? "image/*" : undefined)}
@@ -282,37 +454,14 @@ export function FileEditor(props: FieldTypeEditorBaseProps & { image?: boolean }
         type="file"
       />
       <div className="flex flex-wrap gap-2">
-        <div className="flex min-w-48 flex-1 gap-1">
-          <Input
-            aria-describedby={props.describedBy}
-            aria-invalid={props.invalid || undefined}
-            aria-label={label(image ? "types.imageUrl" : "types.fileUrl")}
-            disabled={props.disabled || busy}
-            id={props.id}
-            inputMode="url"
-            onChange={(event) => setLink(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                event.stopPropagation();
-                addLink();
-              }
-            }}
-            placeholder="https://"
-            type="url"
-            value={link}
-          />
-          <Button
-            aria-label={label("types.addLink")}
-            disabled={props.disabled || busy || !link.trim()}
-            onClick={addLink}
-            size="icon"
-            type="button"
-            variant="outline"
-          >
-            <Link2 aria-hidden="true" />
-          </Button>
-        </div>
+        <FileLinkInput
+          describedBy={props.describedBy}
+          disabled={props.disabled || busy}
+          id={props.id}
+          image={image}
+          invalid={props.invalid}
+          onAdd={addLink}
+        />
         {options.library ? (
           <Button
             aria-expanded={Boolean(library)}
@@ -330,43 +479,15 @@ export function FileEditor(props: FieldTypeEditorBaseProps & { image?: boolean }
         ) : null}
       </div>
       {library ? (
-        <ul aria-label={label("types.library")} className="grid max-h-56 grid-cols-3 gap-2 overflow-auto rounded-md border p-2">
-          {library.items.map((item) => (
-            <li key={`${item.url}-${item.name}`}>
-              <button
-                className="flex w-full flex-col items-center gap-1 rounded-md p-1 text-xs hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
-                data-library-item={item.name}
-                onClick={() => {
-                  add([item]);
-                  setLibrary(null);
-                }}
-                type="button"
-              >
-                {isImageFile(item) ? (
-                  <ImagePreview alt={item.name} className="size-14" url={item.url} />
-                ) : (
-                  <FileIcon aria-hidden="true" className="size-6 text-muted-foreground" />
-                )}
-                <span className="w-full truncate">{item.name}</span>
-              </button>
-            </li>
-          ))}
-          {library.items.length === 0 ? (
-            <li className="col-span-3 text-muted-foreground text-sm">
-              {label(library.error ? "types.libraryFailed" : "types.libraryEmpty")}
-            </li>
-          ) : null}
-        </ul>
+        <FileLibrary
+          library={library}
+          onPick={(item) => {
+            add([item]);
+            setLibrary(null);
+          }}
+        />
       ) : null}
-      {status ? (
-        <p
-          className={cn("text-xs", status.kind === "error" ? "text-destructive" : "text-muted-foreground")}
-          id={statusId}
-          role={status.kind === "error" ? "alert" : "status"}
-        >
-          {status.text}
-        </p>
-      ) : null}
+      {status ? <FileStatus id={statusId} status={status} /> : null}
     </div>
   );
 }

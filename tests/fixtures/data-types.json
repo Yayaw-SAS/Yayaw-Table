@@ -62,10 +62,7 @@
     "filter": "text",
     "value": {
       "enabled": false,
-      "items": [
-        1,
-        "1"
-      ]
+      "items": [1, "1"]
     }
   },
   {
@@ -91,11 +88,7 @@
     "form": "multiSelect",
     "inline": "multiSelect",
     "filter": "multiSelect",
-    "value": [
-      1,
-      "1",
-      false
-    ]
+    "value": [1, "1", false]
   },
   {
     "type": "tag",
@@ -232,10 +225,7 @@
     "form": "pastedList",
     "inline": "pastedList",
     "filter": "text",
-    "value": [
-      "a",
-      "b"
-    ]
+    "value": ["a", "b"]
   },
   {
     "type": "keyValue",

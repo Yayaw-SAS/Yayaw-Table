@@ -1,4 +1,10 @@
 import type { TableActivityRecord } from "./activity-shortcuts";
+import {
+  type FieldTypeId,
+  type FieldTypeOptions,
+  fieldTypeText,
+  isFieldType,
+} from "./field-types/registry";
 import { formatLocation, locationDetail } from "./location-model";
 import type {
   RecordPresentation,
@@ -43,7 +49,8 @@ export type DetailType =
   | "collection"
   | "files"
   | "value-type"
-  | "dynamic-value";
+  | "dynamic-value"
+  | FieldTypeId;
 
 export interface DetailField {
   id: string;
@@ -60,6 +67,8 @@ export interface DetailField {
    * clock): values read as in the table. Filled from the table's columns.
    */
   format?: ColumnValueFormat;
+  /** Options of a field type (money, ranges, files…). */
+  typeOptions?: FieldTypeOptions;
   /** Explicitly omit sensitive or irrelevant fields from both details and activity. */
   hidden?: boolean | ((row: DetailRecord) => boolean);
 }
@@ -486,6 +495,7 @@ interface DetailColumn extends ColumnValueFormat {
   accessorFn?: (row: DetailRecord) => unknown;
   options?: readonly { value: unknown; label: string }[];
   typeKey?: string;
+  typeOptions?: FieldTypeOptions;
 }
 
 const columnFormat = (column: DetailColumn): ColumnValueFormat => ({
@@ -542,6 +552,7 @@ export function detailSections(
           options: column.options,
           typeKey: column.typeKey,
           format: columnFormat(column),
+          typeOptions: column.typeOptions,
         })),
     },
   ];
@@ -1014,6 +1025,13 @@ export function detailDisplay(
     return { kind: "empty", text: labels.empty };
   }
   const type = detailResolvedType(field, value, row);
+  // Field types read as in the table (images keep their link display).
+  if (isFieldType(type) && type !== "image") {
+    return {
+      kind: "text",
+      text: fieldTypeText(type, value, field.typeOptions, { locale, row }),
+    };
+  }
   switch (type) {
     case "password":
       return { kind: "text", text: "••••••••" };

@@ -3,6 +3,11 @@
  * Export screen, the values written for each column, and the CSV or printable
  * page built from them. Excel files come from an optional registry item.
  */
+import {
+  exportFieldTypeValue,
+  type FieldTypeOptions,
+  isFieldType,
+} from "./field-types/registry";
 import { locationToText } from "./location-model";
 import {
   type SpreadsheetNumberFormat,
@@ -56,6 +61,8 @@ export interface ExportColumn {
   dateFormat?: string;
   timeZone?: string;
   hour12?: boolean;
+  /** Options of a field type (money, ranges, files…). */
+  typeOptions?: FieldTypeOptions;
   /**
    * The column's `accessorFn`: its value for a row, instead of the row field
    * named after the column. Never sent to `actions.exportFile`.
@@ -321,6 +328,10 @@ function rawCell(value: unknown, column: ExportColumn): ExportCell {
   }
   if (column.type === "location") {
     return locationToText(value) || null;
+  }
+  // Field types write the text their imports read back.
+  if (isFieldType(column.type) && column.type !== "image") {
+    return exportFieldTypeValue(column.type, value, column.typeOptions);
   }
   if (
     typeof value === "string" ||

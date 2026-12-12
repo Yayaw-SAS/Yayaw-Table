@@ -180,7 +180,8 @@ export function RichTextEditor(props: FieldTypeEditorBaseProps) {
   };
   const addLink = () => {
     // biome-ignore lint/suspicious/noAlert: a native prompt keeps the editor dependency-free and keyboard accessible.
-    const href = safeLinkHref(window.prompt(label("types.linkPrompt"), "https://") ?? "");
+    const answer = window.prompt(label("types.linkPrompt"), "https://");
+    const href = safeLinkHref(answer ?? "");
     if (href) {
       run("createLink", href);
     }
@@ -353,7 +354,6 @@ export function TemplateTextEditor(props: FieldTypeEditorBaseProps) {
                   "rounded bg-accent px-0.5 text-accent-foreground",
                   !part.known && "bg-destructive/10 text-destructive"
                 )}
-                // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one text keep their order.
                 key={`${part.key}-${index}`}
               >
                 {part.text}
@@ -366,8 +366,12 @@ export function TemplateTextEditor(props: FieldTypeEditorBaseProps) {
   );
 }
 
-const listText = (value: unknown) =>
-  Array.isArray(value) ? value.join("\n") : typeof value === "string" ? value : "";
+const listText = (value: unknown) => {
+  if (Array.isArray(value)) {
+    return value.join("\n");
+  }
+  return typeof value === "string" ? value : "";
+};
 
 /** A pasted list of links or keys: one item per line, duplicates removed, counted. */
 export function PastedListEditor(props: FieldTypeEditorBaseProps) {
@@ -424,6 +428,47 @@ export function PastedListEditor(props: FieldTypeEditorBaseProps) {
 }
 
 const kindLabelKey = (kind: KeyValueKind) => `types.kind.${kind}` as const;
+
+/** The value control of one free field: a checkbox for yes / no, a text box otherwise. */
+function KeyValueEntryValue({
+  entry,
+  invalid,
+  disabled,
+  onValue,
+}: {
+  entry: KeyValueEntry;
+  invalid: boolean;
+  disabled?: boolean;
+  onValue: (value: unknown) => void;
+}) {
+  const label = useFieldTypeLabel();
+  if (entry.kind === "boolean") {
+    return (
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          checked={entry.value === true}
+          disabled={disabled}
+          onChange={(event) => onValue(event.target.checked)}
+          type="checkbox"
+        />
+        {label("types.yes")}
+      </label>
+    );
+  }
+  return (
+    <Input
+      aria-invalid={invalid || undefined}
+      aria-label={`${entry.key || label("types.key")} – ${label("types.value")}`}
+      className="min-w-32 flex-1"
+      disabled={disabled}
+      inputMode={entry.kind === "number" ? "decimal" : undefined}
+      onChange={(event) => onValue(event.target.value)}
+      placeholder={entry.kind === "date" ? "2027-03-15" : undefined}
+      type={entry.kind === "url" ? "url" : "text"}
+      value={entry.value === null || entry.value === undefined ? "" : String(entry.value)}
+    />
+  );
+}
 
 /** Free fields: keys with a typed value each (text, number, yes / no, date, link). */
 export function KeyValueEditor(props: FieldTypeEditorBaseProps) {
@@ -489,29 +534,12 @@ export function KeyValueEditor(props: FieldTypeEditorBaseProps) {
               </NativeSelectOption>
             ))}
           </NativeSelect>
-          {entry.kind === "boolean" ? (
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                checked={entry.value === true}
-                disabled={props.disabled}
-                onChange={(event) => change(entry.id, { value: event.target.checked })}
-                type="checkbox"
-              />
-              {label("types.yes")}
-            </label>
-          ) : (
-            <Input
-              aria-invalid={problems.invalid.includes(entry.key.trim()) || undefined}
-              aria-label={`${entry.key || label("types.key")} – ${label("types.value")}`}
-              className="min-w-32 flex-1"
-              disabled={props.disabled}
-              inputMode={entry.kind === "number" ? "decimal" : undefined}
-              onChange={(event) => change(entry.id, { value: event.target.value })}
-              placeholder={entry.kind === "date" ? "2027-03-15" : undefined}
-              type={entry.kind === "url" ? "url" : "text"}
-              value={entry.value === null || entry.value === undefined ? "" : String(entry.value)}
-            />
-          )}
+          <KeyValueEntryValue
+            disabled={props.disabled}
+            entry={entry}
+            invalid={problems.invalid.includes(entry.key.trim())}
+            onValue={(next) => change(entry.id, { value: next })}
+          />
           <Button
             aria-label={label("types.removeItem", { item: entry.key || label("types.key") })}
             className="max-sm:size-11"

@@ -549,26 +549,18 @@ export function fieldTypesSuite(
       }
     );
     assert.deepEqual(
-      registry.fieldTypeFormCheck(
-        { type: "money", label: "Fee" },
-        null,
-        {
-          locale: "en",
-          required: true,
-          requiredMessage: "Fee is required",
-        }
-      ),
+      registry.fieldTypeFormCheck({ type: "money", label: "Fee" }, null, {
+        locale: "en",
+        required: true,
+        requiredMessage: "Fee is required",
+      }),
       { handled: true, error: "Fee is required" }
     );
     assert.deepEqual(
-      registry.fieldTypeFormCheck(
-        { type: "image", label: "I" },
-        "x",
-        {
-          locale: "en",
-          requiredMessage: "r",
-        }
-      ),
+      registry.fieldTypeFormCheck({ type: "image", label: "I" }, "x", {
+        locale: "en",
+        requiredMessage: "r",
+      }),
       { handled: false }
     );
   });

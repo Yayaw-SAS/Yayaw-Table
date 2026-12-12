@@ -51,7 +51,6 @@ export function RichOptionLabel({
         </span>
       ) : null}
       {parts.avatar && safeFileUrl(parts.avatar) ? (
-        // biome-ignore lint/performance/noImgElement: registry components stay framework-agnostic.
         <img alt="" className="size-5 shrink-0 rounded-full object-cover" height={20} src={parts.avatar} width={20} />
       ) : null}
       {color && !parts.iconUrl ? (
@@ -81,6 +80,15 @@ export function RichOptionLabel({
 
 const SEARCH_ABOVE = 7;
 
+const isBlank = (item: unknown) => item === null || item === undefined || item === "";
+
+const selectedValues = (value: unknown, multiple: boolean): unknown[] => {
+  if (!multiple) {
+    return [value].filter((item) => !isBlank(item));
+  }
+  return Array.isArray(value) ? value : [];
+};
+
 const fold = (text: string) =>
   text
     .normalize("NFD")
@@ -102,7 +110,7 @@ export function ChoicesEditor(
   const dragged = useRef<number | null>(null);
   const handles = useRef<(HTMLButtonElement | null)[]>([]);
   const [focusIndex, setFocusIndex] = useState<number>();
-  const selected = multiple ? (Array.isArray(value) ? value : []) : [value].filter((item) => item !== null && item !== undefined && item !== "");
+  const selected = selectedValues(value, multiple);
   const optionOf = (item: unknown) => choices.find((choice) => Object.is(choice.value, item));
   const nameOf = (item: unknown) => optionOf(item)?.label ?? String(item);
   useEffect(() => {
@@ -175,6 +183,7 @@ export function ChoicesEditor(
       {selected.length ? (
         <ol aria-describedby={props.describedBy} aria-label={props.label} className="flex flex-col gap-1">
           {selected.map((item, index) => (
+            // biome-ignore lint/a11y/noNoninteractiveElementInteractions: native drag and drop; the handle moves items with Alt+Arrow keys.
             <li
               className="flex items-center gap-1 rounded-md border bg-background p-1"
               data-selected-choice={String(item)}
@@ -278,6 +287,24 @@ export function ChoicesEditor(
 
 const HTTP_LINK = /^https?:\/\/\S+\.\S+/i;
 
+/** Fills the fields the hook read, and returns their earlier values for Undo. */
+const applyInferred = (
+  inferred: Record<string, unknown>,
+  values: Record<string, unknown>,
+  overwrite: boolean,
+  setFieldValue: (name: string, value: unknown) => void
+) => {
+  const previous: Record<string, unknown> = {};
+  for (const [name, next] of Object.entries(inferred)) {
+    const current = values[name];
+    if (next !== undefined && (isBlank(current) || overwrite)) {
+      previous[name] = current;
+      setFieldValue(name, next);
+    }
+  }
+  return previous;
+};
+
 /**
  * A link that fills other fields: once a valid link is entered, the host's
  * `infer` hook reads it and the empty fields it names are filled (all of
@@ -313,15 +340,7 @@ export function InferUrlEditor(props: FieldTypeEditorBaseProps) {
       if (controller.signal.aborted) {
         return;
       }
-      const previous: Record<string, unknown> = {};
-      for (const [name, next] of Object.entries(inferred)) {
-        const current = values[name];
-        const empty = current === null || current === undefined || current === "";
-        if (next !== undefined && (empty || options.overwrite)) {
-          previous[name] = current;
-          props.setFieldValue(name, next);
-        }
-      }
+      const previous = applyInferred(inferred, values, options.overwrite === true, props.setFieldValue);
       const count = Object.keys(previous).length;
       setState(count ? { kind: "done", previous, count } : { kind: "failed" });
     } catch {

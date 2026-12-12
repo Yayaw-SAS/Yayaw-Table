@@ -30,12 +30,17 @@ import {
   useYayawTable,
   type VisibilityState,
 } from "../tanstack";
+import { isFieldType } from "../utils/field-types/registry";
 import {
   loadAllGroupedRows,
   shouldGroupAllRows,
 } from "../utils/grouping-scope";
 import { withManualOrderView } from "../utils/manual-order";
-import { isRecordCellColumn, resolveRecordCell } from "../utils/record-cell";
+import {
+  isRecordCellColumn,
+  type RecordCellColumn,
+  resolveRecordCell,
+} from "../utils/record-cell";
 import {
   compatibleListParams,
   dateGroupKey,
@@ -51,6 +56,26 @@ import { useTableUrlData } from "./use-table-url-data";
 import { useTableUrlState } from "./use-table-url-state";
 
 const EMPTY_ARRAY: never[] = [];
+
+const DATA_TYPE_CELL_TYPES = new Set([
+  "select",
+  "multiSelect",
+  "tag",
+  "dynamicType",
+  "custom",
+]);
+
+/** Columns drawn by the data type cell: choices, field types, custom and record cells. */
+function rendersDataTypeCell<TData extends Record<string, unknown>>(
+  colDef: RecordCellColumn<TData> & { type: string; cellRenderer?: unknown }
+): boolean {
+  return (
+    DATA_TYPE_CELL_TYPES.has(colDef.type) ||
+    (isFieldType(colDef.type) && colDef.type !== "image") ||
+    Boolean(colDef.cellRenderer) ||
+    isRecordCellColumn(colDef)
+  );
+}
 
 interface ColumnSizingConfig {
   maxSize?: number;
@@ -877,11 +902,7 @@ export function useDataTable<TData extends Record<string, unknown>>(
               },
             }
           : {}),
-        ...(["select", "multiSelect", "tag", "dynamicType", "custom"].includes(
-          colDef.type
-        ) ||
-        colDef.cellRenderer ||
-        isRecordCellColumn(colDef)
+        ...(rendersDataTypeCell(colDef)
           ? {
               cell: (
                 info: import("../tanstack").CellContext<TData, unknown>

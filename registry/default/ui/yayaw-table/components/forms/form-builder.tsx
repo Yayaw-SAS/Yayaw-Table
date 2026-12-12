@@ -11,6 +11,10 @@ import { Button } from "@/components/ui/button";
 import { useTranslations } from "../../providers/table-provider";
 import { useTagCatalog } from "../../providers/tag-catalog-provider";
 import { resolveFormBlocks } from "../../utils/form-layout";
+import {
+  FieldTypeField,
+  formFieldKitEditor,
+} from "../field-kit/types/field-type-field";
 import { TagField } from "../tags/tag-field";
 import { RuntimeField } from "./field-runtime";
 import {
@@ -199,6 +203,22 @@ function FormBuilderField<TFieldValues extends FieldValues>({
             catalog={tagCatalog}
             column={tagColumn}
             field={field}
+            fieldApi={normalizeFieldApi(f) as unknown as FormFieldApi<unknown>}
+          />
+        )}
+      </form.Field>
+    );
+  }
+  // Field types (money, ranges, files…) and rich choices: the kit's editor.
+  const kitEditor = formFieldKitEditor(field as AnyFieldDefinition);
+  if (kitEditor && !(tagCatalog && tagColumn)) {
+    return (
+      <form.Field key={field.name} name={field.name as Path<TFieldValues>}>
+        {(f) => (
+          <FieldTypeField
+            context={context}
+            editor={kitEditor}
+            field={field as AnyFieldDefinition}
             fieldApi={normalizeFieldApi(f) as unknown as FormFieldApi<unknown>}
           />
         )}

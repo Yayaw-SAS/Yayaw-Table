@@ -9,6 +9,7 @@ import type {
   TableInlineEditConfig,
 } from "../config/helpers";
 import { toValidDate } from "../utils/date-display";
+import type { FieldTypeOptions } from "../utils/field-types/registry";
 import { parseLocation } from "../utils/location-model";
 import {
   resolveDataType,
@@ -66,6 +67,8 @@ export interface InlineEditColumnRuntimeConfig {
   timeZone?: string;
   /** The column's number or date format: numbers and dates are typed in it. */
   format?: ColumnValueFormat;
+  /** The column's field type options (money, ranges, files…). */
+  typeOptions?: FieldTypeOptions;
 }
 
 interface InlineEditColumnLike {
@@ -83,6 +86,7 @@ interface InlineEditColumnLike {
   dateDisplayPreset?: ColumnValueFormat["dateDisplayPreset"];
   hour12?: boolean;
   valueFormat?: ColumnValueFormat["valueFormat"];
+  typeOptions?: FieldTypeOptions;
 }
 
 /** The format fields of a column, kept for its inline editor. */
@@ -247,9 +251,20 @@ export function resolveInlineEditColumnConfig(
     readonly: isReadonly,
     columnType: column.type,
     typeKey: column.typeKey,
+    ...inlineExtras(column, format),
+  };
+}
+
+/** The optional date, format and field type settings an inline editor reads. */
+function inlineExtras(
+  column: InlineEditColumnLike,
+  format: ColumnValueFormat | undefined
+): Partial<InlineEditColumnRuntimeConfig> {
+  return {
     ...(column.withTime ? { withTime: true } : {}),
     ...(column.timeZone ? { timeZone: column.timeZone } : {}),
     ...(format ? { format } : {}),
+    ...(column.typeOptions ? { typeOptions: column.typeOptions } : {}),
   };
 }
 

@@ -48,11 +48,35 @@ import {
   shouldGroupAllRows,
 } from "../utils/grouping-scope";
 import { withManualOrderView } from "../utils/manual-order";
-import { isRecordCellColumn, resolveRecordCell } from "../utils/record-cell";
+import {
+  isRecordCellColumn,
+  type RecordCellColumn,
+  resolveRecordCell,
+} from "../utils/record-cell";
 import { RecordCellFrame } from "../components/cells/record-cell";
 import { useTableUrlState } from "./use-table-url-state";
 
 const EMPTY_ARRAY: never[] = [];
+
+const DATA_TYPE_CELL_TYPES = new Set([
+  "select",
+  "multiSelect",
+  "tag",
+  "dynamicType",
+  "custom",
+]);
+
+/** Columns drawn by the data type cell: choices, field types, custom and record cells. */
+function rendersDataTypeCell<TData extends Record<string, unknown>>(
+  colDef: RecordCellColumn<TData> & { type: string; cellRenderer?: unknown }
+): boolean {
+  return (
+    DATA_TYPE_CELL_TYPES.has(colDef.type) ||
+    (isFieldType(colDef.type) && colDef.type !== "image") ||
+    Boolean(colDef.cellRenderer) ||
+    isRecordCellColumn(colDef)
+  );
+}
 
 interface ColumnSizingConfig {
   maxSize?: number;
@@ -879,12 +903,7 @@ export function useDataTable<TData extends Record<string, unknown>>(
               },
             }
           : {}),
-        ...(["select", "multiSelect", "tag", "dynamicType", "custom"].includes(
-          colDef.type
-        ) ||
-        (isFieldType(colDef.type) && colDef.type !== "image") ||
-        colDef.cellRenderer ||
-        isRecordCellColumn(colDef)
+        ...(rendersDataTypeCell(colDef)
           ? {
               cell: (
                 info: import("@/components/ui/yayaw-table/tanstack").CellContext<

@@ -143,7 +143,7 @@ export function FieldTypeInlineCell({
         <PopoverTrigger
           render={
             <Button
-              aria-label={`${typeLabel("types.value")} – ${label}`}
+              aria-label={typeLabel("types.editField", { field: label })}
               className="size-7 shrink-0 text-muted-foreground opacity-0 focus-visible:opacity-100 group-hover/kit-cell:opacity-100 max-sm:size-11 max-sm:opacity-100"
               data-field-type-edit=""
               ref={trigger}
@@ -156,6 +156,7 @@ export function FieldTypeInlineCell({
           <PencilLine aria-hidden="true" />
         </PopoverTrigger>
         <PopoverContent align="start" className="w-[min(28rem,calc(100vw-2rem))] min-w-72 gap-3" collisionPadding={8}>
+          {/* biome-ignore lint/a11y/noNoninteractiveElementInteractions: Enter saves from any control of the panel. */}
           {/* biome-ignore lint/a11y/noStaticElementInteractions: Enter saves from any control of the panel. */}
           <div className="flex flex-col gap-3" data-field-type-panel={editor} onKeyDown={onKeyDown} ref={panel}>
             <p className="font-medium text-sm">{label}</p>

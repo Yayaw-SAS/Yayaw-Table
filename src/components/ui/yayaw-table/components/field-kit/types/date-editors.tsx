@@ -171,6 +171,7 @@ export function TimeZonePicker({
   const [active, setActive] = useState(0);
   const open = query !== undefined;
   const matches = useMemo(() => (open ? searchTimeZones(query ?? "") : []), [open, query]);
+  const closedText = value ? timeZoneLabel(value) : "";
   const pick = (zone: string | undefined) => {
     if (zone) {
       onPick(zone);
@@ -218,17 +219,17 @@ export function TimeZonePicker({
         onKeyDown={onKeyDown}
         placeholder={typeLabel("types.searchTimeZone")}
         role="combobox"
-        value={open ? (query ?? "") : value ? timeZoneLabel(value) : ""}
+        value={open ? (query ?? "") : closedText}
       />
       {open ? (
-        <ul
+        <div
           aria-label={typeLabel("types.timeZone")}
           className="max-h-56 overflow-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
           id={listId}
           role="listbox"
         >
           {matches.map((zone, index) => (
-            <li
+            <div
               aria-selected={zone === value}
               className={cn(
                 "cursor-pointer rounded-sm px-2 py-1.5 text-sm",
@@ -242,16 +243,23 @@ export function TimeZonePicker({
                 pick(zone);
               }}
               role="option"
+              tabIndex={-1}
             >
               {timeZoneLabel(zone)}
-            </li>
+            </div>
           ))}
           {matches.length === 0 ? (
-            <li aria-disabled="true" className="px-2 py-1.5 text-muted-foreground text-sm" role="option" aria-selected={false}>
+            <div
+              aria-disabled="true"
+              aria-selected={false}
+              className="px-2 py-1.5 text-muted-foreground text-sm"
+              role="option"
+              tabIndex={-1}
+            >
               {typeLabel("types.unknownTimeZone")}
-            </li>
+            </div>
           ) : null}
-        </ul>
+        </div>
       ) : null}
     </div>
   );
@@ -273,6 +281,21 @@ export function TimeZoneEditor(props: FieldTypeEditorBaseProps) {
     </div>
   );
 }
+
+const zonedMessage = (
+  label: ReturnType<typeof useFieldTypeLabel>,
+  resolution: ReturnType<typeof resolveZonedTime> | undefined,
+  time: string,
+  zone: string
+): string | undefined => {
+  if (resolution?.status === "gap") {
+    return label("types.timeGap", { time, zone, shifted: resolution.time });
+  }
+  if (resolution?.status === "overlap") {
+    return label("types.timeOverlap", { time, zone });
+  }
+  return;
+};
 
 const viewerZone = () => {
   try {
@@ -313,12 +336,7 @@ export function ZonedDateTimeEditor(props: FieldTypeEditorBaseProps) {
     onValueChange(resolved ? { at: resolved.instant, timeZone: nextZone } : null);
   };
   const statusId = `${props.id ?? "zoned"}-status`;
-  const message =
-    resolution?.status === "gap"
-      ? label("types.timeGap", { time: time ?? "", zone, shifted: resolution.time })
-      : resolution?.status === "overlap"
-        ? label("types.timeOverlap", { time: time ?? "", zone })
-        : undefined;
+  const message = zonedMessage(label, resolution, time ?? "", zone);
   return (
     <div className="flex flex-col gap-2" data-field-type="zonedDateTime" data-slot="field-type-editor">
       <fieldset className="flex flex-wrap items-center gap-2">
@@ -357,10 +375,10 @@ export function ZonedDateTimeEditor(props: FieldTypeEditorBaseProps) {
         <div
           className="rounded-md border bg-muted/50 p-2 text-muted-foreground text-xs"
           data-zoned-status={resolution?.status}
-          id={statusId}
-          role="status"
         >
-          <p>{message}</p>
+          <output className="block" id={statusId}>
+            {message}
+          </output>
           {resolution?.status === "overlap" ? (
             <div className="mt-1 flex gap-3" role="radiogroup" aria-label={message}>
               {(["earlier", "later"] as const).map((choice, index) => (

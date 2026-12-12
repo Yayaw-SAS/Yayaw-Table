@@ -252,6 +252,16 @@ export function resolveInlineEditColumnConfig(
     readonly: isReadonly,
     columnType: column.type,
     typeKey: column.typeKey,
+    ...inlineExtras(column, format),
+  };
+}
+
+/** The optional date, format and field type settings an inline editor reads. */
+function inlineExtras(
+  column: InlineEditColumnLike,
+  format: ColumnValueFormat | undefined
+): Partial<InlineEditColumnRuntimeConfig> {
+  return {
     ...(column.withTime ? { withTime: true } : {}),
     ...(column.timeZone ? { timeZone: column.timeZone } : {}),
     ...(format ? { format } : {}),

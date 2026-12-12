@@ -233,6 +233,7 @@ const FIELD_TYPE_LABELS = {
   "types.no": { en: "No", fr: "Non" },
   "types.done": { en: "Done", fr: "Valider" },
   "types.cancel": { en: "Cancel", fr: "Annuler" },
+  "types.editField": { en: "Edit {field}", fr: "Modifier {field}" },
   "types.editHint": {
     en: "Enter to save · Esc to cancel",
     fr: "Entrée pour enregistrer · Échap pour annuler",
