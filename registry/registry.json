@@ -104,6 +104,11 @@
           "target": "components/ui/yayaw-table/atoms/view-atoms.ts"
         },
         {
+          "path": "registry/default/ui/yayaw-table/components/bulk-actions/action-run-dialog.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/bulk-actions/action-run-dialog.tsx"
+        },
+        {
           "path": "registry/default/ui/yayaw-table/components/bulk-actions/bulk-actions-menu.tsx",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/components/bulk-actions/bulk-actions-menu.tsx"
@@ -112,6 +117,11 @@
           "path": "registry/default/ui/yayaw-table/components/bulk-actions/bulk-actions-position.ts",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/components/bulk-actions/bulk-actions-position.ts"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/bulk-actions/bulk-result-list.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/bulk-actions/bulk-result-list.tsx"
         },
         {
           "path": "registry/default/ui/yayaw-table/components/bulk-actions/index.ts",
@@ -569,6 +579,11 @@
           "target": "components/ui/yayaw-table/components/forms/atoms/index.ts"
         },
         {
+          "path": "registry/default/ui/yayaw-table/components/forms/bulk-edit-preview.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/forms/bulk-edit-preview.tsx"
+        },
+        {
           "path": "registry/default/ui/yayaw-table/components/forms/bulk-editor-fields.tsx",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/components/forms/bulk-editor-fields.tsx"
@@ -807,6 +822,11 @@
           "path": "registry/default/ui/yayaw-table/components/forms/types.ts",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/components/forms/types.ts"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/forms/use-bulk-words.ts",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/forms/use-bulk-words.ts"
         },
         {
           "path": "registry/default/ui/yayaw-table/components/gallery-view.tsx",
@@ -1632,6 +1652,11 @@
           "path": "registry/default/ui/yayaw-table/utils/bulk-feedback.ts",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/utils/bulk-feedback.ts"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/utils/bulk-operations.ts",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/utils/bulk-operations.ts"
         },
         {
           "path": "registry/default/ui/yayaw-table/utils/calendar-model.ts",

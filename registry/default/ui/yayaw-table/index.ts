@@ -19,9 +19,17 @@ export {
   type InlineEditFieldProps,
   type InlineEditFieldSaveResult,
 } from "./components/cells/inline-edit-field";
+export {
+  ActionRunDialog,
+  type ActionRunDialogProps,
+  type ActionRunOutcome,
+} from "./components/bulk-actions/action-run-dialog";
 export type {
   ActionItem,
   ActionItem as RowActionItem,
+  ActionParamsConfig,
+  RowActionConfirm,
+  RowActionParams,
 } from "./components/columns/actions-column";
 // Main component
 export { DataTable } from "./components/data-table";
@@ -117,6 +125,7 @@ export type {
   InlineEditEditor,
   InlineEditOption,
   TableBehaviorConfig,
+  TableBulkEditConfig,
   TableColumnsConfig,
   TableConfig,
   TableEmptyStateConfig,
@@ -192,6 +201,39 @@ export type {
   UpdateTableViewInput,
 } from "./types/view-types";
 export type { TableActivityRecord } from "./utils/activity-shortcuts";
+// Bulk edit and actions: operations, plan, run and precheck (shared with Vue).
+export {
+  applyBulkOperation,
+  BULK_CONFIRM_ABOVE,
+  BULK_OPERATIONS,
+  type BulkApplyOptions,
+  type BulkConfirmReason,
+  type BulkEditPlan,
+  type BulkFieldConfig,
+  type BulkFieldOperation,
+  type BulkFieldSetting,
+  type BulkOperationId,
+  type BulkPlanChange,
+  type BulkPlanRow,
+  type BulkPrecheck,
+  type BulkPrecheckRow,
+  type BulkRowChange,
+  type BulkRowResult,
+  type BulkUpdateAdapter,
+  type BulkUpdateResponse,
+  type BulkValueSummary,
+  bulkActionRowResults,
+  bulkConfirmReasons,
+  bulkEditorWords,
+  bulkFieldOperations,
+  bulkPlanChanges,
+  bulkPrecheck,
+  bulkUndoChanges,
+  planBulkEdit,
+  runBulkChanges,
+  shiftBulkDate,
+  summarizeBulkValues,
+} from "./utils/bulk-operations";
 export {
   type CellActionDefinition,
   type CellActionPlacement,

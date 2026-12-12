@@ -61,6 +61,10 @@ export interface BulkActionResult {
   closeMenu: boolean;
   message?: string;
   success: boolean;
+  /** Ids the action refused: the dialog names them and offers a retry. */
+  failedIds?: string[];
+  /** One result per row, for the same purpose. */
+  results?: import("../utils/bulk-operations").BulkRowResult[];
 }
 
 // biome-ignore lint/suspicious/noConfusingVoidType: Keep void for backward compatibility with existing handlers returning Promise<void>.
@@ -403,6 +407,13 @@ export function normalizeBulkActionResult(
     closeMenu,
     message,
     success,
+    // Per-row answers survive normalisation (named refused rows, retry).
+    ...(Array.isArray(result.failedIds)
+      ? { failedIds: result.failedIds as string[] }
+      : {}),
+    ...(Array.isArray(result.results)
+      ? { results: result.results as BulkActionResult["results"] }
+      : {}),
   };
 }
 
@@ -1566,13 +1577,15 @@ export function useBulkActions<TData>({
       }
     }
 
-    if (provider?.actions.bulkUpdate) {
+    if (provider?.actions.bulkUpdate || provider?.actions.onBulkUpdate) {
       setBulkEditTargets(buildBulkEditTargets(selectedRows));
       return successResult;
     }
 
     const resolution = resolveBulkEditWithoutCustom({
-      hasBulkUpdateAction: Boolean(provider?.actions.bulkUpdate),
+      hasBulkUpdateAction: Boolean(
+        provider?.actions.bulkUpdate || provider?.actions.onBulkUpdate
+      ),
     });
 
     toast.info(resolution.message);
@@ -1586,6 +1599,7 @@ export function useBulkActions<TData>({
     selectedRows,
     onBulkEdit,
     provider?.actions.bulkUpdate,
+    provider?.actions.onBulkUpdate,
   ]);
 
   // Handle bulk delete

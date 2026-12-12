@@ -1,0 +1,43 @@
+import { test } from "bun:test";
+import {
+  applyBulkOperation,
+  bulkActionRowResults,
+  bulkConfirmReasons,
+  bulkEditorWords,
+  bulkFieldExclusion,
+  bulkFieldOperations,
+  bulkOperationLabel,
+  bulkOperationMissingValue,
+  bulkPlanChanges,
+  bulkPrecheck,
+  bulkResponseResults,
+  bulkSummaryText,
+  bulkUndoChanges,
+  bulkValueLabel,
+  fillBulkWords,
+  planBulkEdit,
+  runBulkChanges,
+  summarizeBulkValues,
+} from "../src/components/ui/yayaw-table/utils/bulk-operations";
+import { bulkOperationsSuite } from "./bulk-operations-suite";
+
+bulkOperationsSuite(test, {
+  applyBulkOperation,
+  bulkActionRowResults,
+  bulkConfirmReasons,
+  bulkEditorWords,
+  bulkFieldExclusion,
+  bulkFieldOperations,
+  bulkOperationLabel,
+  bulkOperationMissingValue,
+  bulkPlanChanges,
+  bulkPrecheck,
+  bulkResponseResults,
+  bulkSummaryText,
+  bulkUndoChanges,
+  bulkValueLabel,
+  fillBulkWords,
+  planBulkEdit,
+  runBulkChanges,
+  summarizeBulkValues,
+});

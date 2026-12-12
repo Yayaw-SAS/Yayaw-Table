@@ -209,7 +209,9 @@ const columns = computed<ColumnDef<TableRecord>[]>(() => {
     (context.config.table.allowEdit && Boolean(context.actions.value?.update)) ||
     (context.config.table.allowDelete && Boolean(context.actions.value?.delete)) ||
     (context.config.table.allowDuplicate &&
-      Boolean(context.actions.value?.duplicate));
+      Boolean(context.actions.value?.duplicate)) ||
+    // Host row actions alone also need the menu.
+    (context.rowActions?.value.length ?? 0) > 0;
   if (hasActions) {
     definitions.push({
       id: "actions",

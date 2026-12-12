@@ -167,6 +167,16 @@ export const presentationForm = {
       label: column.header,
       type: column.type === "boolean" ? ("switch" as const) : column.type,
       options: column.options,
+      // A unique name never takes one value on several rows: bulk edit leaves it out.
+      ...(column.id === "name" ? { unique: true } : {}),
+      // Prices change by a set value or a percentage of each row's own price.
+      ...(column.id === "price"
+        ? {
+            bulk: {
+              ops: ["replace", "increaseBy", "increasePercent"] as const,
+            },
+          }
+        : {}),
     })),
     // Long lists: a button opening a list that filters as you type.
     {
@@ -279,3 +289,64 @@ export const presentationActionAppearance = {
     },
   },
 } as const;
+
+/** Bulk edit settings: confirm above 50 rows, undo for 10 seconds. */
+export const presentationBulkEdit = { confirmAbove: 50, undo: true };
+
+type PresentationRow = Record<string, unknown>;
+
+/**
+ * A bulk action with parameters and a precheck: archived and draft products
+ * are listed as blocked with their reason, the others receive the message.
+ */
+export const presentationReminder = {
+  id: "remind",
+  label: "Send a reminder",
+  check: (row: PresentationRow) => {
+    if (row.status === "Archived") {
+      return "Archived product";
+    }
+    return row.status === "Draft" ? "Draft: not published yet" : undefined;
+  },
+  params: {
+    title: "Send a reminder",
+    description: "Each ready product's team receives this message.",
+    fields: [
+      {
+        name: "message",
+        label: "Message",
+        type: "text" as const,
+        required: true,
+      },
+    ],
+    defaultValues: { message: "Your renewal is due." },
+  },
+};
+
+/** Row actions: one asks for a confirmation, the other for a parameter. */
+export const presentationRowActions = {
+  draft: {
+    label: "Move to draft",
+    confirm: {
+      title: "Move this product to draft?",
+      description: "It leaves the catalogue until you publish it again.",
+      confirmLabel: "Move to draft",
+    },
+  },
+  price: {
+    label: "Change price",
+    params: {
+      title: "Change the price",
+      submitLabel: "Save price",
+      fields: [
+        {
+          name: "price",
+          label: "Price",
+          type: "number" as const,
+          required: true,
+        },
+      ],
+      defaultValues: (row: PresentationRow) => ({ price: row.price }),
+    },
+  },
+};

@@ -176,7 +176,8 @@ calculations, at most 2,000 rows for a chart) and computes in the browser.
 | `update` | `(id, patch, context?)` | `context.row` is the row as displayed (version fields included): use it for optimistic concurrency checks, never as trusted data. Inline edits send one field; `submitMode: "patch"` forms send changed fields only. |
 | `delete` | `(id, context?)` | Deleting the last row of the last page makes the table step back a page. |
 | `duplicate` | `(id)` | Return the copy in `data`; Ctrl/Cmd+D selects returned copies. |
-| `bulkUpdate` | `(ids, patch)` | Only the fields added in the bulk editor. On partial failure return `failedIds`: the complete subset still to update. |
+| `bulkUpdate` | `(ids, patch)` | Only the fields whose operation changes the rows (every field starts on "Keep"); rows sharing a patch come in one call. On partial failure return `failedIds`: the complete subset still to update. |
+| `onBulkUpdate` | `(changes: { id, patch, row }[])` | Optional: the whole bulk edit in one request, each row with its own patch (`+10 %`, add to a list…). Return `{ success, results: [{ id, success, error }] }` or `failedIds`. |
 | `bulkDelete` | `(ids)` | Same `failedIds` rule. Without it the table calls `delete` per row. |
 | `bulkCopy` | `(ids)` | Bulk Copy when there is no `onBulkCopy`; the table refreshes after a success. React up to 3.6.1 never called it. |
 | `reorder` | `({ viewId, id, previousId?, nextId? }, { row })` | Store one order per view; never modify records. `{ success, error? }`. |

@@ -46,13 +46,49 @@ export interface ActionItem<TData> {
    * Can return a boolean to indicate success/failure or void
    * Not required if customRenderer is provided
    */
-  onClick?: (row: TData) => Promise<boolean | undefined> | undefined;
+  onClick?: (
+    row: TData,
+    params?: Record<string, unknown>
+  ) => Promise<boolean | undefined> | undefined;
+
+  /**
+   * Ask before running: `true` uses the default words. Destructive actions
+   * with a confirmation get the destructive button.
+   */
+  confirm?: boolean | RowActionConfirm;
+
+  /**
+   * Ask for parameters first, with the form engine: `onClick(row, params)`
+   * receives the validated values.
+   */
+  params?: RowActionParams<TData>;
 
   /**
    * Type of action (for predefined actions like edit and delete)
    */
   type?: "custom" | "delete" | "duplicate" | "edit" | "view";
 }
+
+/** Words of a row action's confirmation. */
+export interface RowActionConfirm {
+  title?: string;
+  description?: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+}
+
+/** A row or bulk action's parameters form. */
+export interface ActionParamsConfig<TRows> {
+  title?: string;
+  description?: string;
+  submitLabel?: string;
+  fields: import("../forms/types").AnyFieldDefinition[];
+  defaultValues?:
+    | Record<string, unknown>
+    | ((rows: TRows) => Record<string, unknown>);
+}
+
+export type RowActionParams<TData> = ActionParamsConfig<TData>;
 
 export interface ActionsColumnProps<TData> {
   /**

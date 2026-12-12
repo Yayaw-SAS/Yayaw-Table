@@ -110,6 +110,7 @@ for (const file of [
   "form-experience.css",
   "inline-edit.ts",
   "inline-grid.ts",
+  "bulk-operations.ts",
 ]) {
   await copyFile(
     new URL(`../src/components/ui/yayaw-table/utils/${file}`, import.meta.url),

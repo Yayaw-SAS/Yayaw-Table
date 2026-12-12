@@ -379,6 +379,10 @@ export function withTableFormats<T extends ColumnValueFormat>(
 export interface ColumnDefinition {
   /** Title of the form section generated forms put this column's field in. */
   group?: string;
+  /** Bulk editing of the generated field: `false`, or `{ ops, irreversible }`. */
+  bulk?: import("../utils/bulk-operations").BulkFieldSetting;
+  /** Values unique per row are never bulk edited. */
+  unique?: boolean;
   /** Application filter control; writes the same state as saved views and reset. */
   /** Operators supported by this column's server contract; omitted offers every operator for its type. */
   filterOperators?: string[];
@@ -664,6 +668,22 @@ export interface ColumnDefinition {
  * Configuration for the table behavior
  */
 /** Per-mode defaults (`list`, …) come from the display mode registry. */
+/** Table-wide bulk edit behavior (`table.bulkEdit`). */
+export interface TableBulkEditConfig {
+  /**
+   * Ask for a strong confirmation (a checkbox to tick) when more rows than
+   * this change at once. Clearing a value or an irreversible field always
+   * asks. Default 50.
+   */
+  confirmAbove?: number;
+  /** Offer "Undo" for 10 seconds after a bulk edit (default true). */
+  undo?: boolean | { durationMs?: number };
+  /** Show the preview step before applying (default true). */
+  preview?: boolean;
+  /** "Show row" in the result list; without it, the row is scrolled into view. */
+  onShowRow?: (id: string) => void;
+}
+
 export interface TableBehaviorConfig
   extends GenericModeTableConfigs,
     ActionAppearanceConfig<ComponentType<{ className?: string; size?: number }>> {
@@ -700,6 +720,9 @@ export interface TableBehaviorConfig
    * Allow bulk edit action
    */
   allowBulkEdit: boolean;
+
+  /** Bulk edit preview, confirmation threshold and undo. */
+  bulkEdit?: TableBulkEditConfig;
 
   /**
    * Allow bulk delete action

@@ -46,6 +46,12 @@ import { normalizeBulkActionResult } from "../../hooks/use-bulk-actions";
 import { useLocale, useTranslations } from "../../providers/table-provider";
 import type { Row } from "../../tanstack";
 import {
+  bulkActionRowResults,
+  bulkPrecheck,
+  bulkRowLabel,
+  fillBulkWords,
+} from "../../utils/bulk-operations";
+import {
   type DeleteConfirmationConfig,
   deleteConfirmationMatches,
   deleteConfirmationValue,
@@ -55,12 +61,19 @@ import type { BulkActionId } from "../../utils/table-contracts";
 import { BULK_ACTION_TOOLTIP_DELAY_MS } from "../../utils/table-contracts";
 import { TableTooltip } from "../../utils/table-tooltip";
 import { TypedConfirmation } from "../details/typed-confirmation";
+import { useBulkWords } from "../forms/use-bulk-words";
 import { AlertDialogContent } from "../layers/layered-surfaces";
+import { ActionRunDialog, type ActionRunOutcome } from "./action-run-dialog";
 
 export interface BulkActionContext<TData> {
   selectedRows: Row<TData>[];
   selectedOriginalRows: TData[];
   selectedCount: number;
+  /** The validated values of the action's `params` form. */
+  params?: Record<string, unknown>;
+  /** The rows `check` let through (all selected rows without `check`). */
+  readyRows?: TData[];
+  readyIds?: string[];
 }
 
 export interface BulkActionConfirmConfig<TData> {
@@ -73,7 +86,7 @@ export interface BulkActionConfirmConfig<TData> {
 export type BulkActionVariant = "default" | "destructive";
 
 // biome-ignore lint/suspicious/noConfusingVoidType: Bulk handlers may intentionally return void when the app owns feedback and follow-up behavior.
-export type BulkActionHandlerResult = BulkActionResult | void;
+export type BulkActionHandlerResult = Partial<BulkActionResult> | void;
 
 export type BulkActionHandler<TData> = (
   ctx: BulkActionContext<TData>
@@ -88,6 +101,13 @@ export interface BulkAction<TData> {
   label: string;
   onClick: BulkActionHandler<TData>;
   variant?: BulkActionVariant;
+  /** Ask for parameters before running, in the confirmation (the form engine). */
+  params?: import("../columns/actions-column").ActionParamsConfig<TData[]>;
+  /**
+   * Precheck: a reason (or `false`) for a row the action cannot run on. The
+   * dialog lists ready and blocked rows; `onClick` gets `readyRows`.
+   */
+  check?: (row: TData) => boolean | null | string | undefined;
 }
 
 export type CustomBulkActionsInput<TData> =
@@ -194,6 +214,12 @@ export interface BulkActionsMenuProps<TData> {
   onSelectAll?: () => Promise<void> | void;
 
   /**
+   * A search or filter narrows the rows: Select all reads "Select the N
+   * matching the filter".
+   */
+  selectAllFiltered?: boolean;
+
+  /**
    * Whether the cross-page selection is loading.
    */
   isSelectingAll?: boolean;
@@ -259,6 +285,8 @@ interface BulkActionsMenuActionTabsOptions<TData> {
   isSelectingAll: boolean;
   selectAllCount?: number;
   selectAllLimit?: number;
+  /** Label of Select all when a search or filter narrows the rows. */
+  selectFilteredLabel?: string;
   selectedRows: Row<TData>[];
   showBulkDelete: boolean;
   showBulkEdit: boolean;
@@ -402,7 +430,9 @@ const isValidBulkAction = <TData,>(
     action.id.length > 0 &&
     typeof action.label === "string" &&
     action.label.length > 0 &&
-    typeof action.icon === "function" &&
+    // Function components, or memo / forwardRef objects (lucide icons).
+    (typeof action.icon === "function" ||
+      (typeof action.icon === "object" && action.icon !== null)) &&
     typeof action.onClick === "function"
   );
 };
@@ -451,6 +481,7 @@ export function buildBulkActionsMenuActionTabs<TData>({
   isSelectingAll,
   selectAllCount,
   selectAllLimit,
+  selectFilteredLabel,
   selectedRows,
   showBulkDelete,
   showBulkEdit,
@@ -480,6 +511,8 @@ export function buildBulkActionsMenuActionTabs<TData>({
             id: "selectAll" as const,
             icon: isSelectingAll ? Loader2 : CheckCheck,
             kind: "built-in" as const,
+            label:
+              selectAllLimit === undefined ? selectFilteredLabel : undefined,
             translationKey:
               selectAllLimit === undefined
                 ? "bulk.select_all"
@@ -767,6 +800,103 @@ export async function executeConfirmableBulkActionWithLock<TData>({
   }
 }
 
+const textOf = <TData,>(
+  value: string | ((ctx: BulkActionContext<TData>) => string) | undefined,
+  context: BulkActionContext<TData>
+) => (typeof value === "function" ? value(context) : value);
+
+/**
+ * A bulk action with `params` or `check`: the precheck of the selection, the
+ * parameters form, then the per-row result with a retry of refused rows.
+ */
+function CustomBulkActionRun<TData>({
+  action,
+  context,
+  onClose,
+  onDone,
+}: {
+  action: BulkAction<TData>;
+  context: BulkActionContext<TData>;
+  onClose: () => void;
+  onDone: (result: BulkActionResult) => void;
+}) {
+  const words = useBulkWords();
+  const { selectedRows, selectedCount } = context;
+  const precheck = bulkPrecheck(
+    selectedRows.map((row) => ({
+      id: row.id,
+      row: row.original as Record<string, unknown>,
+    })),
+    action.check as
+      | ((row: Record<string, unknown>) => boolean | null | string | undefined)
+      | undefined,
+    bulkRowLabel
+  );
+  const defaults =
+    typeof action.params?.defaultValues === "function"
+      ? action.params.defaultValues(context.selectedOriginalRows)
+      : action.params?.defaultValues;
+  const run = async (
+    params: Record<string, unknown> | undefined,
+    only?: string[]
+  ): Promise<ActionRunOutcome | undefined> => {
+    const readyIds = precheck.ready
+      .map((row) => row.id)
+      .filter((id) => !only || only.includes(id));
+    const readyRows = selectedRows.filter((row) => readyIds.includes(row.id));
+    const result = await executeCustomBulkAction({
+      action,
+      context: {
+        ...context,
+        params,
+        readyIds,
+        readyRows: readyRows.map((row) => row.original),
+      },
+    });
+    if (!result) {
+      return;
+    }
+    const results = bulkActionRowResults(readyIds, result);
+    if (results?.some((entry) => !entry.success)) {
+      return { results };
+    }
+    if (!result.success) {
+      return { error: result.message || words.actionFailed };
+    }
+    onDone(result);
+    return;
+  };
+  const title =
+    textOf(action.confirm?.title, context) ||
+    action.params?.title ||
+    fillBulkWords(
+      selectedCount === 1 ? words.actionTitleOne : words.actionTitle,
+      { action: action.label, count: selectedCount }
+    );
+  return (
+    <ActionRunDialog
+      cancelLabel={textOf(action.confirm?.cancelLabel, context)}
+      confirmLabel={textOf(action.confirm?.confirmLabel, context)}
+      description={textOf(action.confirm?.description, context)}
+      destructive={action.variant === "destructive"}
+      onOpenChange={(open) => {
+        if (!open) {
+          onClose();
+        }
+      }}
+      onRun={run}
+      open
+      params={
+        action.params
+          ? { ...action.params, defaultValues: defaults }
+          : undefined
+      }
+      precheck={precheck}
+      title={title}
+    />
+  );
+}
+
 /**
  * BulkActionsMenu Component
  *
@@ -791,6 +921,7 @@ export function BulkActionsMenu<TData>({
   selectAllCount,
   selectAllLimit,
   onSelectAll,
+  selectAllFiltered = false,
   isSelectingAll = false,
   viewportBottomOffset,
   viewportTopOffset,
@@ -811,6 +942,13 @@ export function BulkActionsMenu<TData>({
   const [typedConfirmation, setTypedConfirmation] = useState("");
   const { t } = useTranslations();
   const locale = useLocale();
+  const words = useBulkWords();
+  const [runAction, setRunAction] = useState<BulkAction<TData> | null>(null);
+  const selectFilteredLabel = selectAllFiltered
+    ? fillBulkWords(words.selectFiltered, {
+        count: selectAllCount ?? selectedRows.length,
+      })
+    : undefined;
   const showSelectAllAction = canSelectAll && typeof onSelectAll === "function";
   const selectedRowsKey = useMemo(
     () => selectedRows.map((row) => row.id).join("|"),
@@ -830,6 +968,7 @@ export function BulkActionsMenu<TData>({
         isSelectingAll,
         selectAllCount,
         selectAllLimit,
+        selectFilteredLabel,
         selectedRows,
         showBulkDelete,
         showBulkEdit,
@@ -837,6 +976,7 @@ export function BulkActionsMenu<TData>({
         tagActions,
       }),
     [
+      selectFilteredLabel,
       selectAllLimit,
       bulkActionAppearance,
       customBulkActions,
@@ -903,6 +1043,24 @@ export function BulkActionsMenu<TData>({
     removeTags: tagActions?.onRemove,
   };
 
+  // Parameters or a precheck open the run dialog; `confirm` alone, the alert.
+  const handleCustomTab = (tab: CustomBulkActionTab<TData>) => {
+    if (tab.action.params || tab.action.check) {
+      setRunAction(tab.action);
+      return;
+    }
+    if (tab.action.confirm) {
+      pendingActionRef.current = tab;
+      setSelectedAction(tab.id);
+      setShowConfirmation(true);
+      return;
+    }
+    executeCustomBulkAction({
+      action: tab.action,
+      context: actionContext,
+    }).then(handleCustomActionResult);
+  };
+
   const handleTabClick = (tab: BulkActionsMenuActionTab<TData>) => {
     if (isConfirmingAction) {
       return;
@@ -913,17 +1071,7 @@ export function BulkActionsMenu<TData>({
     }
 
     if (tab.kind === "custom") {
-      if (tab.action.confirm) {
-        pendingActionRef.current = tab;
-        setSelectedAction(tab.id);
-        setShowConfirmation(true);
-        return;
-      }
-
-      executeCustomBulkAction({
-        action: tab.action,
-        context: actionContext,
-      }).then(handleCustomActionResult);
+      handleCustomTab(tab);
       return;
     }
 
@@ -1178,6 +1326,15 @@ export function BulkActionsMenu<TData>({
           </AlertDialogContent>
         </AlertDialog>
 
+        {runAction ? (
+          <CustomBulkActionRun
+            action={runAction}
+            context={actionContext}
+            onClose={() => setRunAction(null)}
+            onDone={handleCustomActionResult}
+          />
+        ) : null}
+
         {/* Bulk action buttons */}
         <div
           className="flex flex-wrap items-center gap-1 rounded-2xl bg-primary p-1 pl-2 text-primary-foreground shadow-xl sm:rounded-full"
@@ -1207,7 +1364,8 @@ export function BulkActionsMenu<TData>({
                 <button
                   aria-label={label}
                   className={cn(
-                    "flex size-9 shrink-0 items-center justify-center rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary-foreground/70 data-[popup-open]:bg-primary-foreground/15",
+                    "flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-2 outline-none sm:min-h-9 sm:min-w-9 md:px-3",
+                    "outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary-foreground/70 data-[popup-open]:bg-primary-foreground/15",
                     tab.disabled &&
                       (tab.kind === "built-in" && tab.id === "selectAll"
                         ? "cursor-wait opacity-70"
@@ -1231,6 +1389,12 @@ export function BulkActionsMenu<TData>({
                     )}
                     size={20}
                   />
+                  <span
+                    className="hidden max-w-40 truncate font-medium text-sm md:inline"
+                    data-bulk-action-label=""
+                  >
+                    {label}
+                  </span>
                 </button>
               </TableTooltip>
             );
