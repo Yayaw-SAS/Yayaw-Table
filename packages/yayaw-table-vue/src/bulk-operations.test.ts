@@ -1,0 +1,43 @@
+import { it } from "vitest";
+import { bulkOperationsSuite } from "../../../tests/bulk-operations-suite";
+import {
+  applyBulkOperation,
+  bulkActionRowResults,
+  bulkConfirmReasons,
+  bulkEditorWords,
+  bulkFieldExclusion,
+  bulkFieldOperations,
+  bulkOperationLabel,
+  bulkOperationMissingValue,
+  bulkPlanChanges,
+  bulkPrecheck,
+  bulkResponseResults,
+  bulkSummaryText,
+  bulkUndoChanges,
+  bulkValueLabel,
+  fillBulkWords,
+  planBulkEdit,
+  runBulkChanges,
+  summarizeBulkValues,
+} from "./bulk-operations";
+
+bulkOperationsSuite(it, {
+  applyBulkOperation,
+  bulkActionRowResults,
+  bulkConfirmReasons,
+  bulkEditorWords,
+  bulkFieldExclusion,
+  bulkFieldOperations,
+  bulkOperationLabel,
+  bulkOperationMissingValue,
+  bulkPlanChanges,
+  bulkPrecheck,
+  bulkResponseResults,
+  bulkSummaryText,
+  bulkUndoChanges,
+  bulkValueLabel,
+  fillBulkWords,
+  planBulkEdit,
+  runBulkChanges,
+  summarizeBulkValues,
+});
