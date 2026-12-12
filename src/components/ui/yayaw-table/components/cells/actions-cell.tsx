@@ -28,7 +28,8 @@ import { TableTooltip } from "../../utils/table-tooltip";
 
 import type { ActionItem } from "../columns/actions-column";
 import { TypedDeleteDialog } from "../details/delete-confirm-dialog";
-import { ActionRunDialog } from "../bulk-actions/action-run-dialog";
+import type { ActionRunDialogProps } from "../bulk-actions/action-run-dialog";
+import { lazyComponent } from "../lazy-component";
 import {
   type CatalogueFormState,
   catalogueFormAtom,
@@ -54,6 +55,14 @@ interface ActionsCellProps<TData> {
   recordTitle?: (row: TData) => string;
 }
 
+
+// The run dialog (and the form engine behind its parameters) loads when a row
+// action asks first, not with the table.
+const ActionRunDialog = lazyComponent<ActionRunDialogProps>(() =>
+  import("../bulk-actions/action-run-dialog").then(
+    (module) => module.ActionRunDialog
+  )
+);
 export function isStandardActionAllowed<TData>(
   rowData: TData,
   guard: ((row: TData) => boolean) | undefined

@@ -25,7 +25,7 @@ import {
   detailTitle,
 } from "../../utils/record-details";
 import { TableTooltip } from "../../utils/table-tooltip";
-import { ActionRunDialog } from "../bulk-actions/action-run-dialog";
+import type { ActionRunDialogProps } from "../bulk-actions/action-run-dialog";
 import type { ActionItem } from "../columns/actions-column";
 import { TypedDeleteDialog } from "../details/delete-confirm-dialog";
 import {
@@ -34,6 +34,7 @@ import {
   openUpdateForm,
 } from "../forms/atoms/catalogue-form-atoms";
 import { DropdownMenuContent } from "../layers/layered-content";
+import { lazyComponent } from "../lazy-component";
 
 // Type definition for ActionsCell props
 interface ActionsCellProps<TData> {
@@ -53,6 +54,13 @@ interface ActionsCellProps<TData> {
   recordTitle?: (row: TData) => string;
 }
 
+// The run dialog (and the form engine behind its parameters) loads when a row
+// action asks first, not with the table.
+const ActionRunDialog = lazyComponent<ActionRunDialogProps>(() =>
+  import("../bulk-actions/action-run-dialog").then(
+    (module) => module.ActionRunDialog
+  )
+);
 export function isStandardActionAllowed<TData>(
   rowData: TData,
   guard: ((row: TData) => boolean) | undefined

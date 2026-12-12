@@ -285,12 +285,16 @@ test("bulk edit notes conditions on values that differ across rows", async ({
   await page.getByRole("button", { name: BULK_EDIT }).click();
   await page.getByRole("button", { name: "Add a field" }).click();
   await page.locator('[data-bulk-option="description"]').click();
-  await expect(page.locator('[data-bulk-mixed="description"]')).toHaveText(
-    "Values of Category differ across the selection: the condition is treated as not met."
+  // The rule names the field to choose first, with a button that adds it.
+  const mixed = page.locator('[data-bulk-mixed="description"]');
+  await expect(mixed).toContainText(
+    "Category differs across the selection, so this rule does not apply. Choose Category first."
   );
-  // Setting the category in the draft settles the condition.
-  await page.getByRole("button", { name: "Add a field" }).click();
-  await page.locator('[data-bulk-option="category"]').click();
+  await mixed.getByRole("button", { name: "Choose Category" }).click();
+  // An added field keeps its values until an operation is chosen.
+  await page
+    .locator('[data-bulk-field="category"] [data-bulk-op="replace"]')
+    .click();
   await choose(page, "Category", "Service");
   await expect(page.locator('[data-bulk-mixed="description"]')).toHaveCount(0);
 });

@@ -149,7 +149,7 @@ export function RecordPresentationExample() {
         },
       },
     ],
-    [setLastAction]
+    []
   );
   const details = useMemo(
     () => ({
