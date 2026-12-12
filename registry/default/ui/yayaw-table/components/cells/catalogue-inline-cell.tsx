@@ -34,7 +34,8 @@ export function CatalogueInlineCell<TData extends Record<string, unknown>>({
   const field = config?.fields.find(
     (candidate) => candidate.name === inlineConfig.formField
   );
-  if (!canEditInlineFormField(config, field, context)) {
+  const formOptions = { columnEditor: Boolean(inlineConfig.component) };
+  if (!canEditInlineFormField(config, field, context, formOptions)) {
     return displayValue;
   }
   const { searchOptions, resolveOptions, createOption } = field ?? {};
@@ -63,7 +64,8 @@ export function CatalogueInlineCell<TData extends Record<string, unknown>>({
           config,
           inlineConfig.formField,
           value,
-          context
+          context,
+          formOptions
         );
         return result.success ? await onCommit(result.committedValue) : result;
       }}

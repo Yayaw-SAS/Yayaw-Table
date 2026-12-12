@@ -165,8 +165,8 @@ it("edits a date and time cell inline and commits an ISO instant", async () => {
       .querySelector("button")
       ?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
   );
-  // The cell types its date and time as the form does (field kit).
-  const input = container.querySelector<HTMLInputElement>(
+  // The cell types its date and time as the form does (field kit), in its panel.
+  const input = document.querySelector<HTMLInputElement>(
     "input[data-inline-formatted]"
   );
   expect(input?.value).toBe("10/14/2026 09:30");

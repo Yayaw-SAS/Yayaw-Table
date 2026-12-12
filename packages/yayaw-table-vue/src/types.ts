@@ -12,6 +12,11 @@ import type {
   FormLayoutRuntime,
 } from "./form-layout";
 import type { GalleryDisplayLimits } from "./gallery-view-state";
+import type {
+  InlineEditHint,
+  InlineEditSaveMode,
+  InlineEditSurface,
+} from "./inline-edit";
 import type { KanbanDisplayLimits } from "./kanban-lanes";
 import type {
   TableGalleryMediaConfig,
@@ -55,6 +60,11 @@ export type DateDisplayPreset = import("./value-format").DateDisplayPreset;
 
 export type ColumnType = import("./table-contracts").TableDataType;
 
+export type {
+  InlineEditHint,
+  InlineEditSaveMode,
+  InlineEditSurface,
+} from "./inline-edit";
 export type InlineEditEditor =
   | "auto"
   | "boolean"
@@ -87,7 +97,39 @@ export interface InlineEditColumnConfig {
   formField?: string;
   options?: SelectOption[];
   readonly?: boolean;
+  /** Where the editor opens: an anchored panel (default) or in the cell. */
+  surface?: InlineEditSurface;
+  /** Outline of editable cells: on hover and focus (default) or always. */
+  hint?: InlineEditHint;
+  /** `"debounce"` saves after `debounceMs` while typing (default); `"confirm"` waits for Enter, Tab or leaving. */
+  saveMode?: InlineEditSaveMode;
+  /** Ctrl/⌘+V of a spreadsheet column fills the cells below, after a preview. Default true. */
+  paste?: boolean;
+  /** Fill handle and Shift+↓ then Ctrl/⌘+D copy the value down, after a preview. Default true. */
+  fill?: boolean;
+  /** Per-row (and per-field) permission, checked with the table's `canEditRow`. */
+  canEdit?: (row: TableRecord) => boolean;
+  /**
+   * The column's own editor, for custom types: a component receiving
+   * `modelValue`, `row`, `label`, `error`, `errorId` and emitting
+   * `update:modelValue`, `commit` (optionally with the final value) and `cancel`.
+   */
+  component?: Component;
+  /** Checks a value before it is saved; returns the message to show. */
+  validate?: (value: unknown, row: TableRecord) => string | undefined;
+  /** Creates an option from the text typed in a select or multi-select editor. */
+  onCreateOption?: (
+    label: string,
+    context: { row: TableRecord; signal: AbortSignal }
+  ) => SelectOption | Promise<SelectOption>;
+  /** Multi-select: the first value is the main one; a star on each chip makes it first. */
+  primary?: boolean;
 }
+
+/** What `InlineEditField`'s `onSave` answers: `true`, or the host's result with its messages. */
+export type InlineEditFieldSaveResult =
+  | boolean
+  | { success: boolean; error?: string; fieldErrors?: Record<string, string> };
 
 export interface TableInlineEditConfig {
   enabled?: boolean;
@@ -95,6 +137,18 @@ export interface TableInlineEditConfig {
   trigger?: "doubleClickEnter";
   optimistic?: boolean;
   showDelayIndicator?: boolean;
+  /** Where editors open: an anchored panel at least 280 px wide (default) or in the cell. */
+  surface?: InlineEditSurface;
+  /** Outline of editable cells: on hover and focus (default) or always. */
+  hint?: InlineEditHint;
+  /** `"debounce"` saves after `debounceMs` while typing (default); `"confirm"` waits for Enter, Tab or leaving. */
+  saveMode?: InlineEditSaveMode;
+  /** Ctrl/⌘+V of a spreadsheet column fills the cells below, after a preview. Default true. */
+  paste?: boolean;
+  /** Fill handle and Shift+↓ then Ctrl/⌘+D copy a value down, after a preview. Default true. */
+  fill?: boolean;
+  /** A toast "X updated · Undo" and Ctrl/⌘+Z after each change. Default true. */
+  undo?: boolean;
 }
 
 export type CalculationType =

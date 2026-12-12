@@ -16,6 +16,10 @@ import {
   dateTimeInputValue,
 } from "../utils/value-format";
 import {
+  type InlineEditBehavior,
+  resolveInlineEditBehavior,
+} from "../utils/inline-edit";
+import {
   resolveDataType,
   resolveDataTypeEditor,
   TABLE_DATA_TYPES,
@@ -66,10 +70,25 @@ export interface InlineEditColumnRuntimeConfig {
   timeZone?: string;
   /** The column's number or date format: numbers and dates are typed in it. */
   format?: ColumnValueFormat;
+  /** Panel or cell, outline hint, save mode, paste, fill and undo. */
+  behavior?: InlineEditBehavior;
+  /** The column's label (toasts, panel, accessible names). */
+  label?: string;
+  /** Per-row permission of the column (`inlineEdit.canEdit`). */
+  canEdit?: InlineEditColumnConfig["canEdit"];
+  /** The column's own editor (`inlineEdit.component`). */
+  component?: InlineEditColumnConfig["component"];
+  /** The column's own check (`inlineEdit.validate`). */
+  validate?: InlineEditColumnConfig["validate"];
+  /** Options created from the editor (`inlineEdit.onCreateOption`). */
+  onCreateOption?: InlineEditColumnConfig["onCreateOption"];
+  /** Multi-select whose first value is the main one (`inlineEdit.primary`). */
+  primary?: boolean;
 }
 
 interface InlineEditColumnLike {
   id: string;
+  header?: unknown;
   type?: string;
   typeKey?: string;
   accessorKey?: unknown;
@@ -114,6 +133,7 @@ export interface InlineEditTableRuntimeConfig {
   trigger: "doubleClickEnter";
   optimistic: boolean;
   showDelayIndicator: boolean;
+  behavior: InlineEditBehavior;
 }
 
 interface ResolveInlineEditColumnConfigOptions {
@@ -181,6 +201,11 @@ export interface UseInlineEditRuntimeOptions {
   toDraft?: (value: unknown) => unknown;
   /** Shown when a save fails without a message of its own. */
   saveFailedMessage?: string;
+  /**
+   * Save after `debounceMs` while the draft changes (default). `false` waits
+   * for `commitAndClose` (Enter, Tab, leaving the editor).
+   */
+  autoSave?: boolean;
 }
 
 function normalizeInlineEditTableConfig(
@@ -192,6 +217,7 @@ function normalizeInlineEditTableConfig(
     trigger: inlineConfig?.trigger ?? "doubleClickEnter",
     optimistic: inlineConfig?.optimistic ?? true,
     showDelayIndicator: inlineConfig?.showDelayIndicator ?? true,
+    behavior: resolveInlineEditBehavior(inlineConfig),
   };
 }
 
@@ -219,6 +245,7 @@ export function resolveInlineEditColumnConfig(
   );
   const isSystemColumn = column.id === "actions" || column.id === "select";
   const supportsEditor =
+    Boolean(inlineColumnConfig.component) ||
     column.type === "dynamicType" ||
     TABLE_DATA_TYPES[resolveDataType(column.type)].inline !== null ||
     (inlineColumnConfig.editor && inlineColumnConfig.editor !== "auto");
@@ -250,7 +277,35 @@ export function resolveInlineEditColumnConfig(
     ...(column.withTime ? { withTime: true } : {}),
     ...(column.timeZone ? { timeZone: column.timeZone } : {}),
     ...(format ? { format } : {}),
+    behavior: resolveInlineEditBehavior(
+      tableInlineConfig,
+      inlineColumnConfig
+    ),
+    ...inlineColumnExtras(column, inlineColumnConfig),
   };
+}
+
+/** The column's label and its own inline options (rights, editor, checks, creation, main item). */
+function inlineColumnExtras(
+  column: InlineEditColumnLike,
+  config: InlineEditColumnConfig
+): Partial<InlineEditColumnRuntimeConfig> {
+  const given = {
+    canEdit: config.canEdit,
+    component: config.component,
+    validate: config.validate,
+    onCreateOption: config.onCreateOption,
+  };
+  const extras = Object.fromEntries(
+    Object.entries(given).filter(([, value]) => value !== undefined)
+  ) as Partial<InlineEditColumnRuntimeConfig>;
+  if (typeof column.header === "string") {
+    extras.label = column.header;
+  }
+  if (config.primary) {
+    extras.primary = true;
+  }
+  return extras;
 }
 
 export const resolveInlineEditor = resolveDataTypeEditor;
@@ -633,6 +688,7 @@ export function useInlineEditRuntime({
   timeZone,
   toDraft,
   saveFailedMessage = "Inline edit save failed.",
+  autoSave = true,
 }: UseInlineEditRuntimeOptions) {
   const draftOf = useCallback(
     (value: unknown) =>
@@ -807,13 +863,13 @@ export function useInlineEditRuntime({
         return;
       }
 
-      if (options?.disableAutoSave) {
+      if (options?.disableAutoSave || !autoSave) {
         return;
       }
 
       scheduleSave();
     },
-    [clearScheduledSave, scheduleSave]
+    [autoSave, clearScheduledSave, scheduleSave]
   );
 
   const flushChanges = useCallback(async (): Promise<boolean> => {

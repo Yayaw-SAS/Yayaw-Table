@@ -19,6 +19,9 @@ import type {
 import CellRenderer from "./CellRenderer.vue";
 
 const mounted: VueWrapper[] = [];
+// Inline editors open in a panel teleported to the page, so queries look at
+// the whole document rather than inside the mounted cell.
+const page = () => new DOMWrapper(document.body);
 afterEach(() => {
   for (const wrapper of mounted.splice(0)) {
     wrapper.unmount();
@@ -85,7 +88,7 @@ describe("catalogue-backed inline editing", () => {
       row: { id: "1", image: source },
       column: { id: "image", header: "Product", type: "image" },
     });
-    const trigger = wrapper.get("[data-image-preview-trigger]");
+    const trigger = page().get("[data-image-preview-trigger]");
     expect(trigger.element.tagName).toBe("SPAN");
     expect(trigger.attributes("tabindex")).toBeUndefined();
     expect(trigger.find("button").exists()).toBe(false);
@@ -96,7 +99,7 @@ describe("catalogue-backed inline editing", () => {
     }
     await flushPromises();
     expect(
-      wrapper.get<HTMLInputElement>('input[type="url"]').element.value
+      page().get<HTMLInputElement>('input[type="url"]').element.value
     ).toBe(source);
   });
 
@@ -163,9 +166,9 @@ describe("catalogue-backed inline editing", () => {
       },
     });
     await wrapper.trigger("click");
-    expect(wrapper.get("input").attributes("data-field-kind")).toBe("number");
-    await wrapper.get("input").setValue("2");
-    await wrapper.get("input").trigger("blur");
+    expect(page().get("input").attributes("data-field-kind")).toBe("number");
+    await page().get("input").setValue("2");
+    await page().get("input").trigger("blur");
     await flushPromises();
     expect(update).toHaveBeenCalledWith(
       "1",
@@ -194,12 +197,12 @@ describe("catalogue-backed inline editing", () => {
       },
     });
     await wrapper.trigger("click");
-    await wrapper.get("input").setValue("0");
-    await wrapper.get("input").trigger("blur");
+    await page().get("input").setValue("0");
+    await page().get("input").trigger("blur");
     await flushPromises();
     expect(update).not.toHaveBeenCalled();
     expect(row.amount).toBe(10);
-    expect(wrapper.text()).toContain("Must be positive");
+    expect(page().text()).toContain("Must be positive");
   });
 
   it("loads catalogue options and preserves numeric IDs across change and blur", async () => {
@@ -246,20 +249,20 @@ describe("catalogue-backed inline editing", () => {
       update: () => Promise.reject(new Error("Offline")),
     });
     await wrapper.trigger("click");
-    await wrapper.get("input").setValue("25");
-    await wrapper.get("input").trigger("blur");
+    await page().get("input").setValue("25");
+    await page().get("input").trigger("blur");
     await flushPromises();
     expect(row.amount).toBe(10);
-    expect(wrapper.get("input").element.value).toBe("25");
-    expect(wrapper.text()).toContain("Offline");
+    expect(page().get("input").element.value).toBe("25");
+    expect(page().text()).toContain("Offline");
   });
 
   it("does not roll back a persisted value when refreshing fails", async () => {
     const { wrapper, row, context } = createCell();
     context.refresh = vi.fn(() => Promise.reject(new Error("Refresh failed")));
     await wrapper.trigger("click");
-    await wrapper.get("input").setValue("25");
-    await wrapper.get("input").trigger("blur");
+    await page().get("input").setValue("25");
+    await page().get("input").trigger("blur");
     await flushPromises();
     expect(row.amount).toBe(25);
   });
@@ -287,7 +290,7 @@ describe("catalogue-backed inline editing", () => {
       },
     });
     await wrapper.trigger("click");
-    expect(wrapper.find("input").exists()).toBe(false);
+    expect(page().find("input").exists()).toBe(false);
     expect(update).not.toHaveBeenCalled();
   });
 });
@@ -335,7 +338,7 @@ it.each([
   const body = new DOMWrapper(document.body);
   const popup = body.get('[data-slot="select-content"]');
   expect(popup.attributes("data-state")).toBe("open");
-  expect(wrapper.find('select:not([aria-hidden="true"])').exists()).toBe(false);
+  expect(page().find('select:not([aria-hidden="true"])').exists()).toBe(false);
   expect(popup.get("[data-disabled]").text()).toBe("Disabled");
   await popup
     .get('[role="option"]:nth-child(2)')
@@ -401,7 +404,7 @@ it("cancels a single select with Escape without persisting a change", async () =
     .trigger("keydown", { key: "Escape" });
   await settle();
   expect(update).not.toHaveBeenCalled();
-  expect(wrapper.find('[role="combobox"]').exists()).toBe(false);
+  expect(page().find('[role="combobox"]').exists()).toBe(false);
 });
 
 it("starts editing where the DOM has no HTMLSelectElement global", async () => {
@@ -411,7 +414,7 @@ it("starts editing where the DOM has no HTMLSelectElement global", async () => {
     const { wrapper } = createCell();
     await wrapper.trigger("click");
     await flushPromises();
-    expect(wrapper.find("input").exists()).toBe(true);
+    expect(page().find("input").exists()).toBe(true);
     expect(warn).not.toHaveBeenCalled();
   } finally {
     warn.mockRestore();
@@ -427,19 +430,19 @@ it("renders searchable choices outside the cell and preserves primitive selectio
   await wrapper.trigger("click");
   await settle();
   expect(document.activeElement).toBe(
-    wrapper.get('input[role="combobox"]').element
+    page().get('input[role="combobox"]').element
   );
-  expect(
-    wrapper.get('input[role="combobox"]').attributes("aria-controls")
-  ).toBe(popup().attributes("id"));
-  expect(wrapper.find("select[multiple]").exists()).toBe(false);
+  expect(page().get('input[role="combobox"]').attributes("aria-controls")).toBe(
+    popup().attributes("id")
+  );
+  expect(page().find("select[multiple]").exists()).toBe(false);
   expect(wrapper.find(".yayaw-inline-options").exists()).toBe(false);
   expect(
     popup().findAll('[role="option"]')[3]?.attributes("data-disabled")
   ).toBeDefined();
-  await wrapper.get('button[aria-label="Remove Culture"]').trigger("click");
+  await page().get('button[aria-label="Remove Culture"]').trigger("click");
   await popup().findAll('[role="option"]')[2]?.trigger("click");
-  await wrapper.get('input[role="combobox"]').setValue("tech");
+  await page().get('input[role="combobox"]').setValue("tech");
   await settle();
   expect(popup().findAll('[role="option"]')).toHaveLength(1);
   await popup().get('[role="option"]').trigger("click");
@@ -452,7 +455,7 @@ it("renders searchable choices outside the cell and preserves primitive selectio
     { tags: [false, 2] },
     { row: { id: "1", tags: [1] } }
   );
-  expect(wrapper.find(".yayaw-inline-selection").exists()).toBe(false);
+  expect(page().find(".yayaw-inline-selection").exists()).toBe(false);
 });
 
 it("spans the cell with the multi-select field and its list", async () => {
@@ -462,15 +465,15 @@ it("spans the cell with the multi-select field and its list", async () => {
   });
   await wrapper.trigger("click");
   await settle();
-  // The editable cell is a flex row: the wrapper must grow, or the field and
-  // the list sized to it shrink to their content.
+  // The panel body is a flex column: the wrapper must span it, or the field
+  // and the list sized to it shrink to their content.
   expect(
-    wrapper
+    page()
       .get(".yayaw-inline-selection")
-      .element.closest(".yayaw-cell > .yayaw-inline-multiselect")
+      .element.closest(".yayaw-inline-body > .yayaw-inline-multiselect")
   ).not.toBeNull();
   expect(popup().classes()).toContain("yayaw-inline-options");
-  await wrapper
+  await page()
     .get('input[role="combobox"]')
     .trigger("keydown", { key: "Escape" });
 });
@@ -524,10 +527,10 @@ it("opens a long inline select as a searchable list that draws its first 300 mat
   await wrapper.trigger("click");
   await settle();
   // More than 200 options: no plain select drawing all of them.
-  expect(wrapper.find("select").exists()).toBe(false);
+  expect(page().find("select").exists()).toBe(false);
   expect(popup().findAll('[role="option"]')).toHaveLength(300);
   expect(popup().text()).toContain("150 more: type to narrow the list");
-  await wrapper.get('input[role="combobox"]').setValue("240");
+  await page().get('input[role="combobox"]').setValue("240");
   await settle();
   expect(
     popup()
@@ -554,10 +557,10 @@ it("searches the server from an inline select and saves the typed choice", async
   });
   await wrapper.trigger("click");
   await settle();
-  expect(wrapper.find("select").exists()).toBe(false);
-  const input = wrapper.get('input[role="combobox"]');
+  expect(page().find("select").exists()).toBe(false);
+  const input = page().get('input[role="combobox"]');
   expect(document.activeElement).toBe(input.element);
-  expect(wrapper.get(".yayaw-inline-chip").text()).toContain("Gaming Mag");
+  expect(page().get(".yayaw-inline-chip").text()).toContain("Gaming Mag");
   await input.setValue("n");
   await settle();
   expect(searchOptions).not.toHaveBeenCalled();
@@ -589,8 +592,8 @@ it("saves a server-searched choice into an empty inline select", async () => {
   });
   await wrapper.trigger("click");
   await settle();
-  const input = wrapper.get('input[role="combobox"]');
-  expect(wrapper.find(".yayaw-inline-chip").exists()).toBe(false);
+  const input = page().get('input[role="combobox"]');
+  expect(page().find(".yayaw-inline-chip").exists()).toBe(false);
   await input.setValue("news");
   await settle();
   // Nothing chosen yet: the list must still report the pick instead of closing on it.
@@ -613,7 +616,7 @@ it("keeps known inline label matches alongside server results", async () => {
   });
   await wrapper.trigger("click");
   await settle();
-  await wrapper.get('input[role="combobox"]').setValue("gaming");
+  await page().get('input[role="combobox"]').setValue("gaming");
   await settle();
   expect(
     popup()
@@ -633,12 +636,12 @@ it("adds server results to an inline multi-select and keeps their labels", async
   });
   await wrapper.trigger("click");
   await settle();
-  const input = wrapper.get('input[role="combobox"]');
+  const input = page().get('input[role="combobox"]');
   await input.setValue("strat");
   await settle();
   await popup().get('[role="option"]').trigger("click");
   await settle();
-  expect(wrapper.text()).toContain("Strategies Newsletter");
+  expect(page().text()).toContain("Strategies Newsletter");
   expect(update).not.toHaveBeenCalled();
   const outside = document.createElement("button");
   document.body.append(outside);
@@ -661,10 +664,10 @@ it("shows a failed server search in the list and keeps the editor open", async (
   });
   await wrapper.trigger("click");
   await settle();
-  await wrapper.get('input[role="combobox"]').setValue("news");
+  await page().get('input[role="combobox"]').setValue("news");
   await settle();
   expect(popup().get('[role="alert"]').text()).toBe("Search unavailable");
-  expect(wrapper.find('input[role="combobox"]').exists()).toBe(true);
+  expect(page().find('input[role="combobox"]').exists()).toBe(true);
   expect(update).not.toHaveBeenCalled();
 });
 
@@ -680,7 +683,7 @@ it("creates an option from an inline multi-select search and adds it to the sele
   });
   await wrapper.trigger("click");
   await settle();
-  await wrapper.get('input[role="combobox"]').setValue("Rumble");
+  await page().get('input[role="combobox"]').setValue("Rumble");
   await settle();
   const create = popup().get('[role="option"]');
   expect(create.text()).toBe('Create "Rumble"');
@@ -692,7 +695,7 @@ it("creates an option from an inline multi-select search and adds it to the sele
     expect.objectContaining({ mode: "edit" }),
     expect.any(AbortSignal)
   );
-  expect(wrapper.text()).toContain("Rumble Weekly");
+  expect(page().text()).toContain("Rumble Weekly");
   const outside = document.createElement("button");
   document.body.append(outside);
   outside.focus();
@@ -714,7 +717,7 @@ it("adds the highlighted result with Enter and saves an inline multi-select", as
   });
   await wrapper.trigger("click");
   await settle();
-  const input = wrapper.get('input[role="combobox"]');
+  const input = page().get('input[role="combobox"]');
   await input.setValue("strat");
   await settle();
   await input.trigger("keydown", { key: "ArrowDown" });
@@ -730,7 +733,7 @@ it("adds the highlighted result with Enter and saves an inline multi-select", as
       row: { id: "1", media: [1] },
     }
   );
-  expect(wrapper.find('input[role="combobox"]').exists()).toBe(false);
+  expect(page().find('input[role="combobox"]').exists()).toBe(false);
 });
 
 it("waits for a highlighted creation before saving an inline multi-select", async () => {
@@ -747,7 +750,7 @@ it("waits for a highlighted creation before saving an inline multi-select", asyn
   });
   await wrapper.trigger("click");
   await settle();
-  const input = wrapper.get('input[role="combobox"]');
+  const input = page().get('input[role="combobox"]');
   await input.setValue("Rumble");
   await settle();
   await input.trigger("keydown", { key: "ArrowDown" });
@@ -767,7 +770,7 @@ it("waits for a highlighted creation before saving an inline multi-select", asyn
       row: { id: "1", media: [1] },
     }
   );
-  expect(wrapper.find('input[role="combobox"]').exists()).toBe(false);
+  expect(page().find('input[role="combobox"]').exists()).toBe(false);
 });
 
 it("keeps the multi-select editor while an option is created outside it", async () => {
@@ -786,7 +789,7 @@ it("keeps the multi-select editor while an option is created outside it", async 
   });
   await wrapper.trigger("click");
   await settle();
-  await wrapper.get('input[role="combobox"]').setValue("Rumble");
+  await page().get('input[role="combobox"]').setValue("Rumble");
   await settle();
   await popup().get('[role="option"]').trigger("click");
   await settle();
@@ -796,10 +799,10 @@ it("keeps the multi-select editor while an option is created outside it", async 
   form.focus();
   await settle();
   expect(update).not.toHaveBeenCalled();
-  expect(wrapper.find('input[role="combobox"]').exists()).toBe(true);
+  expect(page().find('input[role="combobox"]').exists()).toBe(true);
   finish({ value: 77, label: "Rumble Weekly" });
   await settle();
-  expect(wrapper.text()).toContain("Rumble Weekly");
+  expect(page().text()).toContain("Rumble Weekly");
   const outside = document.createElement("button");
   document.body.append(outside);
   outside.focus();
@@ -820,7 +823,7 @@ it("saves an option created from an inline select as the whole edit", async () =
   });
   await wrapper.trigger("click");
   await settle();
-  await wrapper.get('input[role="combobox"]').setValue("Rumble");
+  await page().get('input[role="combobox"]').setValue("Rumble");
   await settle();
   await popup().get('[role="option"]').trigger("click");
   await settle();
@@ -842,7 +845,7 @@ it("offers no creation for an existing label and shows a failed creation", async
   });
   await wrapper.trigger("click");
   await settle();
-  const input = wrapper.get('input[role="combobox"]');
+  const input = page().get('input[role="combobox"]');
   await input.setValue("gaming mag");
   await settle();
   expect(popup().text()).not.toContain("Create");
@@ -851,7 +854,7 @@ it("offers no creation for an existing label and shows a failed creation", async
   await popup().get('[role="option"]').trigger("click");
   await settle();
   expect(popup().get('[role="alert"]').text()).toBe("Creation refused");
-  expect(wrapper.find('input[role="combobox"]').exists()).toBe(true);
+  expect(page().find('input[role="combobox"]').exists()).toBe(true);
   expect(update).not.toHaveBeenCalled();
 });
 
@@ -862,7 +865,7 @@ it("flushes an empty multi-selection when focus leaves the popup", async () => {
   });
   await wrapper.trigger("click");
   await settle();
-  await wrapper.get('button[aria-label="Remove Culture"]').trigger("click");
+  await page().get('button[aria-label="Remove Culture"]').trigger("click");
   const outside = document.createElement("button");
   document.body.append(outside);
   outside.focus();
@@ -872,7 +875,7 @@ it("flushes an empty multi-selection when focus leaves the popup", async () => {
     { tags: [] },
     { row: { id: "1", tags: [1] } }
   );
-  expect(wrapper.find(".yayaw-inline-selection").exists()).toBe(false);
+  expect(page().find(".yayaw-inline-selection").exists()).toBe(false);
 });
 
 it.each([
@@ -885,21 +888,21 @@ it.each([
   });
   const { wrapper, update } = createCell({ debounceMs: 1, update: () => gate });
   await wrapper.trigger("click");
-  await wrapper.get("input").setValue("25");
+  await page().get("input").setValue("25");
   await settle();
   expect(update).toHaveBeenCalledTimes(1);
-  wrapper.get("input").element.dispatchEvent(new FocusEvent("blur"));
+  page().get("input").element.dispatchEvent(new FocusEvent("blur"));
   finish({ success, error: success ? undefined : "Offline" });
   await settle();
-  expect(wrapper.find("input").exists()).toBe(!success);
+  expect(page().find("input").exists()).toBe(!success);
   expect(update).toHaveBeenCalledTimes(1);
   if (!success) {
-    expect(wrapper.get("input").element.value).toBe("25");
-    expect(wrapper.text()).toContain("Offline");
+    expect(page().get("input").element.value).toBe("25");
+    expect(page().text()).toContain("Offline");
     update.mockResolvedValue({ success: true });
-    await wrapper.get("input").trigger("blur");
+    await page().get("input").trigger("blur");
     await settle();
-    expect(wrapper.find("input").exists()).toBe(false);
+    expect(page().find("input").exists()).toBe(false);
   }
 });
 
@@ -910,19 +913,19 @@ it("cancels unsaved choices with Escape and focuses text editors on entry", asyn
   });
   await wrapper.trigger("click");
   await settle();
-  await wrapper.get('button[aria-label="Remove Culture"]').trigger("click");
+  await page().get('button[aria-label="Remove Culture"]').trigger("click");
   document.activeElement?.dispatchEvent(
     new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
   );
   await settle();
-  expect(wrapper.find(".yayaw-inline-selection").exists()).toBe(false);
+  expect(page().find(".yayaw-inline-selection").exists()).toBe(false);
   expect(update).not.toHaveBeenCalled();
   const text = createCell();
   await text.wrapper.trigger("click");
-  expect(document.activeElement).toBe(text.wrapper.get("input").element);
-  await text.wrapper.get("input").setValue("25");
-  await text.wrapper.get("input").trigger("click");
-  expect(text.wrapper.get("input").element.value).toBe("25");
+  expect(document.activeElement).toBe(page().get("input").element);
+  await page().get("input").setValue("25");
+  await page().get("input").trigger("click");
+  expect(page().get("input").element.value).toBe("25");
 });
 
 it("shows the delay and pending save bar, then clears it after acknowledgement", async () => {
@@ -932,24 +935,22 @@ it("shows the delay and pending save bar, then clears it after acknowledgement",
   });
   const { wrapper } = createCell({ debounceMs: 200, update: () => gate });
   await wrapper.trigger("click");
-  await wrapper.get("input").setValue("25");
+  await page().get("input").setValue("25");
   await new Promise((resolve) => setTimeout(resolve, 110));
   expect(
-    wrapper.get(".yayaw-inline-progress-bar").attributes("style")
+    page().get(".yayaw-inline-progress-bar").attributes("style")
   ).not.toContain("width: 0%");
-  expect(wrapper.get(".yayaw-inline-progress").classes()).not.toContain(
+  expect(page().get(".yayaw-inline-progress").classes()).not.toContain(
     "is-saving"
   );
-  await wrapper.get("input").trigger("blur");
-  expect(wrapper.get(".yayaw-inline-progress").classes()).toContain(
-    "is-saving"
-  );
+  await page().get("input").trigger("blur");
+  expect(page().get(".yayaw-inline-progress").classes()).toContain("is-saving");
   expect(
-    wrapper.get(".yayaw-inline-progress-bar").attributes("style")
+    page().get(".yayaw-inline-progress-bar").attributes("style")
   ).toContain("100%");
   finish({ success: true });
   await settle();
-  expect(wrapper.find(".yayaw-inline-progress").exists()).toBe(false);
+  expect(page().find(".yayaw-inline-progress").exists()).toBe(false);
 });
 
 it("serializes newer selections behind a pending save without dropping the draft", async () => {
@@ -959,10 +960,10 @@ it("serializes newer selections behind a pending save without dropping the draft
   });
   const { wrapper, update } = createCell({ debounceMs: 1, update: () => gate });
   await wrapper.trigger("click");
-  await wrapper.get("input").setValue("25");
+  await page().get("input").setValue("25");
   await settle();
-  await wrapper.get("input").setValue("30");
-  await wrapper.get("input").trigger("blur");
+  await page().get("input").setValue("30");
+  await page().get("input").trigger("blur");
   update.mockResolvedValue({ success: true });
   finish({ success: true });
   await settle();
@@ -970,7 +971,7 @@ it("serializes newer selections behind a pending save without dropping the draft
     { amount: 25 },
     { amount: 30 },
   ]);
-  expect(wrapper.find("input").exists()).toBe(false);
+  expect(page().find("input").exists()).toBe(false);
 });
 
 for (const [type, value, selector] of [
@@ -998,10 +999,10 @@ for (const [type, value, selector] of [
     });
     await wrapper.trigger("click");
     await flushPromises();
-    expect(wrapper.find(selector).exists()).toBe(true);
+    expect(page().find(selector).exists()).toBe(true);
     if (type === "date") {
       // The table's language writes the date (en: month first).
-      expect((wrapper.get(selector).element as HTMLInputElement).value).toBe(
+      expect((page().get(selector).element as HTMLInputElement).value).toBe(
         "09/08/2026"
       );
     }
@@ -1017,20 +1018,20 @@ it("toggles and saves a boolean cell on its first click", async () => {
   expect(update).toHaveBeenCalledWith("1", { active: true }, expect.anything());
 });
 it("keeps an editing click from reaching the row", async () => {
-  const { wrapper } = createCell({
+  createCell({
     row: { id: "1", active: false },
     column: { id: "active", header: "Active", type: "boolean" },
   });
   const rowClick = vi.fn();
   document.body.addEventListener("click", rowClick);
-  await wrapper.get(".yayaw-boolean").trigger("click");
+  await page().get(".yayaw-boolean").trigger("click");
   await flushPromises();
   document.body.removeEventListener("click", rowClick);
   expect(rowClick).not.toHaveBeenCalled();
 });
 it("draws a switch boolean column as a switch, toggled without a checkbox", async () => {
   let finish: (result: { success: boolean }) => void = () => undefined;
-  const { wrapper, update } = createCell({
+  const { update } = createCell({
     row: { id: "1", active: false },
     column: {
       id: "active",
@@ -1043,17 +1044,15 @@ it("draws a switch boolean column as a switch, toggled without a checkbox", asyn
         finish = resolve;
       }),
   });
-  expect(wrapper.get(".yayaw-cell-switch").attributes("data-state")).toBe(
+  expect(page().get(".yayaw-cell-switch").attributes("data-state")).toBe(
     "unchecked"
   );
-  expect(wrapper.find(".yayaw-boolean").exists()).toBe(false);
-  await wrapper.get(".yayaw-cell-switch").trigger("click");
+  expect(page().find(".yayaw-boolean").exists()).toBe(false);
+  await page().get(".yayaw-cell-switch").trigger("click");
   await flushPromises();
   // While the value saves, the cell shows the switch already on, never a checkbox.
-  expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false);
-  expect(wrapper.get('[role="switch"]').attributes("aria-checked")).toBe(
-    "true"
-  );
+  expect(page().find('input[type="checkbox"]').exists()).toBe(false);
+  expect(page().get('[role="switch"]').attributes("aria-checked")).toBe("true");
   expect(update).toHaveBeenCalledWith("1", { active: true }, expect.anything());
   finish({ success: true });
   await flushPromises();
@@ -1068,10 +1067,10 @@ it("resolves the dynamic row type for both display and editing", async () => {
       typeKey: "kind",
     },
   });
-  expect(wrapper.get("a").attributes("href")).toBe("https://example.com/");
+  expect(page().get("a").attributes("href")).toBe("https://example.com/");
   await wrapper.trigger("click");
   await flushPromises();
-  expect(wrapper.find('input[type="url"]').exists()).toBe(true);
+  expect(page().find('input[type="url"]').exists()).toBe(true);
 });
 
 it("shows the image fallback after failure and recovers when the source changes", async () => {
@@ -1079,10 +1078,10 @@ it("shows the image fallback after failure and recovers when the source changes"
     row: { id: "1", value: "https://example.com/missing.png" },
     column: { id: "value", header: "Image", type: "image" },
   });
-  await wrapper.get("img").trigger("error");
-  expect(wrapper.find('[role="img"][aria-label="Image"]').exists()).toBe(true);
+  await page().get("img").trigger("error");
+  expect(page().find('[role="img"][aria-label="Image"]').exists()).toBe(true);
   await wrapper.setProps({ value: "https://example.com/new.png" });
-  expect(wrapper.get("img").attributes("src")).toBe(
+  expect(page().get("img").attributes("src")).toBe(
     "https://example.com/new.png"
   );
 });
@@ -1093,8 +1092,8 @@ it("supplies the original row version for an inline conflict without adding it t
     update: async () => ({ success: false, error: "Version conflict" }),
   });
   await wrapper.trigger("click");
-  await wrapper.get("input").setValue("20");
-  await wrapper.get("input").trigger("blur");
+  await page().get("input").setValue("20");
+  await page().get("input").trigger("blur");
   await flushPromises();
   expect(update).toHaveBeenCalledWith(
     "1",
@@ -1102,16 +1101,16 @@ it("supplies the original row version for an inline conflict without adding it t
     { row: { id: "1", amount: 10, dataVersion: 7 } }
   );
   expect(row.amount).toBe(10);
-  expect(wrapper.text()).toContain("Version conflict");
+  expect(page().text()).toContain("Version conflict");
 });
 
 describe("editable cell affordance", () => {
   it("marks editable cells with their editor and the edit hint, as in React", () => {
-    const { wrapper } = createCell({
+    createCell({
       row: { id: "1", name: "Ada" },
       column: { id: "name", header: "Name", type: "text", inlineEdit: true },
     });
-    const cell = wrapper.get(".yayaw-cell");
+    const cell = page().get(".yayaw-cell");
     expect(cell.attributes("data-inline-editor")).toBe("text");
     expect(cell.attributes("title")).toBe("Click or press Enter to edit");
     // Typed text shows a pencil, floating over the cell's end.
@@ -1154,16 +1153,16 @@ describe("editable cell affordance", () => {
   });
 
   it("starts editing on a single click anywhere in the cell", async () => {
-    const { wrapper } = createCell({
+    createCell({
       row: { id: "1", name: "Ada" },
       column: { id: "name", header: "Name", type: "text", inlineEdit: true },
     });
-    await wrapper.get(".yayaw-cell").trigger("click");
-    expect(wrapper.find("input").exists()).toBe(true);
+    await page().get(".yayaw-cell").trigger("click");
+    expect(page().find("input").exists()).toBe(true);
   });
 
   it("leaves read-only cells unmarked", () => {
-    const { wrapper } = createCell({
+    createCell({
       row: { id: "1", total: 3 },
       column: {
         id: "total",
@@ -1172,7 +1171,7 @@ describe("editable cell affordance", () => {
         inlineEdit: false,
       },
     });
-    const cell = wrapper.get(".yayaw-cell");
+    const cell = page().get(".yayaw-cell");
     expect(cell.attributes("data-inline-editor")).toBeUndefined();
     expect(cell.attributes("title")).toBeUndefined();
   });

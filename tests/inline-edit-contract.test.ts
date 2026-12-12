@@ -1,0 +1,51 @@
+import { test } from "bun:test";
+import {
+  createInlineUndoStack,
+  INLINE_PANEL_MIN_WIDTH,
+  INLINE_UNDO_MS,
+  inlineBatchChanges,
+  inlineBatchHeadline,
+  inlineCellKeyAction,
+  inlineEditorKeyAction,
+  inlineEditorUsesPanel,
+  inlineLabel,
+  inlineValuesEqual,
+  isInlineUndoKey,
+  parseBooleanText,
+  parseClipboardColumn,
+  parseInlineText,
+  resolveInlineEditBehavior,
+  summarizeInlineBatch,
+  withPrimaryFirst,
+} from "../src/components/ui/yayaw-table/utils/inline-edit";
+import {
+  applyInlineBatch,
+  planInlineFill,
+  planInlinePaste,
+  revertInlineBatch,
+} from "../src/components/ui/yayaw-table/utils/inline-grid";
+import { inlineEditSuite } from "./inline-edit-suite";
+
+inlineEditSuite(test, {
+  applyInlineBatch,
+  createInlineUndoStack,
+  INLINE_PANEL_MIN_WIDTH,
+  INLINE_UNDO_MS,
+  inlineBatchChanges,
+  inlineBatchHeadline,
+  inlineCellKeyAction,
+  inlineEditorKeyAction,
+  inlineEditorUsesPanel,
+  inlineLabel,
+  inlineValuesEqual,
+  isInlineUndoKey,
+  parseBooleanText,
+  parseClipboardColumn,
+  parseInlineText,
+  planInlineFill,
+  planInlinePaste,
+  resolveInlineEditBehavior,
+  revertInlineBatch,
+  summarizeInlineBatch,
+  withPrimaryFirst,
+});

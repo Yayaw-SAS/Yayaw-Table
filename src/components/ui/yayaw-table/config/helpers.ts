@@ -22,6 +22,11 @@ import type {
   ToolbarActionsInput,
   ToolbarActionsPlacement,
 } from "../types/toolbar-types";
+import type {
+  InlineEditHint,
+  InlineEditSaveMode,
+  InlineEditSurface,
+} from "../utils/inline-edit";
 import { defaultTableConfig, defaultTranslations } from "./defaults";
 import type { TableFormConfig } from "./form-config";
 import {
@@ -93,6 +98,52 @@ export interface InlineEditColumnConfig {
    * Mark this column as read-only in inline mode.
    */
   readonly?: boolean;
+
+  /** Where the editor opens: an anchored panel (default) or in the cell. */
+  surface?: InlineEditSurface;
+  /** Outline of editable cells: on hover and focus (default) or always. */
+  hint?: InlineEditHint;
+  /** `"debounce"` saves after `debounceMs` while typing (default); `"confirm"` waits for Enter, Tab or leaving. */
+  saveMode?: InlineEditSaveMode;
+  /** Ctrl/⌘+V of a spreadsheet column fills the cells below, after a preview. Default true. */
+  paste?: boolean;
+  /** Fill handle and Shift+↓ then Ctrl/⌘+D copy the value down, after a preview. Default true. */
+  fill?: boolean;
+  /** Per-row (and per-field) permission, checked with the table's `canEditRow`. */
+  canEdit?: (row: Record<string, unknown>) => boolean;
+  /** The column's own editor, for custom types: shown in the panel like a built-in one. */
+  component?: ComponentType<InlineCustomEditorProps>;
+  /** Checks a value before it is saved; returns the message to show. */
+  validate?: (
+    value: unknown,
+    row: Record<string, unknown>
+  ) => string | undefined;
+  /**
+   * Creates an option from the text typed in a select or multi-select
+   * editor (the "Create “text”" entry). Resolve with the saved option.
+   */
+  onCreateOption?: (
+    label: string,
+    context: { row: Record<string, unknown>; signal: AbortSignal }
+  ) => InlineEditOption | Promise<InlineEditOption>;
+  /** Multi-select: the first value is the main one; a star on each chip makes it first. */
+  primary?: boolean;
+}
+
+/** Props of a column's own inline editor (`inlineEdit.component`). */
+export interface InlineCustomEditorProps {
+  value: unknown;
+  row: Record<string, unknown>;
+  /** Column label, for the editor's accessible name. */
+  label: string;
+  /** Message of the last refused value, shown under the editor. */
+  error?: string;
+  /** Id of that message, for `aria-describedby`. */
+  errorId?: string;
+  onChange: (value: unknown) => void;
+  /** Saves and closes (Enter), with the final value when it is given. */
+  onCommit: (value?: unknown) => void;
+  onCancel: () => void;
 }
 
 /**
@@ -123,6 +174,19 @@ export interface TableInlineEditConfig {
    * Whether to show the debounce progress indicator.
    */
   showDelayIndicator?: boolean;
+
+  /** Where editors open: an anchored panel at least 280 px wide (default) or in the cell. */
+  surface?: InlineEditSurface;
+  /** Outline of editable cells: on hover and focus (default) or always. */
+  hint?: InlineEditHint;
+  /** `"debounce"` saves after `debounceMs` while typing (default); `"confirm"` waits for Enter, Tab or leaving. */
+  saveMode?: InlineEditSaveMode;
+  /** Ctrl/⌘+V of a spreadsheet column fills the cells below, after a preview. Default true. */
+  paste?: boolean;
+  /** Fill handle and Shift+↓ then Ctrl/⌘+D copy a value down, after a preview. Default true. */
+  fill?: boolean;
+  /** A toast "X updated · Undo" and Ctrl/⌘+Z after each change. Default true. */
+  undo?: boolean;
 }
 
 /**
@@ -1153,6 +1217,12 @@ export function defineTableConfig(config: {
       showDelayIndicator:
         config.table?.inlineEdit?.showDelayIndicator ??
         defaultTableConfig.inlineEdit?.showDelayIndicator,
+      surface: config.table?.inlineEdit?.surface,
+      hint: config.table?.inlineEdit?.hint,
+      saveMode: config.table?.inlineEdit?.saveMode,
+      paste: config.table?.inlineEdit?.paste,
+      fill: config.table?.inlineEdit?.fill,
+      undo: config.table?.inlineEdit?.undo,
     },
     emptyState: {
       ...defaultTableConfig.emptyState,

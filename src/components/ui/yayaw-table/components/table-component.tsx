@@ -36,7 +36,7 @@ import type {
 } from "@/components/ui/yayaw-table/tanstack";
 import { flexRender } from "@/components/ui/yayaw-table/tanstack";
 import { cn } from "@/lib/utils";
-import { ChartGantt, ChevronDown, ChevronRight } from "lucide-react";
+import { ChartGantt, ChevronDown, ChevronRight, Lock } from "lucide-react";
 import { Button } from "@/src/components/ui/button";
 import { Skeleton } from "@/src/components/ui/skeleton";
 import {
@@ -149,6 +149,7 @@ import {
   resolveGalleryLinkUrl,
 } from "./gallery-view";
 import { translateWithFallback } from "./filters/i18n-utils";
+import { inlineLabel } from "../utils/inline-edit";
 import { DataTableListView, type ListNeighbours } from "./list-view";
 import { mergeKanbanLanes } from "../utils/kanban-lanes";
 import { DataTableKanbanView } from "./kanban-view";
@@ -610,7 +611,8 @@ function getHeaderAriaLabel(headerId: string): string | undefined {
 function renderHeaderContent<TData>(
   header: Header<TData, unknown>,
   table: { getAllColumns: () => unknown[] },
-  tableId: string
+  tableId: string,
+  readOnlyLabel?: string
 ): ReactNode {
   if (header.isPlaceholder) {
     return null;
@@ -618,7 +620,7 @@ function renderHeaderContent<TData>(
   if (header.id === "select") {
     return flexRender(header.column.columnDef.header, header.getContext());
   }
-  return (
+  const content = (
     <DataTableColumnHeader
       column={header.column}
       resizeHandler={header.getResizeHandler()}
@@ -626,6 +628,31 @@ function renderHeaderContent<TData>(
       tableId={tableId}
       title={header.column.columnDef.header as string}
     />
+  );
+  // In a table that edits in place, a lock tells which columns do not.
+  const inline = (
+    header.column.columnDef.meta as
+      | { inlineEdit?: { enabled?: boolean; readonly?: boolean } }
+      | undefined
+  )?.inlineEdit;
+  const locked =
+    readOnlyLabel !== undefined &&
+    header.id !== "actions" &&
+    !(inline?.enabled && !inline.readonly);
+  if (!locked) {
+    return content;
+  }
+  return (
+    <div className="flex min-w-0 items-center gap-1" data-inline-locked="">
+      <div className="min-w-0 flex-1">{content}</div>
+      <Lock
+        aria-label={readOnlyLabel}
+        className="size-3 shrink-0 text-muted-foreground"
+        role="img"
+      >
+        <title>{readOnlyLabel}</title>
+      </Lock>
+    </div>
   );
 }
 
@@ -1127,6 +1154,70 @@ function supportsAutomaticPageSize(
   return pagination && automatic === true && !gallery && !kanban;
 }
 
+/** In a table that edits in place, the label of the lock on read-only column headers. */
+function inlineReadOnlyHeaderLabel(input: {
+  inlineEdit: boolean;
+  allowEdit?: boolean;
+  update?: unknown;
+  locale?: string;
+  t: (key: string) => string;
+}): string | undefined {
+  const editsInPlace =
+    input.inlineEdit &&
+    input.allowEdit !== false &&
+    typeof input.update === "function";
+  if (!editsInPlace) {
+    return;
+  }
+  return inlineLabel("inline.read_only", input.locale, (key, fallback) =>
+    translateWithFallback(input.t, key, fallback)
+  );
+}
+
+/**
+ * Saves an inline value through the host's own update when it has one, so a
+ * refusal (a 422 and its `fieldErrors`) shows in the cell's editor, where
+ * the value was typed; otherwise through the table's edit action. Returns the
+ * refusal message, or nothing when saved; throws when the edit action fails.
+ */
+async function saveInlineValue<TData>(input: {
+  hostUpdate?: (
+    id: string,
+    values: Record<string, unknown>,
+    context: { row: Record<string, unknown> }
+  ) => Promise<{
+    success: boolean;
+    error?: string;
+    fieldErrors?: Record<string, string>;
+  }>;
+  editAction: (
+    row: TData & { id: string },
+    values: Partial<TData>
+  ) => Promise<boolean>;
+  row: TData & { id: string };
+  rowId: string;
+  formField: string;
+  value: unknown;
+  saveError: string;
+}): Promise<string | undefined> {
+  const values = { [input.formField]: input.value };
+  if (typeof input.hostUpdate === "function") {
+    const result = await input.hostUpdate(input.rowId, values, {
+      row: { ...(input.row as Record<string, unknown>) },
+    });
+    if (result.success) {
+      return;
+    }
+    return (
+      result.fieldErrors?.[input.formField] ?? result.error ?? input.saveError
+    );
+  }
+  const success = await input.editAction(input.row, values as Partial<TData>);
+  if (!success) {
+    throw new Error(input.saveError);
+  }
+}
+
 function ModernDataTable<
   TData extends Record<string, unknown>,
   TValue = unknown,
@@ -1334,6 +1425,15 @@ function ModernDataTable<
     tableConfig.table.inlineEdit?.enabled,
   ]);
 
+  // Read-only columns of a table that edits in place show a lock in their header.
+  const inlineReadOnlyLabel = inlineReadOnlyHeaderLabel({
+    inlineEdit: hasInlineEditConfiguration,
+    allowEdit: tableConfig.table.allowEdit,
+    update: providerTableActions?.update,
+    locale,
+    t,
+  });
+
   if (isRowClickEditEnabled && rowLinkAccessorKey) {
     throw new Error(
       'YaYaw Table configuration error: `table.enableRowClickEdit` is incompatible with `urlDisplayMode: "row-link"`.'
@@ -1449,12 +1549,20 @@ function ModernDataTable<
           id: rowId,
         } as TData & { id: string };
 
-        const success = await editAction(rowWithId, {
-          [formField]: value,
-        } as Partial<TData>);
-
-        if (!success) {
-          throw new Error(t("inline.save_error"));
+        const refusal = await saveInlineValue({
+          hostUpdate: providerTableActions?.update,
+          editAction,
+          row: rowWithId,
+          rowId,
+          formField,
+          value,
+          saveError: t("inline.save_error"),
+        });
+        if (refusal) {
+          if (optimistic) {
+            restoreInlineSnapshots(queryClient, cacheSnapshots);
+          }
+          return { success: false, errorMessage: refusal };
         }
 
         await queryClient.invalidateQueries({
@@ -1475,7 +1583,13 @@ function ModernDataTable<
         return failInlineEditCommit(errorMessage);
       }
     },
-    [dataTableResult.actions.edit, queryClient, t, tableId]
+    [
+      dataTableResult.actions.edit,
+      providerTableActions?.update,
+      queryClient,
+      t,
+      tableId,
+    ]
   );
 
   // The bulk CSV writes the visible exportable columns (`enableExport`).
@@ -2547,7 +2661,14 @@ function ModernDataTable<
       }
       const inlineConfig = getInlineEditConfigFromCell(cell);
       const canInlineEdit = isCellInlineEditable(cell, inlineConfig);
-      if (!(canInlineEdit && canEditGalleryRow(row))) {
+      if (
+        !(
+          canInlineEdit &&
+          canEditGalleryRow(row) &&
+          inlineConfig.canEdit?.(row.original as Record<string, unknown>) !==
+            false
+        )
+      ) {
         return (
           <div className={DATA_CELL_CONTENT_CLASS}>{defaultCellContent}</div>
         );
@@ -2904,7 +3025,12 @@ function ModernDataTable<
                   key={header.id}
                   style={getHeaderSizeStyle(header, enableColumnResizing)}
                 >
-                  {renderHeaderContent(header, table, tableId)}
+                  {renderHeaderContent(
+                    header,
+                    table,
+                    tableId,
+                    inlineReadOnlyLabel
+                  )}
                 </SortableHeader>
               ))}
             </ColumnSortableContext>
@@ -2922,6 +3048,7 @@ function ModernDataTable<
     densityMode,
     headerStateKey,
     enableColumnResizing,
+    inlineReadOnlyLabel,
   ]);
 
   const enableAutoPageSize =

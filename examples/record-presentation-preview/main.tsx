@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { Toaster } from "sonner";
 import { AssetsExample } from "../assets-react";
 import { DashboardExample } from "../dashboard-react";
+import { DataTypesExample } from "../data-types-react";
 import { DefaultSortExample } from "../default-sort-react";
 import { FeedExample } from "../feed-react";
 import { FormExample } from "../form-react";
@@ -57,6 +58,9 @@ const renderExample = () => {
   }
   if (example === "layers") {
     return <LayersExample />;
+  }
+  if (example === "data-types") {
+    return <DataTypesExample />;
   }
   if (example === "formats-dashboard") {
     return <ValueFormatsDashboardExample />;

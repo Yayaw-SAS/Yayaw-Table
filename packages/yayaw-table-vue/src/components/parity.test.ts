@@ -376,7 +376,10 @@ it("autosaves inline drafts after the configured delay and cancels on Escape", a
     throw new Error("Missing editable cell");
   }
   await cell.trigger("click");
-  await cell.get("input").setValue("Changed");
+  // The editor opens in a panel teleported to the page.
+  const input = () =>
+    new DOMWrapper(document.body).get("[data-inline-panel] input");
+  await input().setValue("Changed");
   await vi.advanceTimersByTimeAsync(49);
   expect(update).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(1);
@@ -386,8 +389,8 @@ it("autosaves inline drafts after the configured delay and cancels on Escape", a
     { name: "Changed" },
     { row: { id: "one", name: "Alpha", amount: 10, status: "Open" } }
   );
-  await cell.get("input").setValue("Discarded");
-  await cell.trigger("keydown", { key: "Escape" });
+  await input().setValue("Discarded");
+  await input().trigger("keydown", { key: "Escape" });
   await vi.advanceTimersByTimeAsync(100);
   expect(update).toHaveBeenCalledTimes(1);
 });

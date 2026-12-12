@@ -169,6 +169,26 @@
           "target": "components/ui/yayaw-table/components/cells/initials-avatar.tsx"
         },
         {
+          "path": "registry/default/ui/yayaw-table/components/cells/inline-batch-preview.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/cells/inline-batch-preview.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/cells/inline-edit-feedback.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/cells/inline-edit-feedback.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/cells/inline-edit-field.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/cells/inline-edit-field.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/cells/inline-edit-panel.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/cells/inline-edit-panel.tsx"
+        },
+        {
           "path": "registry/default/ui/yayaw-table/components/cells/inline-editable-cell.tsx",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/components/cells/inline-editable-cell.tsx"
@@ -1807,6 +1827,16 @@
           "path": "registry/default/ui/yayaw-table/utils/initials-avatar.ts",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/utils/initials-avatar.ts"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/utils/inline-edit.ts",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/utils/inline-edit.ts"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/utils/inline-grid.ts",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/utils/inline-grid.ts"
         },
         {
           "path": "registry/default/ui/yayaw-table/utils/kanban-lanes.ts",

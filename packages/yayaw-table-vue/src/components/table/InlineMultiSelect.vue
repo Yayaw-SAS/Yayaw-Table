@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import OptionIcon from "../OptionIcon.vue";
 import { computed, nextTick, onMounted, ref } from "vue";
-import { Check, X } from "lucide-vue-next";
+import { Check, Star, X } from "lucide-vue-next";
+import { inlineLabel, withPrimaryFirst } from "../../inline-edit";
+import { translationLookup } from "../../field-kit";
 import {
   ComboboxAnchor, ComboboxContent, ComboboxInput,
   ComboboxItem, ComboboxItemIndicator, ComboboxPortal, ComboboxRoot,
@@ -24,11 +26,15 @@ const props = withDefaults(defineProps<{
   disabled?: boolean;
   multiple?: boolean;
   search?: InlineOptionSearch;
+  /** The first value is the main one: each chip has a star that moves it first. */
+  primary?: boolean;
 }>(), { multiple: true });
 const emit = defineEmits<{
   "update:modelValue": [value: unknown];
   commit: [];
   cancel: [];
+  /** Tab or Shift+Tab: save and move to the next or previous cell. */
+  tab: [backwards: boolean];
 }>();
 const translate = useTableTranslation();
 const anchor = ref<HTMLElement>();
@@ -98,8 +104,21 @@ const onKeydownCapture = (event: KeyboardEvent): void => {
   confirmSelection = true;
   setTimeout(() => { confirmSelection = false; }, 0);
 };
+const makePrimary = (key: string): void => {
+  const option = choices.value.find(item => item.key === key);
+  if (!option) return;
+  emit("update:modelValue", withPrimaryFirst(selected.value, option.value));
+};
+const primaryLabel = (label: string): string =>
+  inlineLabel("inline.make_primary", context.locale, translationLookup(context.translations.value), { label });
 const onKeydown = (event: KeyboardEvent): void => {
   if (event.isComposing) return;
+  if (event.key === "Tab" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!creating.value) emit("tab", event.shiftKey);
+    return;
+  }
   if (event.key === "Escape") {
     event.preventDefault();
     event.stopPropagation();
@@ -184,7 +203,8 @@ onMounted(async () => {
     <ComboboxAnchor as-child>
       <div class="yayaw-inline-editor yayaw-inline-selection">
         <div class="yayaw-inline-chips">
-        <span v-for="option in selectedOptions" :key="option.key" class="yayaw-inline-chip">
+        <span v-for="(option, index) in selectedOptions" :key="option.key" class="yayaw-inline-chip" :data-inline-primary="primary && index === 0 ? '' : undefined">
+          <button v-if="primary && multiple" type="button" class="yayaw-inline-primary" data-inline-make-primary="" :aria-label="primaryLabel(option.label)" :aria-pressed="index === 0" @mousedown.prevent @click.stop="makePrimary(option.key)"><Star :size="12" aria-hidden="true" /></button>
           <OptionIcon :option="option" />
           {{ option.label }}
           <button v-if="!option.disabled" type="button" :aria-label="`${translate('remove', 'Remove')} ${option.label}`" :disabled="disabled || option.disabled" @click.stop="remove(option.key)"><X :size="12" aria-hidden="true" /></button>

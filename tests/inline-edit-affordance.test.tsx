@@ -195,9 +195,8 @@ it("toggles and saves a boolean cell on its first click, as in Vue", async () =>
     container.querySelector<HTMLElement>("[data-inline-editor]")?.click();
     await Promise.resolve();
   });
-  expect(
-    container.querySelector('[role="switch"]')?.getAttribute("aria-checked")
-  ).toBe("true");
+  // One click flips and saves: no switch editor stays open.
+  expect(container.querySelector('[role="switch"]')).toBeNull();
   expect(commits).toEqual([true]);
 });
 

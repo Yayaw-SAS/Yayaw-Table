@@ -13,6 +13,12 @@ export type {
   BulkActionVariant,
   CustomBulkActionsInput,
 } from "./components/bulk-actions";
+// Inline editing: the panel editor outside a table, its contract and grid helpers.
+export {
+  InlineEditField,
+  type InlineEditFieldProps,
+  type InlineEditFieldSaveResult,
+} from "./components/cells/inline-edit-field";
 export type {
   ActionItem,
   ActionItem as RowActionItem,
@@ -89,6 +95,7 @@ export type {
 } from "./config/form-config";
 export type {
   ColumnDefinition,
+  InlineCustomEditorProps,
   InlineEditColumnConfig,
   InlineEditEditor,
   InlineEditOption,
@@ -304,6 +311,29 @@ export {
   avatarInitials,
   initialsAvatar,
 } from "./utils/initials-avatar";
+export {
+  createInlineUndoStack,
+  INLINE_PANEL_MIN_WIDTH,
+  type InlineBatchItem,
+  type InlineEditBehavior,
+  type InlineEditHint,
+  type InlineEditSaveMode,
+  type InlineEditSurface,
+  type InlineLabelKey,
+  inlineCellKeyAction,
+  inlineEditorKeyAction,
+  inlineLabel,
+  parseClipboardColumn,
+  parseInlineText,
+  resolveInlineEditBehavior,
+  summarizeInlineBatch,
+} from "./utils/inline-edit";
+export {
+  adjacentInlineCell,
+  type InlineCellHandle,
+  planInlineFill,
+  planInlinePaste,
+} from "./utils/inline-grid";
 // Kanban lane order and visibility per grouping column, as views save them.
 export {
   arrangeKanbanLanes,
