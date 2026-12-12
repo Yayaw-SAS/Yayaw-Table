@@ -4,13 +4,10 @@ import { QueryClient } from "@tanstack/react-query";
 import { act, createRef, type ReactNode, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { toast } from "sonner";
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-} from "../src/components/ui/dialog";
+import { Dialog, DialogTitle } from "../src/components/ui/dialog";
 import { DataTypeCell } from "../src/components/ui/yayaw-table/components/cells/data-type-cell";
 import { DrawerFormPortalContainerContext } from "../src/components/ui/yayaw-table/components/forms/drawer-form-portal-context";
+import { DialogContent } from "../src/components/ui/yayaw-table/components/layers/layered-surfaces";
 import type { ColumnDefinition } from "../src/components/ui/yayaw-table/config/helpers";
 import {
   defaultTranslations,
@@ -331,7 +328,11 @@ it("ignores a drawer portal context inherited by a dialog outside that drawer", 
   await click(tag);
   expect(Boolean(menu())).toBe(true);
   expect(drawer.contains(menu())).toBe(false);
-  expect(Number(menu()?.parentElement?.style.zIndex)).toBe(7001);
+  // The dialog's own layer wins: the menu opens in its layer host.
+  const dialog = tag.closest('[role="dialog"]');
+  expect(dialog?.querySelector("[data-yayaw-layer]")?.contains(menu())).toBe(
+    true
+  );
   await click(items()[0] as HTMLElement);
   expect(document.activeElement === tag).toBe(true);
 });
@@ -431,8 +432,12 @@ it("closes only the menu on Escape and leaves focus in a dialog opened by an act
   });
   const tag = document.querySelector<HTMLElement>(".yayaw-tag") as HTMLElement;
   await click(tag);
-  expect(Number(menu()?.parentElement?.style.zIndex)).toBe(7001);
-  expect(tag.closest('[role="dialog"]')?.contains(menu())).toBe(false);
+  // The menu opens in the dialog's layer host, above its content.
+  const layerHost = tag
+    .closest('[role="dialog"]')
+    ?.querySelector(":scope > [data-yayaw-layer]");
+  expect(layerHost?.contains(menu())).toBe(true);
+  expect(menu()?.parentElement?.style.zIndex).toBe("var(--z-popover, 60)");
   await dispatch(
     items()[0] as HTMLElement,
     new KeyboardEvent("keydown", {

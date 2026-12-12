@@ -49,7 +49,6 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/src/components/ui/button";
 import {
   Tooltip,
-  TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "@/src/components/ui/tooltip";
@@ -165,6 +164,9 @@ import {
   shouldRenderToolbarAction,
 } from "./toolbar-actions";
 import { isCalculationLocked } from "../../types/footer-types";
+import {
+  TooltipContent,
+} from "../layers/layered-content";
 
 
 // Debug flag to help track issues - activated for debugging

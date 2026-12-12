@@ -8,7 +8,6 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuSeparator,
@@ -34,6 +33,9 @@ import {
   catalogueFormAtom,
   openUpdateForm,
 } from "../forms/atoms/catalogue-form-atoms";
+import {
+  DropdownMenuContent,
+} from "../layers/layered-content";
 
 // Type definition for ActionsCell props
 interface ActionsCellProps<TData> {

@@ -17,6 +17,20 @@ export {
   default as DataTable,
   default as YayawDataTable,
 } from "./components/YayawDataTable.vue";
+export {
+  type UseFieldEditorInput,
+  useFieldEditor,
+  useFieldLabel,
+} from "./composables/use-field-editor";
+export {
+  isTopLayer,
+  provideLayerSurface,
+  useLayerContainer,
+  useLayerDepth,
+  useLayerEntry,
+  useLayerTarget,
+  useLayerZIndex,
+} from "./composables/use-layer";
 export { useTableData } from "./composables/use-table-data";
 export { useTableState } from "./composables/use-table-state";
 export * from "./config";
@@ -63,6 +77,22 @@ export {
   formatFeedRelativeDate,
   normalizeFeedViewConfig,
 } from "./feed-view";
+export {
+  defaultFieldLabel,
+  type FieldEditorKind,
+  type FieldEditorSpec,
+  type FieldEditorSurface,
+  type FieldKitColumn,
+  type FieldLabelKey,
+  type FieldParseResult,
+  type FieldTranslate,
+  fieldLabel,
+  type ResolveFieldEditorInput,
+  resolveFieldEditor,
+  translationLookup,
+} from "./field-kit";
+export { default as DateInput } from "./field-kit/DateInput.vue";
+export { default as FormattedInput } from "./field-kit/FormattedInput.vue";
 export { fileTreeRenderer } from "./filetree/filetree-renderer";
 export type {
   FileTreeActions,
@@ -153,6 +183,18 @@ export {
   mergeKanbanLanes,
   normalizeKanbanLanes,
 } from "./kanban-lanes";
+export {
+  createLayerStack,
+  documentLayerStack,
+  LAYER_CSS_VARIABLES,
+  LAYER_Z,
+  type LayerDismissReason,
+  type LayerEntry,
+  type LayerKind,
+  type LayerStack,
+  layerZIndex,
+  layerZIndexValue,
+} from "./layers";
 // Location columns and the Map mode: shared helpers a host can use on its server.
 export {
   boundsContain,
@@ -238,8 +280,36 @@ export {
 export * from "./translations";
 export * from "./types";
 export {
+  applyTableFormats,
+  assertValueFormatRoundTrip,
+  BUILT_IN_VALUE_FORMATS,
+  type ColumnFormatConfig,
+  type ColumnFormatSpec,
+  type ColumnFormatUsage,
+  checkValueFormatRoundTrip,
+  columnFormatId,
   dateTimeFromInput,
   dateTimeInputValue,
+  defineValueFormat,
+  type EmptyValueMode,
+  exportColumnValue,
+  getValueFormat,
+  importColumnValue,
+  localeDateOrder,
+  localeNumberSeparators,
+  parseLocaleDay,
+  parseLocaleNumber,
+  type ResolvedValueFormat,
+  resolveValueFormat,
+  type TableFormatsConfig,
+  type ValueFormatContext,
+  type ValueFormatDefaults,
+  type ValueFormatDefinition,
+  type ValueFormatEditor,
+  type ValueFormatOptions,
+  type ValueFormatUsage,
+  type ValueParseResult,
+  valueFormatIds,
 } from "./value-format";
 
 export const YayawTablePlugin: Plugin = {

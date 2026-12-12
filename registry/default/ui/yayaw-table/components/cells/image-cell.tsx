@@ -4,13 +4,13 @@ import { ImageIcon } from "lucide-react";
 import { createContext, useContext, useRef, useState } from "react";
 import {
   Tooltip,
-  TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { resolveImageSource } from "../../utils/image-source";
 import { type AvatarShape, avatarInitials } from "../../utils/initials-avatar";
+import { TooltipContent } from "../layers/layered-content";
 import { InitialsAvatar } from "./initials-avatar";
 
 /** The inline editor already owns the cell's button and keyboard activation. */

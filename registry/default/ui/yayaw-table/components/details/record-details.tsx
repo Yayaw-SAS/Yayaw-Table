@@ -14,7 +14,6 @@ import {
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -46,6 +45,7 @@ import { RecordActivity } from "./record-activity";
 import { RelatedRecords } from "./related-records";
 import { TypedConfirmation } from "./typed-confirmation";
 import "./record-details.css";
+import { DropdownMenuContent } from "../layers/layered-content";
 
 export interface RecordDetailsProps {
   /** Keeps the surrounding surface mounted while editing the current record. */

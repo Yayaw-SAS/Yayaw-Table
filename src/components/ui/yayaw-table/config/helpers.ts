@@ -24,6 +24,11 @@ import type {
 } from "../types/toolbar-types";
 import { defaultTableConfig, defaultTranslations } from "./defaults";
 import type { TableFormConfig } from "./form-config";
+import {
+  applyTableFormats,
+  type ColumnValueFormat,
+  type TableFormatsConfig,
+} from "../utils/value-format";
 
 /**
  * Supported editor types for inline cell editing.
@@ -277,6 +282,33 @@ export function withTableDatePreset<
   return filled;
 }
 
+const TABLE_FORMATS_CACHE = new WeakMap<
+  object,
+  WeakMap<TableFormatsConfig, unknown[]>
+>();
+
+/**
+ * Columns with the table's `formats` defaults applied (`applyTableFormats`).
+ * The same definitions and formats give the same array.
+ */
+export function withTableFormats<T extends ColumnValueFormat>(
+  definitions: T[],
+  formats: TableFormatsConfig | undefined
+): T[] {
+  if (!formats) {
+    return definitions;
+  }
+  const cached = TABLE_FORMATS_CACHE.get(definitions)?.get(formats);
+  if (cached) {
+    return cached as T[];
+  }
+  const applied = applyTableFormats(definitions, formats);
+  const byFormats = TABLE_FORMATS_CACHE.get(definitions) ?? new WeakMap();
+  byFormats.set(formats, applied);
+  TABLE_FORMATS_CACHE.set(definitions, byFormats);
+  return applied;
+}
+
 /**
  * Column definition for a data table
  */
@@ -458,6 +490,13 @@ export interface ColumnDefinition {
    * Presets "space" | "dot" | "comma" | "locale" remain accepted.
    */
   numberFormat?: import("../utils/value-format").NumberFormatConfig;
+
+  /**
+   * The column's value format contract: a format id (`"money"`, `"date"`…,
+   * or one added with `defineValueFormat`) or its options, per-row options
+   * and per-usage overrides (display, edit, export, sync, filter).
+   */
+  valueFormat?: import("../utils/value-format").ColumnFormatSpec;
 
   /**
    * Inline edit configuration for this column.
@@ -895,6 +934,13 @@ export interface TableBehaviorConfig
   timeZone?: string;
 
   /**
+   * Table-level value formats: defaults (locale, currency, separators, date
+   * order, empty values…) over the library's, under each column's own, and
+   * formats registered for this table.
+   */
+  formats?: import("../utils/value-format").TableFormatsConfig;
+
+  /**
    * First day of the week for relative date filters (`"$thisWeek"`…):
    * 0 Sunday, 1 Monday … 6 Saturday. The table locale's first day when
    * omitted.
@@ -1119,10 +1165,13 @@ export function defineTableConfig(config: {
 
   return {
     columns: {
-      definitions: withTableDatePreset(
-        config.columns.definitions,
-        tableDefaults.dateDisplayPreset,
-        tableDefaults.timeZone
+      definitions: withTableFormats(
+        withTableDatePreset(
+          config.columns.definitions,
+          tableDefaults.dateDisplayPreset,
+          tableDefaults.timeZone
+        ),
+        tableDefaults.formats
       ),
       mandatory: config.columns.mandatory,
       order: config.columns.order,

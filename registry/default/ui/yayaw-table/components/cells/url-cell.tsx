@@ -4,11 +4,11 @@ import { ExternalLink } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
   Tooltip,
-  TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { TooltipContent } from "../layers/layered-content";
 
 type UrlDisplayMode = "icon" | "domain" | "full";
 

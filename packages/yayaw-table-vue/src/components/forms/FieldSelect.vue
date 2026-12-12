@@ -18,6 +18,9 @@ import { computed, nextTick, useTemplateRef, watch } from "vue";
 import { useOverlayTheme } from "../../composables/use-overlay-theme";
 import { optionControlKey, optionControlValue } from "../../table-contracts";
 import type { SelectOption } from "../../types";
+import { useLayerTarget } from "../../composables/use-layer";
+
+const layerTarget = useLayerTarget();
 
 /**
  * A record form select: the table's dropdown (as in the Form view and the
@@ -89,7 +92,7 @@ const selected = computed(() =>
           <ChevronDown :size="16" aria-hidden="true" />
         </SelectIcon>
       </SelectTrigger>
-      <SelectPortal>
+      <SelectPortal :to="layerTarget">
         <SelectContent
           class="yayaw-column-menu yayaw-select-content"
           :style="overlayStyle"

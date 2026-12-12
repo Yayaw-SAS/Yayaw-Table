@@ -55,6 +55,9 @@ import {
   type FormLabelKey,
   formColumnEditor,
 } from "../form-view";
+import { useLayerTarget } from "../composables/use-layer";
+
+const layerTarget = useLayerTarget();
 
 const props = defineProps<{
   controller: FormBuilderController;
@@ -144,7 +147,7 @@ watch(
             <Plus :size="14" aria-hidden="true" />{{ label("addItem") }}
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuPortal>
+        <DropdownMenuPortal :to="layerTarget">
           <DropdownMenuContent class="yayaw-column-menu yayaw-form-builder-menu" align="end" :side-offset="4">
             <DropdownMenuGroup>
               <DropdownMenuLabel class="yayaw-form-builder-menu-label">{{ label("addQuestion") }}</DropdownMenuLabel>

@@ -21,7 +21,6 @@ import {
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
-  TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
@@ -59,6 +58,7 @@ import { TableTooltip } from "../../utils/table-tooltip";
 import { getDisplayModeGrouping } from "../../utils/table-view-state";
 import { getViewModeCapabilities } from "../../utils/view-menu";
 import { translateWithFallback } from "../filters/i18n-utils";
+import { TooltipContent } from "../layers/layered-content";
 import { TableColumnsMenu } from "./sections/table-columns-menu";
 import { TableFiltersMenu } from "./sections/table-filters-menu";
 import { TableGroupingMenu } from "./sections/table-grouping-menu";

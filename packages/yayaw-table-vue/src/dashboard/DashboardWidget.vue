@@ -22,6 +22,9 @@ import type {
   DashboardWidgetMenuAction,
   DashboardWidgetMoveTarget,
 } from "./dashboard-types";
+import { useLayerTarget } from "../composables/use-layer";
+
+const layerTarget = useLayerTarget();
 
 /**
  * A widget's card: title, "Open full view", the edit menu and its content.
@@ -158,7 +161,7 @@ const resizes: { change: DashboardResize; key: DashboardLabelKey; icon: unknown 
             <MoreHorizontal :size="16" aria-hidden="true" />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuPortal>
+        <DropdownMenuPortal :to="layerTarget">
           <DropdownMenuContent class="yayaw-row-actions-menu yayaw-dashboard-menu" align="end" :side-offset="4" :collision-padding="8">
             <template v-if="props.menuActions.length">
               <DropdownMenuItem
@@ -191,7 +194,7 @@ const resizes: { change: DashboardResize; key: DashboardLabelKey; icon: unknown 
                   <ChevronRight class="yayaw-dashboard-submenu-chevron" :size="16" aria-hidden="true" />
                 </button>
               </DropdownMenuSubTrigger>
-              <DropdownMenuPortal>
+              <DropdownMenuPortal :to="layerTarget">
                 <DropdownMenuSubContent class="yayaw-row-actions-menu yayaw-dashboard-menu" :side-offset="4" :collision-padding="8">
                   <DropdownMenuItem
                     v-for="target in props.moveTargets"

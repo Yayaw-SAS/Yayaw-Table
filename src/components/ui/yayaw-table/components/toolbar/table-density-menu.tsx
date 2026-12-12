@@ -7,7 +7,6 @@ import { useId } from "react";
 import { Button } from "@/src/components/ui/button";
 import {
   DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
@@ -23,6 +22,9 @@ import {
   TABLE_DENSITY_OPTIONS,
 } from "../../utils/table-contracts";
 import { TableTooltip } from "../../utils/table-tooltip";
+import {
+  DropdownMenuContent,
+} from "../layers/layered-content";
 
 export function TableDensityMenu({
   inline = false,

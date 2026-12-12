@@ -11,6 +11,7 @@ import type {
 import { toValidDate } from "../utils/date-display";
 import { parseLocation } from "../utils/location-model";
 import {
+  type ColumnValueFormat,
   dateTimeFromInput,
   dateTimeInputValue,
 } from "../utils/value-format";
@@ -63,6 +64,8 @@ export interface InlineEditColumnRuntimeConfig {
   withTime?: boolean;
   /** The zone its times read and write in (the runtime's without one). */
   timeZone?: string;
+  /** The column's number or date format: numbers and dates are typed in it. */
+  format?: ColumnValueFormat;
 }
 
 interface InlineEditColumnLike {
@@ -75,6 +78,34 @@ interface InlineEditColumnLike {
   inlineEdit?: boolean | InlineEditColumnConfig;
   withTime?: boolean;
   timeZone?: string;
+  numberFormat?: ColumnValueFormat["numberFormat"];
+  dateFormat?: string;
+  dateDisplayPreset?: ColumnValueFormat["dateDisplayPreset"];
+  hour12?: boolean;
+  valueFormat?: ColumnValueFormat["valueFormat"];
+}
+
+/** The format fields of a column, kept for its inline editor. */
+function inlineFormat(
+  column: InlineEditColumnLike
+): ColumnValueFormat | undefined {
+  const format: ColumnValueFormat = {};
+  if (column.numberFormat !== undefined) {
+    format.numberFormat = column.numberFormat;
+  }
+  if (column.dateFormat !== undefined) {
+    format.dateFormat = column.dateFormat;
+  }
+  if (column.dateDisplayPreset !== undefined) {
+    format.dateDisplayPreset = column.dateDisplayPreset;
+  }
+  if (column.hour12 !== undefined) {
+    format.hour12 = column.hour12;
+  }
+  if (column.valueFormat !== undefined) {
+    format.valueFormat = column.valueFormat;
+  }
+  return Object.keys(format).length > 0 ? format : undefined;
 }
 
 export interface InlineEditTableRuntimeConfig {
@@ -117,6 +148,17 @@ export interface ValidateInlineEditValueInput {
   rowData: Record<string, unknown>;
   formField: string;
   schema?: InlineEditValidationSchema;
+  /** Messages in the table's language (English defaults otherwise). */
+  messages?: InlineEditMessages;
+}
+
+/** Inline edit messages a host or the field kit translates. */
+export interface InlineEditMessages {
+  invalidNumber?: string;
+  invalidDate?: string;
+  expectsList?: string;
+  validationFailed?: string;
+  saveFailed?: string;
 }
 
 export interface ValidateInlineEditValueResult {
@@ -131,6 +173,14 @@ export interface UseInlineEditRuntimeOptions {
   onCommit: (draftValue: unknown) => Promise<InlineEditCommitResult>;
   /** Zone a `datetime` editor shows and reads its times in. */
   timeZone?: string;
+  /**
+   * The text a value is edited as, when the editor types it in a format
+   * (a number or a date in the reader's language). The editor's own draft
+   * otherwise.
+   */
+  toDraft?: (value: unknown) => unknown;
+  /** Shown when a save fails without a message of its own. */
+  saveFailedMessage?: string;
 }
 
 function normalizeInlineEditTableConfig(
@@ -179,6 +229,7 @@ export function resolveInlineEditColumnConfig(
     !isSystemColumn &&
     (enabledFromColumn ?? normalizedTableConfig.enabled);
 
+  const format = inlineFormat(column);
   return {
     enabled: isEnabled,
     debounceMs:
@@ -198,6 +249,7 @@ export function resolveInlineEditColumnConfig(
     typeKey: column.typeKey,
     ...(column.withTime ? { withTime: true } : {}),
     ...(column.timeZone ? { timeZone: column.timeZone } : {}),
+    ...(format ? { format } : {}),
   };
 }
 
@@ -459,6 +511,7 @@ export function validateInlineEditValue({
   rowData,
   formField,
   schema,
+  messages,
 }: ValidateInlineEditValueInput): ValidateInlineEditValueResult {
   if (editor === "number") {
     const isValidNumber =
@@ -467,7 +520,8 @@ export function validateInlineEditValue({
     if (!isValidNumber) {
       return {
         success: false,
-        errorMessage: "Inline edit expects a valid number.",
+        errorMessage:
+          messages?.invalidNumber ?? "Inline edit expects a valid number.",
       };
     }
   }
@@ -478,7 +532,8 @@ export function validateInlineEditValue({
     if (!isValidDate) {
       return {
         success: false,
-        errorMessage: "Inline edit expects a valid date.",
+        errorMessage:
+          messages?.invalidDate ?? "Inline edit expects a valid date.",
       };
     }
   }
@@ -486,7 +541,8 @@ export function validateInlineEditValue({
   if (editor === "multiSelect" && !Array.isArray(candidateValue)) {
     return {
       success: false,
-      errorMessage: "Inline edit expects an array of values.",
+      errorMessage:
+        messages?.expectsList ?? "Inline edit expects an array of values.",
     };
   }
 
@@ -504,7 +560,10 @@ export function validateInlineEditValue({
     const errorMessage = getSchemaErrorForField(formField, issues);
     return {
       success: false,
-      errorMessage: errorMessage ?? "Inline edit validation failed.",
+      errorMessage:
+        errorMessage ??
+        messages?.validationFailed ??
+        "Inline edit validation failed.",
     };
   }
 
@@ -572,10 +631,15 @@ export function useInlineEditRuntime({
   debounceMs,
   onCommit,
   timeZone,
+  toDraft,
+  saveFailedMessage = "Inline edit save failed.",
 }: UseInlineEditRuntimeOptions) {
-  const [draftValue, setDraftValue] = useState(() =>
-    toInlineEditDraftValue(initialValue, editor, timeZone)
+  const draftOf = useCallback(
+    (value: unknown) =>
+      toDraft ? toDraft(value) : toInlineEditDraftValue(value, editor, timeZone),
+    [editor, timeZone, toDraft]
   );
+  const [draftValue, setDraftValue] = useState(() => draftOf(initialValue));
   const [isEditing, setIsEditing] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -632,7 +696,7 @@ export function useInlineEditRuntime({
       return;
     }
 
-    const nextDraft = toInlineEditDraftValue(initialValue, editor, timeZone);
+    const nextDraft = draftOf(initialValue);
     if (
       toComparableString(nextDraft) ===
       toComparableString(externalDraftRef.current)
@@ -649,7 +713,7 @@ export function useInlineEditRuntime({
     committedDraftRef.current = nextDraft;
     draftValueRef.current = nextDraft;
     setDraftValue(nextDraft);
-  }, [editor, initialValue, isDirty, isEditing, isSaving, timeZone]);
+  }, [draftOf, initialValue, isDirty, isEditing, isSaving]);
 
   const commitDraftValue = useCallback(async (): Promise<boolean> => {
     clearScheduledSave();
@@ -675,11 +739,11 @@ export function useInlineEditRuntime({
       try {
         const result = await onCommit(valueToCommit);
         if (!result.success) {
-          setErrorMessage(result.errorMessage ?? "Inline edit save failed.");
+          setErrorMessage(result.errorMessage ?? saveFailedMessage);
           return false;
         }
         const nextCommittedValue = result.committedValue ?? valueToCommit;
-        const normalized = toInlineEditDraftValue(nextCommittedValue, editor, timeZone);
+        const normalized = draftOf(nextCommittedValue);
         committedDraftRef.current = normalized;
         // An older response must never replace a newer selection or text draft.
         if (
@@ -696,7 +760,7 @@ export function useInlineEditRuntime({
         return true;
       } catch (error) {
         setErrorMessage(
-          error instanceof Error ? error.message : "Inline edit save failed."
+          error instanceof Error ? error.message : saveFailedMessage
         );
         return false;
       } finally {
@@ -706,7 +770,7 @@ export function useInlineEditRuntime({
     });
     inFlightRef.current = request;
     return await request;
-  }, [clearScheduledSave, editor, onCommit, timeZone]);
+  }, [clearScheduledSave, draftOf, onCommit, saveFailedMessage]);
 
   const scheduleSave = useCallback(() => {
     clearScheduledSave();

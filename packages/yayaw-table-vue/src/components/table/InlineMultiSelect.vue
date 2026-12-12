@@ -11,6 +11,9 @@ import { filterMenuText } from "../../filter-menu";
 import { limitOptions, optionControlKey as keyFor } from "../../table-contracts";
 import { useRemoteOptionSearch, type RemoteOptionSearch } from "../../composables/use-remote-option-search";
 import type { SelectOption } from "../../types";
+import { useLayerTarget } from "../../composables/use-layer";
+
+const layerTarget = useLayerTarget();
 
 export type InlineOptionSearch = RemoteOptionSearch;
 
@@ -163,7 +166,7 @@ onMounted(async () => {
   <!-- A single list with nothing chosen gets null, never undefined: Reka then stays controlled and reports the first pick. -->
   <ComboboxRoot :multiple="multiple" :open="true" :model-value="multiple ? selectedKeys : (selectedKeys[0] ?? null)" :disabled="disabled" :ignore-filter="true" @update:model-value="update" @update:open="dismiss">
     <!-- Mount the list before the input so Reka assigns aria-controls on first render. -->
-    <ComboboxPortal force-mount>
+    <ComboboxPortal :to="layerTarget" force-mount>
       <ComboboxContent class="yayaw-inline-options" position="popper" align="start" :side-offset="6" :collision-padding="8" :aria-label="label" :aria-busy="disabled || searching || resolving" @escape-key-down.prevent="emit('cancel')">
         <div v-if="search && ((!visible.length && !createsOption) || searchError || createError || resolveError || searching || resolving)" class="yayaw-inline-empty" :role="searchError || createError || resolveError ? 'alert' : 'status'">{{ emptyText }}</div>
         <div v-else-if="!search && !visible.length" class="yayaw-inline-empty" role="status">{{ emptyText }}</div>

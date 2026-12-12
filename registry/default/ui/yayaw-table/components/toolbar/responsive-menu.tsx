@@ -1,17 +1,10 @@
 "use client";
 
 import type { ReactElement, ReactNode } from "react";
-import {
-  Drawer,
-  DrawerContent,
-  DrawerTitle,
-  DrawerTrigger,
-} from "@/components/ui/drawer";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { Drawer, DrawerTitle, DrawerTrigger } from "@/components/ui/drawer";
+import { Popover, PopoverTrigger } from "@/components/ui/popover";
+import { PopoverContent } from "../layers/layered-content";
+import { DrawerContent } from "../layers/layered-surfaces";
 
 /**
  * A settings surface uses dialog semantics because it contains form controls.

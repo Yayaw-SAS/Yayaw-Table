@@ -5,12 +5,19 @@ import {
   type CSSProperties,
   type ReactNode,
   useCallback,
+  useId,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import {
+  isTopLayer,
+  LayerProvider,
+  useSurfaceLayerStyle,
+} from "../../providers/layer-provider";
 import {
   RECORD_MOBILE_QUERY,
   type RecordPresentationConfig,
@@ -60,6 +67,11 @@ export function RecordSurface({
 }) {
   const mode = useRecordPresentation(presentation);
   const inline = mode === "inline";
+  const layerId = useId();
+  const layerHost = useRef<HTMLDivElement>(null);
+  const surfaceLayer = useSurfaceLayerStyle({
+    "--record-width": recordSurfaceWidth(mode, width),
+  } as CSSProperties);
   // Move one portal target between the inline and overlay hosts. React keeps every
   // field mounted, including custom field state, while Shadcn owns modal focus.
   const [content] = useState(() => {
@@ -86,14 +98,33 @@ export function RecordSurface({
   }
   return (
     <Dialog
-      onOpenChange={(next) => {
+      onOpenChange={(next, details) => {
+        // A list or panel opened above the surface closes first.
+        const covered =
+          (details.reason === "escape-key" ||
+            details.reason === "outside-press") &&
+          !isTopLayer(layerId);
+        if (covered) {
+          details.cancel();
+          return;
+        }
         if (!(next || busy || inline)) {
           onClose();
         }
       }}
       open={!inline}
     >
-      {content && createPortal(children, content)}
+      {content &&
+        createPortal(
+          <LayerProvider
+            container={layerHost}
+            depth={surfaceLayer.depth}
+            id={layerId}
+          >
+            {children}
+          </LayerProvider>,
+          content
+        )}
       {inline ? (
         <section
           aria-label={title}
@@ -102,6 +133,11 @@ export function RecordSurface({
           data-presentation="inline"
         >
           <div className="yayaw-record-content" ref={mountContent} />
+          <div
+            className="yayaw-layer-host"
+            data-yayaw-layer={surfaceLayer.depth}
+            ref={layerHost}
+          />
         </section>
       ) : (
         <DialogContent
@@ -110,14 +146,15 @@ export function RecordSurface({
           data-bulk-editor={bulk ? "" : undefined}
           data-presentation={mode}
           showCloseButton={false}
-          style={
-            {
-              "--record-width": recordSurfaceWidth(mode, width),
-            } as CSSProperties
-          }
+          style={surfaceLayer.style}
         >
           <DialogTitle className="sr-only">{title}</DialogTitle>
           <div className="yayaw-record-content" ref={mountContent} />
+          <div
+            className="yayaw-layer-host"
+            data-yayaw-layer={surfaceLayer.depth}
+            ref={layerHost}
+          />
         </DialogContent>
       )}
     </Dialog>

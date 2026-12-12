@@ -33,7 +33,6 @@ import { Button } from "@/src/components/ui/button";
 import { Checkbox } from "@/src/components/ui/checkbox";
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
@@ -42,7 +41,6 @@ import {
 import { Input } from "@/src/components/ui/input";
 import {
   Select,
-  SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -95,6 +93,12 @@ import {
   TableDisplayModeSwitcher,
 } from "./table-display-mode-switcher";
 import { TableViewTabs } from "./table-view-tabs";
+import {
+  SelectContent,
+} from "../layers/layered-content";
+import {
+  DialogContent,
+} from "../layers/layered-surfaces";
 
 /**
  * The saved views of a table in the query cache (the toolbar reads names).

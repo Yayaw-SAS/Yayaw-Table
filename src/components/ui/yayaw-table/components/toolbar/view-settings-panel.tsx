@@ -15,12 +15,14 @@ import { Checkbox } from "@/src/components/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "@/src/components/ui/radio-group";
 import {
   Select,
-  SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@/src/components/ui/select";
 import { useIsMobile } from "../../hooks/use-mobile";
+import {
+  SelectContent,
+} from "../layers/layered-content";
 
 export interface ViewSettingField {
   id: string;

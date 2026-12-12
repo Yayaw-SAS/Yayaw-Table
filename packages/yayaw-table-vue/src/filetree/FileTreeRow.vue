@@ -42,6 +42,9 @@ import type { DisplayModeRenderContext } from "../display-mode-renderer";
 import type { ColumnDefinition } from "../types";
 import FileTreeIcon from "./FileTreeIcon.vue";
 import FileTreeNameInput from "./FileTreeNameInput.vue";
+import { useLayerTarget } from "../composables/use-layer";
+
+const layerTarget = useLayerTarget();
 
 const props = defineProps<{
   row: FileTreeNodeRow;
@@ -230,7 +233,7 @@ const toggleSelected = (): void => {
             <MoreHorizontal aria-hidden="true" />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuPortal>
+        <DropdownMenuPortal :to="layerTarget">
           <DropdownMenuContent
             class="yayaw-row-actions-menu"
             align="end"

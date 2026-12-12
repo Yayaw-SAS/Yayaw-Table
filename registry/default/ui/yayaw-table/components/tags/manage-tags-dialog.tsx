@@ -13,21 +13,18 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
   DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import {
   Select,
-  SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -44,6 +41,8 @@ import {
   type TagLabels,
 } from "../../utils/tag-catalog";
 import { TAG_COLOR_NAMES, type TagColorName } from "../../utils/tag-colors";
+import { DropdownMenuContent, SelectContent } from "../layers/layered-content";
+import { DialogContent } from "../layers/layered-surfaces";
 import { TagChip, TagSwatch } from "./tag-chip";
 
 type Confirmation =

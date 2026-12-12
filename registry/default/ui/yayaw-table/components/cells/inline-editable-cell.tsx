@@ -21,7 +21,6 @@ import {
   ComboboxChip,
   ComboboxChips,
   ComboboxChipsInput,
-  ComboboxContent,
   ComboboxEmpty,
   ComboboxItem,
   ComboboxList,
@@ -30,7 +29,6 @@ import {
 import { Input } from "@/components/ui/input";
 import {
   Select,
-  SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -58,6 +56,7 @@ import {
 import { useTranslations } from "../../providers/table-provider";
 import { useTagCatalog } from "../../providers/tag-catalog-provider";
 import type { Cell } from "../../tanstack";
+import type { FieldKitColumn } from "../../utils/field-kit";
 import { filterMenuText } from "../../utils/filter-menu";
 import { formLabel } from "../../utils/form-view";
 import {
@@ -70,7 +69,10 @@ import {
   resolveDataType,
 } from "../../utils/table-contracts";
 import { TableTooltip } from "../../utils/table-tooltip";
+import { FormattedInput } from "../field-kit/formatted-input";
+import { useFieldEditor, useFieldLabel } from "../field-kit/use-field-editor";
 import type { AnyFieldDefinition } from "../forms/types";
+import { ComboboxContent, SelectContent } from "../layers/layered-content";
 import { LocationEditor } from "../location/location-editor";
 import { OptionIcon } from "../option-icon";
 import { TagPicker } from "../tags/tag-picker";
@@ -213,6 +215,67 @@ function normalizeSelectOptions({
   return Array.from(normalizedOptions.values());
 }
 
+/**
+ * Numbers and dates are typed in the column's format, in the table's
+ * language ("12 500,5", "15/03/2027"), as in forms: the field kit's editor,
+ * with the inline messages in the same language.
+ */
+function useInlineFieldEditor({
+  columnId,
+  editor,
+  format,
+  formFieldDefinition,
+  rowData,
+  timeZone,
+}: {
+  columnId: string;
+  editor: string;
+  format: InlineEditColumnRuntimeConfig["format"];
+  formFieldDefinition?: AnyFieldDefinition;
+  rowData: Record<string, unknown>;
+  timeZone?: string;
+}) {
+  const label = useFieldLabel();
+  const typesFormattedText = ["number", "date", "datetime"].includes(editor);
+  const fieldColumn = useMemo<FieldKitColumn | undefined>(() => {
+    if (!typesFormattedText) {
+      return;
+    }
+    return {
+      ...format,
+      id: columnId,
+      type: editor === "number" ? "number" : "date",
+      withTime: editor === "datetime",
+      timeZone,
+    };
+  }, [columnId, editor, format, timeZone, typesFormattedText]);
+  const numberField =
+    formFieldDefinition?.type === "number" ? formFieldDefinition : undefined;
+  const fieldSpec = useFieldEditor(fieldColumn, {
+    surface: "inline",
+    row: rowData,
+    min: numberField?.min,
+    max: numberField?.max,
+  });
+  const toDraft = useMemo(() => {
+    if (!typesFormattedText) {
+      return;
+    }
+    return (value: unknown) => fieldSpec.toText(value);
+  }, [fieldSpec, typesFormattedText]);
+  const inlineMessages = useMemo(
+    () => ({
+      invalidNumber: label("inline.invalid_value"),
+      invalidDate: label("inline.invalid_value"),
+      expectsList: label("inline.expects_list"),
+      validationFailed: label("inline.validation_failed"),
+      saveFailed: label("inline.save_failed"),
+    }),
+    [label]
+  );
+  return { label, typesFormattedText, fieldSpec, toDraft, inlineMessages };
+}
+
 function InlineEditableCellBase<TData extends Record<string, unknown>>({
   cell,
   inlineConfig,
@@ -266,51 +329,80 @@ function InlineEditableCellBase<TData extends Record<string, unknown>>({
     ]
   );
 
+  const { label, typesFormattedText, fieldSpec, toDraft, inlineMessages } =
+    useInlineFieldEditor({
+      columnId: cell.column.id,
+      editor: resolvedEditor,
+      format: inlineConfig.format,
+      formFieldDefinition,
+      rowData,
+      timeZone,
+    });
+
   // Server results are read at commit time: the commit is created before the search runs.
   const searchedOptions = useRef<InlineEditOption[]>([]);
   const runtimeCommit = useCallback(
     async (draftValue: unknown): Promise<InlineEditCommitResult> => {
-      const parsedResult = parseInlineEditValue({
-        editor: resolvedEditor,
-        rawValue: draftValue,
-        options: [...resolvedOptions, ...searchedOptions.current],
-        timeZone,
-      });
-
-      if (!parsedResult.success) {
-        return {
-          success: false,
-          errorMessage: parsedResult.errorMessage ?? t("inline.invalid_value"),
-        };
+      let candidateValue: unknown;
+      if (typesFormattedText) {
+        const typed = fieldSpec.parse(
+          draftValue == null ? "" : String(draftValue)
+        );
+        if (!typed.ok) {
+          return { success: false, errorMessage: typed.message };
+        }
+        const outOfRange = fieldSpec.validate(typed.value);
+        if (outOfRange) {
+          return { success: false, errorMessage: outOfRange };
+        }
+        candidateValue = typed.value;
+      } else {
+        const parsedResult = parseInlineEditValue({
+          editor: resolvedEditor,
+          rawValue: draftValue,
+          options: [...resolvedOptions, ...searchedOptions.current],
+          timeZone,
+        });
+        if (!parsedResult.success) {
+          return {
+            success: false,
+            errorMessage: label("inline.invalid_value"),
+          };
+        }
+        candidateValue = parsedResult.value;
       }
 
       const validationResult = validateInlineEditValue({
         editor: resolvedEditor,
-        candidateValue: parsedResult.value,
+        candidateValue,
         formField: inlineConfig.formField,
         rowData,
         schema,
+        messages: inlineMessages,
       });
 
       if (!validationResult.success) {
         return {
           success: false,
           errorMessage:
-            validationResult.errorMessage ?? t("inline.invalid_value"),
+            validationResult.errorMessage ?? label("inline.invalid_value"),
         };
       }
 
-      return await onCommit(parsedResult.value);
+      return await onCommit(candidateValue);
     },
     [
+      fieldSpec,
       inlineConfig.formField,
+      inlineMessages,
+      label,
       onCommit,
       resolvedEditor,
       resolvedOptions,
       rowData,
       schema,
-      t,
       timeZone,
+      typesFormattedText,
     ]
   );
 
@@ -332,6 +424,8 @@ function InlineEditableCellBase<TData extends Record<string, unknown>>({
     debounceMs: inlineConfig.debounceMs,
     onCommit: runtimeCommit,
     timeZone,
+    toDraft,
+    saveFailedMessage: inlineMessages.saveFailed,
   });
 
   const handleDisplayKeyDown = useCallback(
@@ -383,6 +477,14 @@ function InlineEditableCellBase<TData extends Record<string, unknown>>({
   }, [commitAndClose]);
 
   const editorValue = draftValue;
+  // The value the typed text reads as, so the field keeps it across renders.
+  const draftParsedValue = useMemo(() => {
+    if (!typesFormattedText) {
+      return;
+    }
+    const typed = fieldSpec.parse(draftValue == null ? "" : String(draftValue));
+    return typed.ok ? typed.value : undefined;
+  }, [draftValue, fieldSpec, typesFormattedText]);
 
   const searchesOptions =
     Boolean(optionSearch) &&
@@ -886,24 +988,34 @@ function InlineEditableCellBase<TData extends Record<string, unknown>>({
   ]);
 
   const renderInputEditor = useCallback(() => {
-    let inputType = "text";
-    if (resolvedEditor === "number") {
-      inputType = "number";
-    } else if (resolvedEditor === "date") {
-      inputType = "date";
-    } else if (resolvedEditor === "datetime") {
-      inputType = "datetime-local";
-    } else if (resolvedEditor === "url") {
-      inputType = "url";
+    if (typesFormattedText) {
+      // The draft is the typed text: it is read back when the edit commits.
+      return (
+        <FormattedInput
+          aria-invalid={errorMessage ? true : undefined}
+          className="h-8 py-1 text-[length:inherit] md:text-[length:inherit]"
+          data-inline-formatted=""
+          onBlur={handleEditorBlur}
+          onInvalidText={(text) => {
+            updateDraftValue(text);
+          }}
+          onKeyDown={handleEditorKeyDown}
+          onValueChange={(value) => {
+            updateDraftValue(fieldSpec.toText(value));
+          }}
+          ref={focusEditor}
+          spec={fieldSpec}
+          title={fieldSpec.hint}
+          value={draftParsedValue}
+        />
+      );
     }
+    const inputType = resolvedEditor === "url" ? "url" : "text";
 
     return (
       <Input
-        className={cn(
-          // Cell editors keep the density text size of the cell they replace.
-          "h-8 py-1 text-[length:inherit] md:text-[length:inherit]",
-          resolvedEditor === "number" && "text-right"
-        )}
+        // Cell editors keep the density text size of the cell they replace.
+        className="h-8 py-1 text-[length:inherit] md:text-[length:inherit]"
         onBlur={handleEditorBlur}
         onChange={(event) => {
           updateDraftValue(event.target.value);
@@ -915,11 +1027,15 @@ function InlineEditableCellBase<TData extends Record<string, unknown>>({
       />
     );
   }, [
+    draftParsedValue,
     editorValue,
+    errorMessage,
+    fieldSpec,
     focusEditor,
     handleEditorBlur,
     handleEditorKeyDown,
     resolvedEditor,
+    typesFormattedText,
     updateDraftValue,
   ]);
 

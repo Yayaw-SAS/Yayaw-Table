@@ -16,6 +16,9 @@ import {
 import { sortByLabel } from "../../table-contracts";
 import type { AdvancedFilter, AdvancedFilterOperator } from "../../types";
 import FilterValueEditor from "./FilterValueEditor.vue";
+import { useLayerTarget } from "../../composables/use-layer";
+
+const layerTarget = useLayerTarget();
 
 /**
  * The advanced filter, as in Notion: one row per rule ("Where", then "And" or
@@ -87,7 +90,7 @@ const join = (event: Event): void => menu.setJoin((event.target as HTMLSelectEle
           <PopoverTrigger as-child>
             <button type="button" class="yayaw-select yayaw-advanced-value" :aria-label="text('value')"><span>{{ summary(rule) || text('value') }}</span><ChevronDown :size="12" aria-hidden="true" /></button>
           </PopoverTrigger>
-          <PopoverPortal>
+          <PopoverPortal :to="layerTarget">
             <PopoverContent class="yayaw-filter-popover yayaw-filter-menu-layer" align="start" :side-offset="4" :collision-padding="8">
               <FilterValueEditor :rule="rule" :column="columnOf(rule)" autofocus @update="menu.update" />
             </PopoverContent>

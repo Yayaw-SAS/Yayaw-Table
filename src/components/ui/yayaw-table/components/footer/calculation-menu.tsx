@@ -13,11 +13,9 @@ import { memo, useCallback, useMemo } from "react";
 import { cn } from "@/lib/utils";
 import {
   DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSub,
-  DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/src/components/ui/dropdown-menu";
@@ -30,6 +28,10 @@ import {
 import type { TableAggregateResultValue } from "../../providers/table-provider";
 import type { CalculationType } from "../../types/footer-types";
 import { getCalculationGroups } from "../../types/footer-types";
+import {
+  DropdownMenuContent,
+  DropdownMenuSubContent,
+} from "../layers/layered-content";
 
 interface CalculationMenuProps {
   columnId: string;

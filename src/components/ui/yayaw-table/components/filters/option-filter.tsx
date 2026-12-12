@@ -5,13 +5,20 @@ import { ChevronDown, Filter } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/src/components/ui/button";
 import { Input } from "@/src/components/ui/input";
-import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/src/components/ui/popover";
+import {
+  Popover,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@/src/components/ui/popover";
 import { useRememberedFilterOptions } from "../../hooks/use-filter-menu";
 import { useRemoteFilterOptions } from "../../hooks/use-remote-filter-options";
 import { useTranslations } from "../../providers/table-provider";
 import { filterBarOptions, filterValueKey, filterValues, type FilterBarColumn, type FilterBarOption } from "../../utils/filter-bar";
 import { filterMenuText, type FilterMenuTextKey } from "../../utils/filter-menu";
 import { limitOptions } from "../../utils/table-contracts";
+import {
+  PopoverContent,
+} from "../layers/layered-content";
 
 /** Up to this many choices, a single-choice filter shows them without a search field. */
 const SINGLE_CHOICE_SEARCH_THRESHOLD = 8;

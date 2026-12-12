@@ -13,6 +13,9 @@ import {
 } from "reka-ui";
 import { useTemplateRef } from "vue";
 import { useOverlayTheme } from "../../composables/use-overlay-theme";
+import { useLayerTarget } from "../../composables/use-layer";
+
+const layerTarget = useLayerTarget();
 
 defineProps<{
   label: string;
@@ -43,7 +46,7 @@ const toggle = (id: string, checked: boolean | "indeterminate"): void => {
           {{ label }}
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuPortal>
+      <DropdownMenuPortal :to="layerTarget">
         <DropdownMenuContent
           class="yayaw-column-menu yayaw-card-properties-menu"
           :style="overlayStyle"

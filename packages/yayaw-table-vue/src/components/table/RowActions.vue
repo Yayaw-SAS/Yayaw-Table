@@ -17,6 +17,9 @@ import type { RowActionItem, TableRecord } from "../../types";
 import FormDialog from "../forms/FormDialog.vue";
 import TypedConfirmation from "../details/TypedConfirmation.vue";
 import { deleteConfirmationMatches, deleteConfirmationValue, detailLabels, detailTitle } from "../../record-details";
+import { useLayerTarget } from "../../composables/use-layer";
+
+const layerTarget = useLayerTarget();
 
 const props = defineProps<{ row: TableRecord }>();
 const context = useTableContext();
@@ -220,7 +223,7 @@ const confirmDelete = async (): Promise<void> => {
           </button>
         </DropdownMenuTrigger>
       </TableTooltip>
-      <DropdownMenuPortal>
+      <DropdownMenuPortal :to="layerTarget">
         <DropdownMenuContent :reference="trigger" class="yayaw-row-actions-menu" :style="menuTheme" align="end" :side-offset="4" :collision-padding="8"
           :aria-label="translate('actions', 'Actions')" @click.stop
           @close-auto-focus="closeMenuFocus">

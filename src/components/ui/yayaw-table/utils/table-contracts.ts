@@ -200,6 +200,41 @@ export interface DataTypeColumn {
   options?: unknown;
   withTime?: boolean;
   timeZone?: string;
+  numberFormat?: unknown;
+  dateFormat?: string;
+  dateDisplayPreset?: string;
+  valueFormat?: unknown;
+}
+
+/**
+ * The column's time and format options a generated field keeps: typed
+ * numbers and dates read in the table's language, with the column's unit
+ * and zone (field kit).
+ */
+function dataTypeFieldFormat(
+  column: DataTypeColumn,
+  type: string
+): Record<string, unknown> {
+  const format: Record<string, unknown> = {};
+  if (type === "date" && column.withTime) {
+    format.withTime = true;
+    if (column.timeZone) {
+      format.timeZone = column.timeZone;
+    }
+  }
+  if (type === "number" && column.numberFormat !== undefined) {
+    format.numberFormat = column.numberFormat;
+  }
+  if (type === "date" && column.dateFormat) {
+    format.dateFormat = column.dateFormat;
+  }
+  if (type === "date" && column.dateDisplayPreset) {
+    format.dateDisplayPreset = column.dateDisplayPreset;
+  }
+  if (column.valueFormat !== undefined) {
+    format.valueFormat = column.valueFormat;
+  }
+  return format;
 }
 
 /** Custom and computed values require a catalogue field describing how to edit them. */
@@ -239,12 +274,7 @@ export function generateDataTypeFields(
         ...(type === "select" || type === "multiSelect"
           ? { options: column.options ?? [] }
           : {}),
-        ...(type === "date" && column.withTime
-          ? {
-              withTime: true,
-              ...(column.timeZone ? { timeZone: column.timeZone } : {}),
-            }
-          : {}),
+        ...dataTypeFieldFormat(column, type),
       },
     ];
   });

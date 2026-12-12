@@ -6,6 +6,9 @@ import {
 import { computed } from "vue";
 import type { DashboardSectionType } from "./dashboard-schema";
 import type { DashboardLabel } from "./dashboard-types";
+import { useLayerTarget } from "../composables/use-layer";
+
+const layerTarget = useLayerTarget();
 
 /**
  * Edit mode's banner: the screen's state ("Draft", what editing changes) and
@@ -55,7 +58,7 @@ const doneLabel = computed(() => {
             <Plus :size="16" aria-hidden="true" />{{ props.label("addSection") }}
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuPortal>
+        <DropdownMenuPortal :to="layerTarget">
           <DropdownMenuContent class="yayaw-row-actions-menu yayaw-dashboard-menu" align="end" :side-offset="4" :collision-padding="8">
             <DropdownMenuItem as-child @select="emit('addSection', 'grid')">
               <button type="button" class="yayaw-row-action-item"><LayoutGrid :size="16" aria-hidden="true" />{{ props.label("sectionGrid") }}</button>

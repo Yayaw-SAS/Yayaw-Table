@@ -4,26 +4,8 @@ import { tagAppearance } from "./tag-colors";
 import {
   isTagTone,
   TAG_TONES,
-  tagActionMenuZIndex,
   tagItemAppearance,
 } from "./tag-items";
-
-it("keeps the tag menu above a hosting dialog's final layer during a z-index transition", () => {
-  const surface = document.createElement("div");
-  const tag = document.createElement("button");
-  surface.append(tag);
-  surface.style.zIndex = "50";
-  Object.defineProperty(surface, "getAnimations", {
-    value: () => [
-      {
-        effect: { getKeyframes: () => [{ zIndex: "50" }, { zIndex: "4700" }] },
-      },
-    ],
-  });
-  assert.equal(tagActionMenuZIndex(tag, 50), 4701);
-  surface.style.zIndex = "6000";
-  assert.equal(tagActionMenuZIndex(tag, 50), 6001);
-});
 
 describe("tagItemAppearance", () => {
   it("tints a tag with its tone's theme color, even with coloredTags off", () => {

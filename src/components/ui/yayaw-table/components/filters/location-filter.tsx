@@ -9,7 +9,6 @@ import { useId } from "react";
 import { Input } from "@/src/components/ui/input";
 import {
   Select,
-  SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -28,6 +27,9 @@ import {
   getTranslatedOperatorLabel,
   translateWithFallback,
 } from "./i18n-utils";
+import {
+  SelectContent,
+} from "../layers/layered-content";
 
 type LocationOperator = FilterOperators["location"];
 

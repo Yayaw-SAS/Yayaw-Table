@@ -288,6 +288,11 @@ export interface DateFieldDefinition<
   withTime?: boolean;
   /** IANA zone the date and time are picked in; the runtime's without one. */
   timeZone?: string;
+  /** The column's date pattern: its day order drives typing. */
+  dateFormat?: string;
+  dateDisplayPreset?: import("../../utils/value-format").DateDisplayPreset;
+  /** The column's value format contract (field kit). */
+  valueFormat?: import("../../utils/value-format").ColumnFormatSpec;
 }
 
 /**
@@ -374,6 +379,10 @@ export interface NumberFieldDefinition<
   min?: number;
   step?: number;
   type: "number";
+  /** The column's number format: typed amounts read in the table's language. */
+  numberFormat?: import("../../utils/value-format").NumberFormatConfig;
+  /** The column's value format contract (field kit). */
+  valueFormat?: import("../../utils/value-format").ColumnFormatSpec;
 }
 
 /**

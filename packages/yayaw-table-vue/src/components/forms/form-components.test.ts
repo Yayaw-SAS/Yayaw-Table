@@ -862,7 +862,9 @@ it("composes translated blocks and async actions while preserving field validati
   await button.trigger("click");
   await flushPromises();
   expect(calls).toBe(0);
-  expect(wrapper.text()).toContain("Name is required");
+  // The table is in French and its translations have no `form.required`:
+  // the field kit's French message replaces the English fallback.
+  expect(wrapper.text()).toContain("Name est obligatoire");
   await wrapper.get('[data-field-name="name"] input').setValue("Draft");
   await flushPromises();
   expect(wrapper.get("output").text()).toBe("Draft");

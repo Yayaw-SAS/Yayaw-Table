@@ -27,6 +27,9 @@ import {
 import { computed, ref, useTemplateRef } from "vue";
 import { useOverlayTheme } from "../composables/use-overlay-theme";
 import { formDateDisplay, formWeekStart, type ResolvedFormQuestion } from "../form-view";
+import { useLayerTarget } from "../composables/use-layer";
+
+const layerTarget = useLayerTarget();
 
 /** A date question: a button showing the date in the form's language, and a calendar. */
 const props = defineProps<{
@@ -97,7 +100,7 @@ const choose = (date: DateValue | undefined): void =>
           <ChevronDown :size="16" aria-hidden="true" class="yayaw-form-date-icon" />
         </button>
       </PopoverTrigger>
-      <PopoverPortal>
+      <PopoverPortal :to="layerTarget">
         <PopoverContent
           class="yayaw-form-popover yayaw-form-calendar-popover"
           :style="overlayStyle"

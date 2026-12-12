@@ -2,7 +2,6 @@
 
 import {
   Tooltip,
-  TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
@@ -20,6 +19,7 @@ import {
 } from "../../utils/table-contracts";
 import { resolveTagActions } from "../../utils/tag-items";
 import { rowNumberFormat } from "../../utils/value-format";
+import { TooltipContent } from "../layers/layered-content";
 import { BooleanCell } from "./boolean-cell";
 import { CodeCell } from "./code-cell";
 import { DateCell } from "./date-cell";

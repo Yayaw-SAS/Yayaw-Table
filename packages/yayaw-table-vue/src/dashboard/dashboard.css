@@ -232,14 +232,14 @@
 }
 .yayaw-dashboard-dialog-backdrop {
   position: fixed;
-  z-index: 80;
+  z-index: calc(var(--z-surface, 50) + 10 * var(--yayaw-layer-depth, 0) - 1);
   inset: 0;
   background: rgb(0 0 0 / 0.1);
   backdrop-filter: blur(4px);
 }
 .yayaw-dashboard-dialog {
   position: fixed;
-  z-index: 81;
+  z-index: calc(var(--z-surface, 50) + 10 * var(--yayaw-layer-depth, 0));
   top: 50%;
   left: 50%;
   display: grid;
@@ -784,12 +784,17 @@
 }
 .yayaw-dashboard-confirm-backdrop {
   position: fixed;
-  z-index: 86;
+  z-index: calc(
+    var(--z-surface, 50) +
+    10 *
+    (var(--yayaw-layer-depth, 0) + 1) -
+    1
+  );
   inset: 0;
   background: rgb(0 0 0 / 0.1);
 }
 .yayaw-dashboard-dialog.yayaw-dashboard-confirm {
-  z-index: 87;
+  z-index: calc(var(--z-surface, 50) + 10 * (var(--yayaw-layer-depth, 0) + 1));
   width: min(32rem, calc(100% - 2rem));
   gap: 1rem;
 }
@@ -799,14 +804,14 @@
 /* The view editor: a near full-screen dialog around the source's live table. */
 .yayaw-dashboard-view-editor-backdrop {
   position: fixed;
-  z-index: 84;
+  z-index: calc(var(--z-surface, 50) + 10 * var(--yayaw-layer-depth, 0) - 1);
   inset: 0;
   background: rgb(0 0 0 / 0.1);
   backdrop-filter: blur(4px);
 }
 .yayaw-dashboard-view-editor {
   position: fixed;
-  z-index: 85;
+  z-index: calc(var(--z-surface, 50) + 10 * var(--yayaw-layer-depth, 0));
   inset: 16px;
   display: flex;
   min-width: 0;

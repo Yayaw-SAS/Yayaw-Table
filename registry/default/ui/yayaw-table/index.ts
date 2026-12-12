@@ -19,6 +19,22 @@ export type {
 } from "./components/columns/actions-column";
 // Main component
 export { DataTable } from "./components/data-table";
+export {
+  DateInput,
+  type DateInputProps,
+} from "./components/field-kit/date-input";
+export {
+  FieldEditor,
+  type FieldEditorProps,
+} from "./components/field-kit/field-editor";
+export {
+  FormattedInput,
+  type FormattedInputProps,
+} from "./components/field-kit/formatted-input";
+export {
+  useFieldEditor,
+  useFieldLabel,
+} from "./components/field-kit/use-field-editor";
 export type {
   AnyFieldDefinition,
   CollectionFieldActionLabels,
@@ -54,6 +70,19 @@ export {
   FormBuilder,
   TablePickerField,
 } from "./components/forms";
+export {
+  ComboboxContent as LayeredComboboxContent,
+  DropdownMenuContent as LayeredDropdownMenuContent,
+  DropdownMenuSubContent as LayeredDropdownMenuSubContent,
+  PopoverContent as LayeredPopoverContent,
+  SelectContent as LayeredSelectContent,
+  TooltipContent as LayeredTooltipContent,
+} from "./components/layers/layered-content";
+export {
+  AlertDialogContent as LayeredAlertDialogContent,
+  DialogContent as LayeredDialogContent,
+  DrawerContent as LayeredDrawerContent,
+} from "./components/layers/layered-surfaces";
 export type {
   CatalogueFormLayoutConfig,
   TableFormConfig,
@@ -111,6 +140,13 @@ export {
   type PlanningTransactionOptions,
 } from "./planning/transactions";
 export type * from "./planning/types";
+export {
+  LayerProvider,
+  useLayerContainer,
+  useLayerDepth,
+  useLayerEntry,
+  useLayerZIndex,
+} from "./providers/layer-provider";
 export * from "./types/column-types";
 export * from "./types/date-types";
 export * from "./types/display-types";
@@ -175,6 +211,20 @@ export {
   formatFeedRelativeDate,
   normalizeFeedViewConfig,
 } from "./utils/feed-view";
+export {
+  defaultFieldLabel,
+  type FieldEditorKind,
+  type FieldEditorSpec,
+  type FieldEditorSurface,
+  type FieldKitColumn,
+  type FieldLabelKey,
+  type FieldParseResult,
+  type FieldTranslate,
+  fieldLabel,
+  type ResolveFieldEditorInput,
+  resolveFieldEditor,
+  translationLookup,
+} from "./utils/field-kit";
 export type {
   FileTreeActions,
   FileTreeHooks,
@@ -260,6 +310,18 @@ export {
   mergeKanbanLanes,
   normalizeKanbanLanes,
 } from "./utils/kanban-lanes";
+export {
+  createLayerStack,
+  documentLayerStack,
+  LAYER_CSS_VARIABLES,
+  LAYER_Z,
+  type LayerDismissReason,
+  type LayerEntry,
+  type LayerKind,
+  type LayerStack,
+  layerZIndex,
+  layerZIndexValue,
+} from "./utils/layers";
 // Location columns and the Map mode: shared helpers a host can use on its server.
 export {
   boundsContain,
@@ -339,8 +401,36 @@ export {
   tagItemAppearance,
 } from "./utils/tag-items";
 export {
+  applyTableFormats,
+  assertValueFormatRoundTrip,
+  BUILT_IN_VALUE_FORMATS,
+  type ColumnFormatConfig,
+  type ColumnFormatSpec,
+  type ColumnFormatUsage,
+  checkValueFormatRoundTrip,
+  columnFormatId,
   dateTimeFromInput,
   dateTimeInputValue,
+  defineValueFormat,
+  type EmptyValueMode,
+  exportColumnValue,
+  getValueFormat,
+  importColumnValue,
+  localeDateOrder,
+  localeNumberSeparators,
+  parseLocaleDay,
+  parseLocaleNumber,
+  type ResolvedValueFormat,
+  resolveValueFormat,
+  type TableFormatsConfig,
+  type ValueFormatContext,
+  type ValueFormatDefaults,
+  type ValueFormatDefinition,
+  type ValueFormatEditor,
+  type ValueFormatOptions,
+  type ValueFormatUsage,
+  type ValueParseResult,
+  valueFormatIds,
 } from "./utils/value-format";
 // The user's order of saved views: hosts may sort their `list` answer alike.
 export { orderViews } from "./utils/view-order";

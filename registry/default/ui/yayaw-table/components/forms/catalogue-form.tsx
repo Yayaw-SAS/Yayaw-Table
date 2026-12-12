@@ -43,7 +43,6 @@ import {
   formSubmittedAtom,
   handleFormOpenChange,
 } from "./atoms/catalogue-form-atoms";
-import { DrawerFormPortalContainerContext } from "./drawer-form-portal-context";
 import { FormBuilder } from "./form-builder";
 import { useFormCatalogue } from "./hooks/use-form-catalogue";
 import type { AnyFieldDefinition, FieldValues, FormConfig } from "./types";
@@ -708,64 +707,62 @@ function CatalogueFormBody<TFieldValues extends FieldValues>({
     return () => surface.removeEventListener("keydown", onKeyDown);
   }, [disabled, drawerContentRef, form]);
   return (
-    <DrawerFormPortalContainerContext.Provider value={drawerContentRef}>
-      <div className="yayaw-record-content" ref={drawerContentRef}>
-        <RecordSurfaceHeader
-          busy={loading || Boolean(activity?.pending)}
-          closeLabel={translations.close ?? "Close"}
-          description={formDescription}
-          onClose={onClose}
-          title={formTitle}
-        />
-        <FormActivityTabs activity={activity}>
-          <div className="yayaw-record-body">
-            {loadingInitial && (
-              <output>{translations.loading ?? "Loading…"}</output>
-            )}
-            {loadError && (
-              <div role="alert">
-                {loadError}{" "}
-                <Button onClick={retryInitial} type="button">
-                  {translations.retry ?? "Retry"}
-                </Button>
-              </div>
-            )}
-            <fieldset disabled={disabled}>
-              <FormBuilder
-                blocks={builder.blocks}
-                context={context}
-                disabled={disabled}
-                fields={fields}
-                form={form}
-                isSubmitting={loading}
-                sections={sections}
-                submitText={null}
-              />
-            </fieldset>
-          </div>
-          <footer className="yayaw-record-footer">
-            <Button
-              disabled={loading}
-              onClick={onClose}
-              type="button"
-              variant="outline"
-            >
-              {config.cancelLabel ?? translations.cancel}
-            </Button>
-            <Button
+    <div className="yayaw-record-content" ref={drawerContentRef}>
+      <RecordSurfaceHeader
+        busy={loading || Boolean(activity?.pending)}
+        closeLabel={translations.close ?? "Close"}
+        description={formDescription}
+        onClose={onClose}
+        title={formTitle}
+      />
+      <FormActivityTabs activity={activity}>
+        <div className="yayaw-record-body">
+          {loadingInitial && (
+            <output>{translations.loading ?? "Loading…"}</output>
+          )}
+          {loadError && (
+            <div role="alert">
+              {loadError}{" "}
+              <Button onClick={retryInitial} type="button">
+                {translations.retry ?? "Retry"}
+              </Button>
+            </div>
+          )}
+          <fieldset disabled={disabled}>
+            <FormBuilder
+              blocks={builder.blocks}
+              context={context}
               disabled={disabled}
-              onClick={async () => {
-                await form.handleSubmit();
-              }}
-              type="button"
-            >
-              {config.submitLabel ??
-                (mode === "update" ? translations.update : translations.submit)}
-            </Button>
-          </footer>
-        </FormActivityTabs>
-      </div>
-    </DrawerFormPortalContainerContext.Provider>
+              fields={fields}
+              form={form}
+              isSubmitting={loading}
+              sections={sections}
+              submitText={null}
+            />
+          </fieldset>
+        </div>
+        <footer className="yayaw-record-footer">
+          <Button
+            disabled={loading}
+            onClick={onClose}
+            type="button"
+            variant="outline"
+          >
+            {config.cancelLabel ?? translations.cancel}
+          </Button>
+          <Button
+            disabled={disabled}
+            onClick={async () => {
+              await form.handleSubmit();
+            }}
+            type="button"
+          >
+            {config.submitLabel ??
+              (mode === "update" ? translations.update : translations.submit)}
+          </Button>
+        </footer>
+      </FormActivityTabs>
+    </div>
   );
 }
 

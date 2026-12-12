@@ -1,6 +1,5 @@
 "use client";
 
-import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { CalendarIcon, ChevronDown } from "lucide-react";
 import {
   type ComponentProps,
@@ -10,13 +9,10 @@ import {
   useState,
 } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { Calendar } from "../components/filters/calendar";
+import { PopoverContent } from "../components/layers/layered-content";
 import {
   formDateAnswer,
   formDateDisplay,
@@ -45,8 +41,8 @@ export interface FormDateFieldProps {
   min?: string;
   max?: string;
   /**
-   * Renders the calendar inside this element (absolutely positioned), for
-   * pickers in a drawer whose focus trap would otherwise dismiss it.
+   * @deprecated The calendar portals into the surface around it
+   * (`useLayerContainer`); this prop is ignored.
    */
   portalContainer?: RefObject<HTMLElement | null> | null;
   /** The column's date format: the day shows as the table shows it. */
@@ -54,37 +50,15 @@ export interface FormDateFieldProps {
   onChange: (value: string) => void;
 }
 
-const POPUP_CLASSES =
-  "bg-popover text-popover-foreground data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 ring-foreground/10 flex w-auto flex-col gap-0 rounded-md p-0 text-sm shadow-md ring-1 duration-100 z-50 origin-(--transform-origin) outline-hidden";
-
-/** The calendar's popup: the shared popover, or one kept inside a drawer. */
-function CalendarPopup({
-  container,
-  ...props
-}: ComponentProps<typeof PopoverContent> & {
-  container?: RefObject<HTMLElement | null> | null;
-}) {
-  if (!container) {
-    return (
-      <PopoverContent align="start" className="w-auto gap-0 p-0" {...props} />
-    );
-  }
+/** The calendar's popup: the layered popover, inside the surface around it. */
+function CalendarPopup(props: ComponentProps<typeof PopoverContent>) {
   return (
-    <PopoverPrimitive.Portal container={container}>
-      <PopoverPrimitive.Positioner
-        align="start"
-        className="isolate z-50"
-        collisionPadding={8}
-        positionMethod="absolute"
-        sideOffset={4}
-      >
-        <PopoverPrimitive.Popup
-          className={POPUP_CLASSES}
-          data-slot="popover-content"
-          {...props}
-        />
-      </PopoverPrimitive.Positioner>
-    </PopoverPrimitive.Portal>
+    <PopoverContent
+      align="start"
+      className="w-auto gap-0 p-0"
+      collisionPadding={8}
+      {...props}
+    />
   );
 }
 
@@ -130,7 +104,6 @@ export function FormDateField({
   min,
   onChange,
   placeholder,
-  portalContainer,
   required,
   value,
 }: FormDateFieldProps) {
@@ -179,11 +152,7 @@ export function FormDateField({
         </span>
         <ChevronDown aria-hidden="true" className="text-muted-foreground" />
       </PopoverTrigger>
-      <CalendarPopup
-        container={portalContainer}
-        initialFocus={dayToFocus}
-        ref={calendar}
-      >
+      <CalendarPopup initialFocus={dayToFocus} ref={calendar}>
         <Calendar
           className="[--cell-size:--spacing(8)]"
           defaultMonth={selected}

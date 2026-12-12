@@ -31,7 +31,6 @@ import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
-  AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
@@ -56,6 +55,9 @@ import { TableTooltip } from "../../utils/table-tooltip";
 import { TypedConfirmation } from "../details/typed-confirmation";
 import type { TableBehaviorConfig } from "../../config/helpers";
 import type { BulkActionId } from "../../utils/table-contracts";
+import {
+  AlertDialogContent,
+} from "../layers/layered-surfaces";
 
 export interface BulkActionContext<TData> {
   selectedRows: Row<TData>[];

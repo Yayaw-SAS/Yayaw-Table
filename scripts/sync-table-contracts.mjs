@@ -103,6 +103,9 @@ for (const file of [
   "record-cell.css",
   "table-notice.ts",
   "table-notice.css",
+  "layers.ts",
+  "layers.css",
+  "field-kit.ts",
 ]) {
   await copyFile(
     new URL(`../src/components/ui/yayaw-table/utils/${file}`, import.meta.url),

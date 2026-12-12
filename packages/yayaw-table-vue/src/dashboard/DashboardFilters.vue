@@ -40,6 +40,9 @@ import {
 } from "./dashboard-model";
 import { dashboardDateRange } from "./dashboard-schema";
 import type { DashboardLabel } from "./dashboard-types";
+import { useLayerTarget } from "../composables/use-layer";
+
+const layerTarget = useLayerTarget();
 
 /** The dashboard's filters; each joins the widgets it targets. */
 const props = defineProps<{
@@ -135,7 +138,7 @@ const targetsId = (filter: DashboardFilter) => `${prefix}-${filter.id}-targets`;
               <ChevronDown :size="16" aria-hidden="true" class="yayaw-dashboard-muted" />
             </button>
           </PopoverTrigger>
-          <PopoverPortal>
+          <PopoverPortal :to="layerTarget">
             <PopoverContent class="yayaw-form-popover yayaw-form-calendar-popover" :data-dashboard-filter-popup="filter.id" :align="props.compact ? 'end' : 'start'" :side-offset="4" :collision-padding="8">
               <div class="yayaw-dashboard-range-layout">
               <fieldset class="yayaw-dashboard-presets" data-filter-presets="">
@@ -220,7 +223,7 @@ const targetsId = (filter: DashboardFilter) => `${prefix}-${filter.id}-targets`;
               <ChevronDown :size="16" aria-hidden="true" class="yayaw-dashboard-muted" />
             </button>
           </PopoverTrigger>
-          <PopoverPortal>
+          <PopoverPortal :to="layerTarget">
             <PopoverContent class="yayaw-filter-picker yayaw-dashboard-options" :data-dashboard-filter-popup="filter.id" :aria-label="nameOf(filter)" align="start" :side-offset="4" :collision-padding="8">
               <fieldset class="yayaw-dashboard-choices" :aria-label="nameOf(filter)">
                 <label class="yayaw-filter-choice">

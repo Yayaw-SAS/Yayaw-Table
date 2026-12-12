@@ -17,7 +17,7 @@ import {
 } from "vue";
 import { resolveCellActions } from "../../cell-actions";
 import { useTableContext, useTableTranslation } from "../../context";
-import { inlineEditorIcon, type InlineEditorIcon, LONG_OPTION_LIST, resolveDataType, resolveDataTypeEditor, TABLE_DATA_TYPES, dataTypeDateInput, dataTypeValueError } from "../../table-contracts";
+import { inlineEditorIcon, type InlineEditorIcon, LONG_OPTION_LIST, resolveDataType, resolveDataTypeEditor, TABLE_DATA_TYPES, dataTypeValueError } from "../../table-contracts";
 import { AlignLeft, Braces, Calendar, CalendarClock, Check, ChevronDown, Hash, Image as ImageIcon, Link, ListChecks, MapPin, PencilLine, Tag } from "lucide-vue-next";
 import CellActions from "./CellActions.vue";
 import TagButton from "./TagButton.vue";
@@ -33,7 +33,9 @@ import TagPicker from "../tags/TagPicker.vue";
 import LocationEditor from "../location/LocationEditor.vue";
 import { formatCoordinates, formatLocation, parseLocation } from "../../location-model";
 import { displayCellValue, safeHttpUrl, imageSource } from "../../core";
-import { dateTimeFromInput, dateTimeInputValue, numberBarRatio } from "../../value-format";
+import { numberBarRatio } from "../../value-format";
+import { type FieldKitColumn, fieldLabel, translationLookup } from "../../field-kit";
+import { useFieldEditor } from "../../composables/use-field-editor";
 import {
   cloneFormValue,
   formValuesEqual,
@@ -208,6 +210,39 @@ const editor = computed<InlineEditEditor>(() => resolveDataTypeEditor({
 }));
 // Date and time editors show and read wall-clock times in the column's zone.
 const editorTimeZone = computed(() => props.column.timeZone ?? formField.value?.timeZone);
+// Numbers and dates are typed in the column's format, in the table's
+// language, as in forms (field kit): the draft is the typed text.
+const typesFormattedText = computed(
+  () => editor.value === "number" || editor.value === "date" || editor.value === "datetime"
+);
+const fieldColumn = computed<FieldKitColumn | undefined>(() =>
+  typesFormattedText.value
+    ? {
+        id: props.column.id,
+        type: editor.value === "number" ? "number" : "date",
+        withTime: editor.value === "datetime",
+        timeZone: editorTimeZone.value,
+        numberFormat: props.column.numberFormat,
+        dateFormat: props.column.dateFormat,
+        dateDisplayPreset: props.column.dateDisplayPreset,
+        hour12: props.column.hour12,
+        valueFormat: props.column.valueFormat as FieldKitColumn["valueFormat"],
+      }
+    : undefined
+);
+const fieldSpec = useFieldEditor(fieldColumn, () => ({
+  surface: "inline",
+  locale: context.locale,
+  translations: context.translations.value as Record<string, unknown>,
+  row: props.row,
+  min: formField.value?.type === "number" ? formField.value.min : undefined,
+  max: formField.value?.type === "number" ? formField.value.max : undefined,
+}));
+const draftOf = (value: unknown): unknown => {
+  if (typesFormattedText.value) return fieldSpec.value.toText(value);
+  if (editor.value === "json") return value == null ? "" : JSON.stringify(value, null, 2);
+  return cloneFormValue(value);
+};
 const loadedOptions = ref<SelectOption[]>();
 const optionsLoading = ref(false);
 const optionsFailed = ref(false);
@@ -224,7 +259,7 @@ const options = computed<SelectOption[]>(
 );
 const begin = async (): Promise<void> => {
   if (!canEdit.value || pending.value || optionsLoading.value || (editing.value && !optionsFailed.value)) return;
-  draft.value = editor.value === "json" ? (props.value == null ? "" : JSON.stringify(props.value, null, 2)) : editor.value === "date" ? dataTypeDateInput(props.value) : editor.value === "datetime" ? dateTimeInputValue(props.value, editorTimeZone.value) : cloneFormValue(props.value);
+  draft.value = draftOf(props.value);
   committed.value = cloneFormValue(draft.value);
   editing.value = true;
   closeRequested = false;
@@ -251,13 +286,12 @@ const begin = async (): Promise<void> => {
   editorElement.value?.focus();
 };
 const parseDraft = (): unknown => {
-  if (editor.value === "number") {
-    if (draft.value === "" || draft.value == null) return null;
-    const parsed = Number(draft.value);
-    if (!Number.isFinite(parsed)) {
-      throw new Error("Invalid number");
-    }
-    return parsed;
+  if (typesFormattedText.value) {
+    const typed = fieldSpec.value.parse(draft.value == null ? "" : String(draft.value));
+    if (!typed.ok) throw new Error(typed.message);
+    const outOfRange = fieldSpec.value.validate(typed.value);
+    if (outOfRange) throw new Error(outOfRange);
+    return typed.value === "" ? null : typed.value;
   }
   if (editor.value === "json") {
     if (typeof draft.value !== "string") {
@@ -265,14 +299,9 @@ const parseDraft = (): unknown => {
     }
     return draft.value.trim() ? JSON.parse(draft.value) : null;
   }
-  if (editor.value === "datetime") {
-    const instant = dateTimeFromInput(String(draft.value ?? ""), editorTimeZone.value);
-    if (instant === undefined) throw new Error("Expected a valid date");
-    return instant === "" ? null : instant;
-  }
   const issue = dataTypeValueError(editor.value, draft.value);
   if (issue) throw new Error(issue);
-  return editor.value === "date" && draft.value === "" ? null : draft.value;
+  return draft.value;
 };
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 const clearScheduledSave = (): void => {
@@ -345,11 +374,13 @@ const save = async (close = true): Promise<void> => {
     const result = await action(context.getRowId(row), { [field]: value }, { row: { ...row, [field]: previous } });
     if (!result.success)
       throw new Error(
-        result.fieldErrors?.[field] ?? result.error ?? "Update failed"
+        result.fieldErrors?.[field] ??
+          result.error ??
+          fieldLabel("inline.save_failed", context.locale, translationLookup(context.translations.value))
       );
     optimistic = false;
     saved = true;
-    committed.value = editor.value === "json" ? JSON.stringify(value, null, 2) : editor.value === "datetime" ? dateTimeInputValue(value, editorTimeZone.value) : cloneFormValue(value);
+    committed.value = draftOf(value);
     // A response for an earlier draft must not replace a newer selection.
     if (formValuesEqual(draft.value, submittedDraft)) draft.value = cloneFormValue(committed.value);
     if (closeRequested && !dirty.value) editing.value = false;
@@ -641,18 +672,15 @@ const tagChip = (value: unknown) => {
         v-else
         ref="editorElement"
         v-model="draft"
-        :type="
-          editor === 'number'
-            ? 'number'
-            : editor === 'date'
-            ? 'date'
-            : editor === 'datetime'
-            ? 'datetime-local'
-            : editor === 'url'
-            ? 'url'
-            : 'text'
-        "
+        :type="editor === 'url' ? 'url' : 'text'"
+        :inputmode="typesFormattedText ? fieldSpec.inputMode : undefined"
+        :placeholder="typesFormattedText ? fieldSpec.placeholder : undefined"
+        :title="typesFormattedText ? fieldSpec.hint : undefined"
+        :data-inline-formatted="typesFormattedText ? '' : undefined"
+        :data-field-kind="typesFormattedText ? fieldSpec.kind : undefined"
+        autocomplete="off"
         class="yayaw-input yayaw-inline-editor"
+        :class="{ 'yayaw-formatted-input-number': fieldSpec.kind === 'number' && typesFormattedText }"
         :disabled="optionsLoading"
         :aria-label="formField?.label ?? column.header"
         autofocus

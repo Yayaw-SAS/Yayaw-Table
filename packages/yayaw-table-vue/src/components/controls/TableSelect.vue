@@ -16,6 +16,9 @@ import {
 } from "reka-ui";
 import { useId, useTemplateRef } from "vue";
 import { useOverlayTheme } from "../../composables/use-overlay-theme";
+import { useLayerTarget } from "../../composables/use-layer";
+
+const layerTarget = useLayerTarget();
 
 const props = defineProps<{
   label: string;
@@ -57,7 +60,7 @@ const select = (value: unknown): void => {
           <ChevronDown :size="16" aria-hidden="true" />
         </SelectIcon>
       </SelectTrigger>
-      <SelectPortal>
+      <SelectPortal :to="layerTarget">
         <SelectContent
           class="yayaw-column-menu yayaw-select-content"
           :style="overlayStyle"

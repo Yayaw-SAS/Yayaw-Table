@@ -18,11 +18,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import {
   persistedOption,
   RemoteOptionSearchContext,
@@ -33,6 +29,7 @@ import { useTranslations } from "../../../providers/table-provider";
 import { filterMenuText } from "../../../utils/filter-menu";
 import { formLabel } from "../../../utils/form-view";
 import { limitOptions, optionControlKey } from "../../../utils/table-contracts";
+import { PopoverContent } from "../../layers/layered-content";
 import { OptionIcon } from "../../option-icon";
 import type { FormSelectOption } from "../types";
 

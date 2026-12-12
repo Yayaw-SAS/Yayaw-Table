@@ -12,6 +12,7 @@
         "alert-dialog",
         "badge",
         "button",
+        "calendar",
         "card",
         "checkbox",
         "collapsible",
@@ -418,6 +419,26 @@
           "target": "components/ui/yayaw-table/components/facets/facet-panel.tsx"
         },
         {
+          "path": "registry/default/ui/yayaw-table/components/field-kit/date-input.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/field-kit/date-input.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/field-kit/field-editor.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/field-kit/field-editor.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/field-kit/formatted-input.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/field-kit/formatted-input.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/field-kit/use-field-editor.ts",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/field-kit/use-field-editor.ts"
+        },
+        {
           "path": "registry/default/ui/yayaw-table/components/filters/calendar.tsx",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/components/filters/calendar.tsx"
@@ -766,6 +787,16 @@
           "path": "registry/default/ui/yayaw-table/components/kanban-view.tsx",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/components/kanban-view.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/layers/layered-content.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/layers/layered-content.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/layers/layered-surfaces.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/layers/layered-surfaces.tsx"
         },
         {
           "path": "registry/default/ui/yayaw-table/components/lazy-component.tsx",
@@ -1418,6 +1449,11 @@
           "target": "components/ui/yayaw-table/providers/index.ts"
         },
         {
+          "path": "registry/default/ui/yayaw-table/providers/layer-provider.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/providers/layer-provider.tsx"
+        },
+        {
           "path": "registry/default/ui/yayaw-table/providers/query-client-requirements.ts",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/providers/query-client-requirements.ts"
@@ -1658,6 +1694,11 @@
           "target": "components/ui/yayaw-table/utils/feed-view.ts"
         },
         {
+          "path": "registry/default/ui/yayaw-table/utils/field-kit.ts",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/utils/field-kit.ts"
+        },
+        {
           "path": "registry/default/ui/yayaw-table/utils/field-matching.ts",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/utils/field-matching.ts"
@@ -1776,6 +1817,16 @@
           "path": "registry/default/ui/yayaw-table/utils/kanban-move.ts",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/utils/kanban-move.ts"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/utils/layers.css",
+          "type": "registry:style",
+          "target": "components/ui/yayaw-table/utils/layers.css"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/utils/layers.ts",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/utils/layers.ts"
         },
         {
           "path": "registry/default/ui/yayaw-table/utils/list-view.ts",

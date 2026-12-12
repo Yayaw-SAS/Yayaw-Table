@@ -88,34 +88,6 @@ export function resolveTagActions<TRow, TIcon>(
   }));
 }
 
-/** Keep menus above their ancestor surfaces, including an animating z-index's destination. */
-export function tagActionMenuZIndex(
-  anchor: HTMLElement | null,
-  minimum: number
-): number {
-  let zIndex = minimum;
-  for (let element = anchor; element; element = element.parentElement) {
-    const layers = [
-      getComputedStyle(element).zIndex,
-      element.style.zIndex,
-      ...(element.getAnimations?.() ?? []).flatMap((animation) => {
-        const effect = animation.effect as KeyframeEffect | null;
-        return (
-          effect?.getKeyframes?.().map((frame) => String(frame.zIndex ?? "")) ??
-          []
-        );
-      }),
-    ];
-    for (const candidate of layers) {
-      const layer = Number.parseInt(candidate, 10);
-      if (Number.isFinite(layer)) {
-        zIndex = Math.max(zIndex, layer + 1);
-      }
-    }
-  }
-  return zIndex;
-}
-
 /** Column options that let row data drive each tag. */
 export interface TagItemColumn<TRow, TIcon> {
   tagItem?: (value: unknown, row: TRow) => TagItem<TIcon> | null | undefined;

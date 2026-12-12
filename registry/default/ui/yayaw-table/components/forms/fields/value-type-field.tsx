@@ -9,8 +9,11 @@ import {
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { useTranslations } from "../../../providers/table-provider";
 import { jsonFormDraft, jsonFormText } from "../../../utils/table-contracts";
+import { useFieldLabel } from "../../field-kit/use-field-editor";
+
+type FieldLabelFn = ReturnType<typeof useFieldLabel>;
+
 import type { TranslationConfig } from "../atoms";
 import type { FormFieldApi } from "../types";
 
@@ -82,7 +85,8 @@ function ValueTypeFieldInput({
 }: {
   fieldApi: FormFieldApi<unknown>;
   placeholder?: string;
-  t: (key: string) => string;
+  /** Kit labels in the table's language: never a raw key. */
+  t: FieldLabelFn;
   valueType: ValueType;
 }) {
   switch (valueType) {
@@ -144,7 +148,7 @@ export function ValueTypeField({
   placeholder,
   valueType,
 }: ValueTypeFieldProps) {
-  const { t } = useTranslations();
+  const t = useFieldLabel();
   const errors = fieldApi.state.meta.errors;
   const errorMessages = Array.isArray(errors)
     ? errors.map((e) => (typeof e === "string" ? e : String(e)))

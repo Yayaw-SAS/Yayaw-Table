@@ -596,7 +596,7 @@
   position: fixed;
   top: 0;
   left: 0;
-  z-index: 1000;
+  z-index: var(--z-tooltip, 80);
   max-width: 22rem;
   padding: 0.375rem 0.625rem;
   border: 1px solid var(--yayaw-border, var(--border, #e5e5e5));

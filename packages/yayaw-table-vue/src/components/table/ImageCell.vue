@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { TooltipContent, TooltipPortal, TooltipProvider, TooltipRoot, TooltipTrigger } from "reka-ui";
 import { ref } from "vue";
+import { useLayerTarget } from "../../composables/use-layer";
+
+const layerTarget = useLayerTarget();
 
 const props = defineProps<{ src: string; alt: string; editable?: boolean }>();
 defineEmits<{ error: [] }>();
@@ -24,7 +27,7 @@ function preview(event: MouseEvent) {
           @error="$emit('error')"
         />
       </TooltipTrigger>
-      <TooltipPortal>
+      <TooltipPortal :to="layerTarget">
         <TooltipContent class="yayaw-image-preview" data-image-preview="" side="right" :side-offset="4" :collision-padding="8">
           <img :src="src" :alt="alt" width="288" height="256" />
         </TooltipContent>

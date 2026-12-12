@@ -14,6 +14,9 @@ import {
 import { computed, useId } from "vue";
 import { useTableContext } from "../../context";
 import { isTableDensity, TABLE_DENSITY_OPTIONS } from "../../table-contracts";
+import { useLayerTarget } from "../../composables/use-layer";
+
+const layerTarget = useLayerTarget();
 
 const props = defineProps<{ inline?: boolean }>();
 const context = useTableContext();
@@ -52,7 +55,7 @@ const setDensity = (value: unknown): void => {
         </button>
       </DropdownMenuTrigger>
     </TableTooltip>
-    <DropdownMenuPortal>
+    <DropdownMenuPortal :to="layerTarget">
       <DropdownMenuContent class="yayaw-column-menu yayaw-density-menu" align="end" :side-offset="4" :aria-label="label">
         <DropdownMenuLabel class="yayaw-density-label">{{ label }}</DropdownMenuLabel>
         <DropdownMenuRadioGroup :model-value="context.state.density.value" @update:model-value="setDensity">

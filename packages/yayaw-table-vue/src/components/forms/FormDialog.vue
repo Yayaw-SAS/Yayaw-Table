@@ -8,6 +8,7 @@ import {
 } from "reka-ui";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, type CSSProperties } from "vue";
 import { RECORD_MOBILE_QUERY, recordSurfaceWidth, resolveRecordPresentation, type RecordPresentationConfig } from "../../record-presentation";
+import { isTopLayer, provideLayerSurface } from "../../composables/use-layer";
 import RecordSurfaceHeader from "./RecordSurfaceHeader.vue";
 import "../../record-surface.css";
 
@@ -43,7 +44,11 @@ const presentation = computed(() => resolveRecordPresentation(props.presentation
 const insideOverlay = (target: EventTarget | null): boolean =>
   target instanceof Element &&
   Boolean(target.closest("[data-reka-popper-content-wrapper], .yayaw-form-popover"));
+// The surface's layer: its depth and z-index, and the host its lists teleport to.
+const layerHost = ref<HTMLElement>();
+const layer = provideLayerSurface({ host: layerHost, open: computed(() => props.open && !props.embedded) });
 const surfaceStyle = computed(() => ({ ...theme.value, "--record-width": recordSurfaceWidth(presentation.value, props.width) }));
+const overlayStyle = computed(() => ({ ...theme.value, ...layer.surfaceStyle }));
 const anchor = ref<HTMLElement>();
 const theme = ref<CSSProperties>({});
 let opener: HTMLElement | undefined;
@@ -104,9 +109,9 @@ const restoreFocus = (event: Event): void => {
       <RecordSurfaceHeader v-if="!headerless" :title="title" :description="description" :busy="busy" :close-label="closeLabel ?? 'Close'" @close="emit('close')" />
       <slot />
     </Teleport>
-    <section v-if="presentation === 'inline' && open" class="yayaw-record-surface" data-presentation="inline" :data-bulk-editor="bulk || undefined" :aria-label="title" :style="theme"><div :ref="mountContent" class="yayaw-record-content" /></section>
+    <section v-if="presentation === 'inline' && open" class="yayaw-record-surface" data-presentation="inline" :data-bulk-editor="bulk || undefined" :aria-label="title" :style="theme"><div :ref="mountContent" class="yayaw-record-content" /><div ref="layerHost" class="yayaw-layer-host" :data-yayaw-layer="layer.depth" /></section>
     <DialogPortal v-else>
-      <DialogOverlay class="yayaw-dialog-backdrop yayaw-dialog-layer" :style="theme">
+      <DialogOverlay class="yayaw-dialog-backdrop yayaw-dialog-layer" :style="overlayStyle">
         <DialogContent
           class="yayaw-record-surface"
           :data-bulk-editor="bulk || undefined"
@@ -114,13 +119,14 @@ const restoreFocus = (event: Event): void => {
           :data-presentation="presentation"
           :style="surfaceStyle"
           :aria-describedby="undefined"
-          @escape-key-down="event => { if (busy) event.preventDefault(); }"
+          @escape-key-down="event => { if (busy || !isTopLayer(layer.id)) event.preventDefault(); }"
           @interact-outside="event => { if (busy || insideOverlay(event.target)) event.preventDefault(); }"
           @close-auto-focus="restoreFocus"
           @open-auto-focus="emit('openAutoFocus', $event)"
         >
           <DialogTitle class="yayaw-sr-only">{{ title }}</DialogTitle>
           <div :ref="mountContent" class="yayaw-record-content" />
+          <div ref="layerHost" class="yayaw-layer-host" :data-yayaw-layer="layer.depth" />
         </DialogContent>
       </DialogOverlay>
     </DialogPortal>

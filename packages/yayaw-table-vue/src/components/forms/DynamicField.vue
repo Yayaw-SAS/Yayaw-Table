@@ -24,9 +24,11 @@ import {
   SwitchThumb,
 } from "reka-ui";
 import { jsonFormDraft, jsonFormText, dataTypeDateInput, LONG_OPTION_LIST, optionControlKey, optionControlValue } from "../../table-contracts";
-import FormDateField from "../../form/FormDateField.vue";
 import { formLabel } from "../../form-view";
-import { dateTimeFromInput, dateTimeInputValue } from "../../value-format";
+import type { FieldKitColumn } from "../../field-kit";
+import { useFieldEditor } from "../../composables/use-field-editor";
+import DateInput from "../../field-kit/DateInput.vue";
+import FormattedInput from "../../field-kit/FormattedInput.vue";
 import FieldCombobox from "./FieldCombobox.vue";
 import FieldSelect from "./FieldSelect.vue";
 import { dynamicFieldType, fieldIsHidden, fieldIsRequired } from "../../form-runtime";
@@ -218,10 +220,6 @@ const inputValue = computed(() => {
 });
 const updateInput = (event: Event): void => {
   const raw = (event.target as HTMLInputElement | HTMLTextAreaElement).value;
-  if (effectiveType.value === "number") {
-    update(raw === "" ? "" : Number(raw));
-    return;
-  }
   if (effectiveType.value === "textarea" && valueType.value === "json") {
     update(jsonFormDraft(raw));
     return;
@@ -259,16 +257,46 @@ const customNode = computed(() =>
   })
 );
 const dateLimit = (value?: Date | string): string | undefined =>
-  value instanceof Date ? value.toISOString().slice(0, 10) : value;
-// Date and time fields store an ISO 8601 instant, picked in the field's zone.
-const dateTimeLimit = (value?: Date | string): string | undefined =>
-  dateTimeInputValue(value, props.field.timeZone) || undefined;
-const updateDateTime = (event: Event): void => {
-  const raw = (event.target as HTMLInputElement).value;
-  update(dateTimeFromInput(raw, props.field.timeZone) ?? "");
-};
+  value instanceof Date ? dataTypeDateInput(value) : value;
 // The Form view's controls: dropdowns, a popover calendar, switches and checkboxes.
 const locale = computed(() => props.context.locale ?? "en");
+// Numbers and dates are typed in the column's format, in the table's
+// language (field kit): "12 500,5 €", "15/03/2027 14:30".
+const fieldColumn = computed<FieldKitColumn | undefined>(() => {
+  if (effectiveType.value === "number") {
+    return {
+      type: "number",
+      numberFormat: props.field.numberFormat,
+      valueFormat: props.field.valueFormat,
+    };
+  }
+  if (effectiveType.value === "date") {
+    return {
+      type: "date",
+      withTime: props.field.withTime,
+      timeZone: props.field.timeZone,
+      dateFormat: props.field.dateFormat,
+      dateDisplayPreset: props.field.dateDisplayPreset,
+      valueFormat: props.field.valueFormat,
+    };
+  }
+  return;
+});
+const fieldSpec = useFieldEditor(fieldColumn, () => ({
+  surface: "form",
+  locale: locale.value,
+  translations: props.context.translations as Record<string, unknown> | undefined,
+  row: props.context.row,
+  min: props.field.min,
+  max: props.field.max,
+  step: props.field.step,
+}));
+const hintId = `${fieldId}-hint`;
+const kitDescribedBy = computed(() =>
+  [describedBy.value, fieldSpec.value.hint ? hintId : undefined]
+    .filter(Boolean)
+    .join(" ") || undefined
+);
 const choosePlaceholder = computed(
   () => props.field.placeholder ?? label("chooseOption", formLabel("choose", locale.value))
 );
@@ -577,39 +605,40 @@ watch(valueType, (next, previous) => {
       </SwitchRoot>
       <span v-if="field.placeholder" class="yayaw-form-choice-label">{{ field.placeholder }}</span>
     </div>
-    <input
-      v-else-if="effectiveType === 'date' && field.withTime"
-      :id="fieldId"
-      class="yayaw-input"
-      type="datetime-local"
-      data-date-time-field=""
-      :name="field.name"
-      :lang="locale"
-      :value="dateTimeInputValue(modelValue, field.timeZone)"
-      :min="dateTimeLimit(field.minDate)"
-      :max="dateTimeLimit(field.maxDate)"
-      :disabled="disabled"
-      :required="required"
-      :aria-invalid="Boolean(errorMessage)"
-      :aria-describedby="describedBy"
-      @input="updateDateTime"
-      @blur="touch"
-    />
-    <FormDateField
+    <DateInput
       v-else-if="effectiveType === 'date'"
       :id="fieldId"
-      :label-id="`${fieldId}-label`"
-      :value="dataTypeDateInput(modelValue)"
-      :locale="locale"
-      :placeholder="field.placeholder ?? formLabel('pickDate', locale)"
-      :clear-label="formLabel('clearDate', locale)"
+      :spec="fieldSpec"
+      :value="modelValue"
+      :name="field.name"
+      :data-date-time-field="field.withTime ? '' : undefined"
+      :placeholder="field.placeholder"
+      :min-day="dateLimit(field.minDate)"
+      :max-day="dateLimit(field.maxDate)"
+      :translations="context.translations as Record<string, unknown> | undefined"
       :disabled="disabled"
-      :invalid="Boolean(errorMessage)"
       :required="required"
-      :described-by="describedBy"
-      :min="dateLimit(field.minDate)"
-      :max="dateLimit(field.maxDate)"
-      @change="update($event)"
+      :invalid="Boolean(errorMessage)"
+      :described-by="kitDescribedBy"
+      @change="update($event ?? '')"
+      @invalid-text="(text) => update(text)"
+      @blur="touch"
+    />
+    <FormattedInput
+      v-else-if="effectiveType === 'number'"
+      :id="fieldId"
+      :spec="fieldSpec"
+      :value="modelValue"
+      :name="field.name"
+      :placeholder="field.placeholder"
+      :disabled="disabled"
+      :required="required"
+      :invalid="Boolean(errorMessage)"
+      :described-by="kitDescribedBy"
+      data-number-field=""
+      @change="update($event ?? '')"
+      @invalid-text="(text) => update(text)"
+      @blur="touch"
     />
     <LocationEditor
       v-else-if="effectiveType === 'location'"
@@ -645,18 +674,9 @@ watch(valueType, (next, previous) => {
       v-else
       :id="fieldId"
       class="yayaw-input"
-      :type="
-        effectiveType === 'number'
-          ? 'number'
-          : effectiveType === 'url'
-          ? 'url'
-          : field.inputType ?? 'text'
-      "
+      :type="effectiveType === 'url' ? 'url' : field.inputType ?? 'text'"
       :value="inputValue as string | number"
       :placeholder="field.placeholder"
-      :min="field.min"
-      :max="field.max"
-      :step="field.step"
       :disabled="disabled"
       :required="required"
       :aria-invalid="Boolean(errorMessage)"
@@ -669,6 +689,13 @@ watch(valueType, (next, previous) => {
       "
       @input="updateInput"
     />
+    <p
+      v-if="fieldColumn && fieldSpec.hint"
+      :id="hintId"
+      class="yayaw-field-hint"
+    >
+      {{ fieldSpec.hint }}
+    </p>
     <p
       v-if="errorMessage"
       :id="`${fieldId}-error`"

@@ -16,6 +16,9 @@ import {
 import { tableFilterContext } from "../../table-contracts";
 import type { AdvancedFilter, AdvancedFilterOperator, ColumnDefinition } from "../../types";
 import DateValueEditor from "./DateValueEditor.vue";
+import { useLayerTarget } from "../../composables/use-layer";
+
+const layerTarget = useLayerTarget();
 
 /**
  * A date column's period, always at hand: in the filter bar, or in the
@@ -90,7 +93,7 @@ const open = computed({
         <ChevronDown v-if="variant === 'bar'" :size="12" aria-hidden="true" />
       </button>
     </PopoverTrigger>
-    <PopoverPortal>
+    <PopoverPortal :to="layerTarget">
       <PopoverContent class="yayaw-filter-popover" :data-yayaw-filter-picker="context.config.id" :aria-label="column.header" :align="variant === 'toolbar' ? 'end' : 'start'" :side-offset="6" :collision-padding="8">
         <div class="yayaw-rule-editor" data-date-period-editor="">
           <div class="yayaw-rule-editor-head">

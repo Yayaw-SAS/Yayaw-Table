@@ -21,7 +21,6 @@ import {
 } from "@/src/components/ui/command";
 import {
   Popover,
-  PopoverContent,
   PopoverTrigger,
 } from "@/src/components/ui/popover";
 import {
@@ -35,6 +34,9 @@ import { filterMenuText } from "../../../utils/filter-menu";
 import { formLabel } from "../../../utils/form-view";
 import { limitOptions, optionControlKey } from "../../../utils/table-contracts";
 import type { FormSelectOption } from "../types";
+import {
+  PopoverContent,
+} from "../../layers/layered-content";
 
 type OptionValue = FormSelectOption["value"];
 

@@ -12,6 +12,9 @@ import RelatedRecords from "./RelatedRecords.vue";
 import TypedConfirmation from "./TypedConfirmation.vue";
 import "../../record-details.css";
 import type { DetailActivity, DetailHeaderAction, DetailRevertHandler } from "../../record-details";
+import { useLayerTarget } from "../../composables/use-layer";
+
+const layerTarget = useLayerTarget();
 
 const props = withDefaults(defineProps<{
   editing?: boolean;
@@ -130,7 +133,7 @@ const confirmDelete = async (): Promise<void> => {
                 <Ellipsis :size="16" aria-hidden="true" />
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuPortal>
+            <DropdownMenuPortal :to="layerTarget">
               <DropdownMenuContent class="yayaw-column-menu" align="end" :side-offset="4">
                 <DropdownMenuItem v-for="action in config.headerActions" :key="action.id" class="yayaw-column-menu-item"
                   :disabled="actionPending" :class="{ 'yayaw-detail-action-danger': action.variant === 'destructive' }" @select="runAction(action)">

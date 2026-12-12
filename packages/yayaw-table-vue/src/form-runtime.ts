@@ -1,5 +1,6 @@
 import { toRaw } from "vue";
 import { bulkConditionState } from "./bulk-editor";
+import { type FieldLabelKey, fieldLabel, translationLookup } from "./field-kit";
 import {
   type ConditionField,
   conditionFieldType,
@@ -333,19 +334,18 @@ export const dynamicFieldType = (
     : "string";
 };
 
-/** A validation message from the host translations (`form.required`, …), with `{label}`, `{min}` and `{max}` filled in. */
+/** A validation message from the host translations (`form.required`, …), else the field kit's in the form's language, with `{label}`, `{min}` and `{max}` filled in. */
 const validationMessage = (
   context: FormFieldContext,
-  key: string,
-  fallback: string,
-  params: Record<string, unknown>
-): string => {
-  const template = context.translations?.[key];
-  return (typeof template === "string" ? template : fallback).replace(
-    /\{(\w+)\}/g,
-    (match, name: string) => (name in params ? String(params[name]) : match)
+  key: FieldLabelKey,
+  params: Record<string, number | string | undefined>
+): string =>
+  fieldLabel(
+    key,
+    context.locale,
+    translationLookup(context.translations),
+    params
   );
-};
 
 const validateScalar = (
   field: FormFieldDefinition,
@@ -353,7 +353,7 @@ const validateScalar = (
   context: FormFieldContext
 ): string | undefined => {
   if (fieldIsRequired(field, context) && missing(value)) {
-    return validationMessage(context, "form.required", "{label} is required", {
+    return validationMessage(context, "form.required", {
       label: field.label,
     });
   }
@@ -373,26 +373,22 @@ const validateScalar = (
     !missing(value) &&
     (typeof value !== "number" || !Number.isFinite(value))
   ) {
-    return validationMessage(context, "form.invalid", "Invalid {label}", {
+    return validationMessage(context, "form.invalid", {
       label: field.label,
     });
   }
   if (numeric && typeof value === "number") {
     if (field.min !== undefined && value < field.min) {
-      return validationMessage(
-        context,
-        "form.min",
-        "{label} must be at least {min}",
-        { label: field.label, min: field.min }
-      );
+      return validationMessage(context, "form.min", {
+        label: field.label,
+        min: field.min,
+      });
     }
     if (field.max !== undefined && value > field.max) {
-      return validationMessage(
-        context,
-        "form.max",
-        "{label} must be at most {max}",
-        { label: field.label, max: field.max }
-      );
+      return validationMessage(context, "form.max", {
+        label: field.label,
+        max: field.max,
+      });
     }
   }
   return undefined;

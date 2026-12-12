@@ -29,6 +29,9 @@ import { tagAppearance } from "../tag-colors";
 import "../tag-colors.css";
 import FormDateField from "./FormDateField.vue";
 import LocationEditor from "../components/location/LocationEditor.vue";
+import { useLayerTarget } from "../composables/use-layer";
+
+const layerTarget = useLayerTarget();
 
 type Answer = FormDraft[string];
 
@@ -232,7 +235,7 @@ const tag = (option: FormOption) =>
           <ChevronDown :size="16" aria-hidden="true" />
         </SelectIcon>
       </SelectTrigger>
-      <SelectPortal>
+      <SelectPortal :to="layerTarget">
         <SelectContent
           class="yayaw-column-menu yayaw-select-content"
           :style="overlayStyle"

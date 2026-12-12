@@ -8,6 +8,7 @@ import { DashboardExample } from "../dashboard-react";
 import { DefaultSortExample } from "../default-sort-react";
 import { FeedExample } from "../feed-react";
 import { FormExample } from "../form-react";
+import { LayersExample } from "../layers-react";
 import { ProductsExample } from "../products-react";
 import { RecordPresentationExample } from "../record-presentation-react";
 import { ScreenExample } from "../screen-react";
@@ -53,6 +54,9 @@ const renderExample = () => {
   }
   if (example === "formats") {
     return <ValueFormatsExample />;
+  }
+  if (example === "layers") {
+    return <LayersExample />;
   }
   if (example === "formats-dashboard") {
     return <ValueFormatsDashboardExample />;

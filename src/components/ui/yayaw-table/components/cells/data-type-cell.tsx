@@ -14,7 +14,6 @@ import { CodeCell } from "./code-cell";
 import { DateCell } from "./date-cell";
 import {
   Tooltip,
-  TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "@/src/components/ui/tooltip";
@@ -31,6 +30,9 @@ import { NumberCell } from "./number-cell";
 import { StringCell } from "./string-cell";
 import { TagCell } from "./tag-cell";
 import { UrlCell } from "./url-cell";
+import {
+  TooltipContent,
+} from "../layers/layered-content";
 
 /** Table cells and cards receive the same column declaration, including dynamic row types. */
 export function DataTypeCell({

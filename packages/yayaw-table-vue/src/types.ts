@@ -224,6 +224,12 @@ export interface ColumnDefinition<TData extends TableRecord = TableRecord> {
   withTime?: boolean;
   /** Force a 12- or 24-hour clock where a date preset shows a time. */
   hour12?: boolean;
+  /**
+   * The column's value format contract: a format id (`"money"`, `"date"`…,
+   * or one added with `defineValueFormat`) or its options, per-row options
+   * and per-usage overrides (display, edit, export, sync, filter).
+   */
+  valueFormat?: import("./value-format").ColumnFormatSpec;
   defaultCalculation?: CalculationType;
   inlineEdit?: boolean | InlineEditColumnConfig;
   tagColorMap?: Record<string, string>;
@@ -522,6 +528,12 @@ export interface TableBehaviorConfig<TData extends TableRecord = TableRecord>
    */
   timeZone?: string;
   /**
+   * Table-level value formats: defaults (locale, currency, separators, date
+   * order, empty values…) over the library's, under each column's own, and
+   * formats registered for this table.
+   */
+  formats?: import("./value-format").TableFormatsConfig;
+  /**
    * First day of the week for relative date filters (`"$thisWeek"`…):
    * 0 Sunday, 1 Monday … 6 Saturday. The table locale's first day when
    * omitted.
@@ -777,6 +789,13 @@ export interface FormFieldDefinition<TData extends TableRecord = TableRecord> {
   withTime?: boolean;
   /** `date` fields with a time: IANA zone they are picked in (the runtime's by default). */
   timeZone?: string;
+  /** `number` fields: the column's number format (currency, unit, decimals…). */
+  numberFormat?: import("./value-format").NumberFormatConfig;
+  /** `date` fields: the column's date pattern and preset. */
+  dateFormat?: string;
+  dateDisplayPreset?: import("./value-format").DateDisplayPreset;
+  /** The column's value format contract, for the field kit's editors. */
+  valueFormat?: import("./value-format").ColumnFormatSpec;
   format?: string;
   variant?: "checkbox" | "switch";
   showMetaPreview?: boolean;

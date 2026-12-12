@@ -1,0 +1,29 @@
+/*
+ * Stacking scale shared by the React and Vue editions (see layers.ts).
+ * `:where(:root)` has no specificity: a host's own `:root { --z-popover: … }`
+ * wins whatever the stylesheet order.
+ */
+:where(:root) {
+  --z-sticky: 10;
+  --z-header: 20;
+  --z-overlay: 40;
+  --z-surface: 50;
+  --z-popover: 60;
+  --z-toast: 70;
+  --z-tooltip: 80;
+}
+
+/*
+ * A surface's portal host: a zero-size box out of the surface's flow,
+ * stacked above its content, where the lists, menus, calendars and tooltips
+ * opened inside the surface are portalled.
+ */
+.yayaw-layer-host {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: var(--z-popover, 60);
+  width: 0;
+  height: 0;
+  overflow: visible;
+}

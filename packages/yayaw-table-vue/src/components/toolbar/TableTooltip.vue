@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { TooltipArrow, TooltipContent, TooltipPortal, TooltipProvider, TooltipRoot, TooltipTrigger, useForwardExpose } from "reka-ui";
+import { useLayerTarget } from "../../composables/use-layer";
+
+const layerTarget = useLayerTarget();
 
 defineOptions({ inheritAttrs: false });
 defineProps<{ label?: string; delayDuration?: number; disableHoverableContent?: boolean }>();
@@ -15,7 +18,7 @@ const { forwardRef } = useForwardExpose();
   >
     <TooltipRoot :disabled="!label">
       <TooltipTrigger :ref="forwardRef" data-slot="tooltip-trigger" as-child v-bind="$attrs"><slot /></TooltipTrigger>
-      <TooltipPortal>
+      <TooltipPortal :to="layerTarget">
         <TooltipContent data-slot="tooltip-content" class="yayaw-tooltip" :class="{ 'yayaw-tooltip-passive': disableHoverableContent }" side="top" :side-offset="4" :collision-padding="8">
           {{ label }}
           <TooltipArrow class="yayaw-tooltip-arrow" />

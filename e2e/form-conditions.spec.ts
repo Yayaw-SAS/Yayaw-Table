@@ -243,17 +243,26 @@ test("the create form applies its condition and picks dates in a calendar", asyn
   const dialog = page.getByRole("dialog", { name: "Create" });
   await dialog.getByRole("textbox", { name: "Name" }).fill("Rack server");
   await choose(page, "Category", "Hardware");
-  // Same controls in both editions: the table's dropdowns and calendar.
-  const created = dialog.getByRole("button", { name: CREATED });
-  await created.click();
+  // Same controls in both editions: the table's dropdowns and the shared
+  // date input, whose calendar fills the typed text.
+  const created = dialog.getByRole("textbox", { name: CREATED });
+  await dialog
+    .locator('[data-slot="date-input"]')
+    .filter({ has: page.getByRole("textbox", { name: CREATED }) })
+    .getByRole("button", { name: "Open the calendar" })
+    .click();
   const today = new Date();
   await page
     .getByRole("button", {
       name: new Intl.DateTimeFormat("en", { dateStyle: "full" }).format(today),
     })
     .click();
-  await expect(created).toContainText(
-    new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(today)
+  await expect(created).toHaveValue(
+    new Intl.DateTimeFormat("en-US", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    }).format(today)
   );
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(

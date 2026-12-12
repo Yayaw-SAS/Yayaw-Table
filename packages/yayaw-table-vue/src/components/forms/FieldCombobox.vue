@@ -20,6 +20,9 @@ import { formLabel } from "../../form-view";
 import { filterMenuText } from "../../filter-menu";
 import { limitOptions, optionControlKey, optionControlValue } from "../../table-contracts";
 import type { SelectOption } from "../../types";
+import { useLayerTarget } from "../../composables/use-layer";
+
+const layerTarget = useLayerTarget();
 
 /**
  * A `searchable` select or multiSelect field: a button opening a list that
@@ -209,7 +212,7 @@ const onSearchSubmit = (event: KeyboardEvent): void => {
             <ChevronDown :size="16" aria-hidden="true" />
           </ComboboxTrigger>
         </ComboboxAnchor>
-        <ComboboxPortal>
+        <ComboboxPortal :to="layerTarget">
           <ComboboxContent
             class="yayaw-inline-options"
             :style="overlayStyle"

@@ -39,7 +39,6 @@ import { toast } from "sonner";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
@@ -92,6 +91,7 @@ import {
 } from "../utils/media-viewer";
 import "../utils/filetree.css";
 import "../utils/media-viewer.css";
+import { DropdownMenuContent } from "../components/layers/layered-content";
 import {
   FileTreeCloseButton,
   FileTreeDeleteDialog,

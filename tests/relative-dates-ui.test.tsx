@@ -109,14 +109,22 @@ it("edits a date and time form field in its zone and stores an ISO instant", asy
   const container = await mount(
     <DateField field={field} fieldApi={fieldApi} />
   );
+  // One date input for dates and times, typed in the reader's order.
   const input = container.querySelector<HTMLInputElement>(
-    'input[type="datetime-local"]'
+    "input[data-date-input]"
   );
-  expect(input?.value).toBe("2026-10-14T09:30");
+  expect(input?.value).toBe("10/14/2026 09:30");
   if (!input) {
     throw new Error("Missing date and time input");
   }
-  await type(input, "2026-10-15T18:45");
+  // A text field: the change reaches React once the key is released.
+  await act(() => input.focus());
+  await type(input, "10/15/2026 18:45");
+  await act(() => {
+    input.dispatchEvent(
+      new KeyboardEvent("keyup", { bubbles: true, key: "5" })
+    );
+  });
   expect(handleChange).toHaveBeenLastCalledWith("2026-10-15T16:45:00.000Z");
 });
 
@@ -157,14 +165,15 @@ it("edits a date and time cell inline and commits an ISO instant", async () => {
       .querySelector("button")
       ?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
   );
+  // The cell types its date and time as the form does (field kit).
   const input = container.querySelector<HTMLInputElement>(
-    'input[type="datetime-local"]'
+    "input[data-inline-formatted]"
   );
-  expect(input?.value).toBe("2026-10-14T09:30");
+  expect(input?.value).toBe("10/14/2026 09:30");
   if (!input) {
     throw new Error("Missing date and time editor");
   }
-  await type(input, "2026-10-14T11:00");
+  await type(input, "10/14/2026 11:00");
   await act(() => {
     input.dispatchEvent(
       new KeyboardEvent("keydown", { bubbles: true, key: "Enter" })

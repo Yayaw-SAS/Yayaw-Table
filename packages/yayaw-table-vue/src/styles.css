@@ -156,7 +156,7 @@
   outline-offset: 2px;
 }
 .yayaw-image-preview {
-  z-index: 3100;
+  z-index: var(--z-popover, 60);
   padding: 4px;
   border-radius: var(--yayaw-radius);
   background: var(--yayaw-foreground);
@@ -540,7 +540,7 @@
 }
 .yayaw-columns-panel {
   position: absolute;
-  z-index: 30;
+  z-index: var(--z-popover, 60);
   display: grid;
   min-width: 240px;
   gap: 8px;
@@ -698,7 +698,7 @@
 }
 .yayaw-options-menu {
   position: absolute;
-  z-index: 60;
+  z-index: var(--z-popover, 60);
   top: calc(100% + 5px);
   right: 0;
   display: grid;
@@ -1100,7 +1100,7 @@
     13px / 1.4 ui-sans-serif,
     system-ui,
     sans-serif;
-  z-index: 100;
+  z-index: var(--z-popover, 60);
   min-width: 180px;
   padding: 4px;
   border: 1px solid var(--yayaw-border);
@@ -1355,7 +1355,7 @@
 }
 /* Lists portal to the body: above record drawers and dialogs (.yayaw-dialog-backdrop, 100). */
 .yayaw-inline-options {
-  z-index: 121;
+  z-index: var(--z-popover, 60);
   box-sizing: border-box;
   width: var(--reka-combobox-trigger-width);
   max-width: calc(100vw - 16px);
@@ -1640,7 +1640,7 @@
 }
 .yayaw-loading-overlay {
   position: absolute;
-  z-index: 20;
+  z-index: var(--z-header, 20);
   inset: 0;
   display: grid;
   place-items: center;
@@ -1659,7 +1659,7 @@
   padding: 0;
 }
 .yayaw-row-actions-menu {
-  z-index: 90;
+  z-index: var(--z-popover, 60);
   display: grid;
   min-width: 128px;
   gap: 0;
@@ -1714,7 +1714,7 @@
   background: var(--yayaw-border);
 }
 .yayaw-bulk-menu-wrapper {
-  z-index: 50;
+  z-index: var(--z-surface, 50);
   display: flex;
   width: 100%;
   justify-content: center;
@@ -1965,7 +1965,7 @@
 }
 .yayaw-select-content {
   /* Above modal dialogs, e.g. the layout choice when saving a view. */
-  z-index: 120;
+  z-index: var(--z-popover, 60);
   min-width: var(--reka-select-trigger-width);
   max-width: min(320px, calc(100vw - 16px));
   max-height: min(320px, var(--reka-select-content-available-height));
@@ -2227,7 +2227,7 @@
 }
 .yayaw-dialog-backdrop {
   position: fixed;
-  z-index: 100;
+  z-index: calc(var(--z-surface, 50) + 10 * var(--yayaw-layer-depth, 0));
   inset: 0;
   display: flex;
   align-items: stretch;
@@ -2541,7 +2541,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  z-index: 100;
+  z-index: var(--z-tooltip, 80);
   width: fit-content;
   max-width: 320px;
   transform-origin: var(--reka-tooltip-content-transform-origin);
@@ -2561,7 +2561,7 @@
   pointer-events: none;
 }
 .yayaw-tooltip-arrow {
-  z-index: 100;
+  z-index: var(--z-tooltip, 80);
   width: 10px;
   height: 10px;
   background: var(--yayaw-foreground);
@@ -2606,7 +2606,7 @@
   font-size: 0.75rem;
 }
 .yayaw-filter-picker {
-  z-index: 3000;
+  z-index: var(--z-popover, 60);
   display: grid;
   gap: 0.5rem;
   width: min(18rem, calc(100vw - 1rem));
@@ -2869,7 +2869,7 @@
   box-sizing: border-box;
 }
 .yayaw-toolbar-menu {
-  z-index: 70;
+  z-index: var(--z-popover, 60);
   display: flex;
   flex-direction: column;
   width: min(320px, calc(100vw - 16px));
@@ -2972,7 +2972,7 @@
 .yayaw-toolbar-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 69;
+  z-index: calc(var(--z-popover, 60) - 1);
   background: rgba(0, 0, 0, 0.5);
 }
 .yayaw-toolbar-menu[data-compact="true"] {
@@ -3171,7 +3171,7 @@
   padding: 16px 24px max(16px, env(safe-area-inset-bottom));
 }
 .yayaw-bulk-picker {
-  z-index: 110;
+  z-index: var(--z-popover, 60);
   width: min(18rem, calc(100vw - 2rem));
   border: 1px solid var(--yayaw-border);
   border-radius: 8px;
@@ -5012,7 +5012,7 @@
 }
 /* Date picker: shadcn's Calendar in a popover. */
 .yayaw-form-popover {
-  z-index: 120;
+  z-index: var(--z-popover, 60);
   border: 1px solid var(--yayaw-border);
   border-radius: var(--yayaw-radius);
   background: var(--popover, var(--yayaw-background));
@@ -5780,7 +5780,7 @@
 /* The form builder: a near full-screen dialog, full screen with tabs on phones. */
 .yayaw-form-builder-backdrop {
   position: fixed;
-  z-index: 60;
+  z-index: calc(var(--z-surface, 50) + 10 * var(--yayaw-layer-depth, 0) - 1);
   inset: 0;
   background: rgba(0, 0, 0, 0.1);
   -webkit-backdrop-filter: blur(var(--blur-xs, 4px));
@@ -5794,7 +5794,7 @@
 }
 .yayaw-form-builder {
   position: fixed;
-  z-index: 61;
+  z-index: calc(var(--z-surface, 50) + 10 * var(--yayaw-layer-depth, 0));
   inset: 16px;
   display: flex;
   min-width: 0;
@@ -6290,13 +6290,18 @@
 }
 .yayaw-form-builder-confirm-backdrop {
   position: fixed;
-  z-index: 80;
+  z-index: calc(
+    var(--z-surface, 50) +
+    10 *
+    (var(--yayaw-layer-depth, 0) + 1) -
+    1
+  );
   inset: 0;
   background: rgba(0, 0, 0, 0.1);
 }
 .yayaw-form-builder-confirm {
   position: fixed;
-  z-index: 81;
+  z-index: calc(var(--z-surface, 50) + 10 * (var(--yayaw-layer-depth, 0) + 1));
   top: 50%;
   left: 50%;
   display: grid;
@@ -6492,7 +6497,7 @@
   position: absolute;
   top: 100%;
   left: 0;
-  z-index: 50;
+  z-index: var(--z-popover, 60);
   width: 18rem;
   margin-top: 4px;
   padding: 12px;
@@ -6843,14 +6848,14 @@
 }
 .yayaw-folder-dialog-backdrop {
   position: fixed;
-  z-index: 80;
+  z-index: calc(var(--z-surface, 50) + 10 * var(--yayaw-layer-depth, 0) - 1);
   inset: 0;
   background: rgb(0 0 0 / 0.1);
   backdrop-filter: blur(4px);
 }
 .yayaw-folder-dialog {
   position: fixed;
-  z-index: 81;
+  z-index: calc(var(--z-surface, 50) + 10 * var(--yayaw-layer-depth, 0));
   top: 50%;
   left: 50%;
   display: grid;
@@ -6961,7 +6966,7 @@
 /* Above the bulk bar and row menus, below the menus and lists they open. */
 .yayaw-tags-overlay {
   position: fixed;
-  z-index: 94;
+  z-index: calc(var(--z-surface, 50) + 10 * var(--yayaw-layer-depth, 0) - 1);
   inset: 0;
   background: rgb(0 0 0 / 0.1);
   -webkit-backdrop-filter: blur(var(--blur-xs, 4px));
@@ -6969,7 +6974,7 @@
 }
 .yayaw-tags-dialog {
   position: fixed;
-  z-index: 95;
+  z-index: calc(var(--z-surface, 50) + 10 * var(--yayaw-layer-depth, 0));
   top: 50%;
   left: 50%;
   display: grid;
@@ -7188,7 +7193,7 @@
   --yayaw-filter-accent: var(--yayaw-primary);
 }
 .yayaw-filter-menu-layer {
-  z-index: 3100;
+  z-index: var(--z-popover, 60);
 }
 .yayaw-date-period {
   gap: 6px;
@@ -7306,7 +7311,7 @@
   color: var(--yayaw-foreground);
 }
 .yayaw-filter-popover {
-  z-index: 3000;
+  z-index: var(--z-popover, 60);
   display: grid;
   gap: 8px;
   box-sizing: border-box;
@@ -7682,4 +7687,64 @@
 
 .yayaw-option-icon-spaced {
   margin-inline-end: 0.375rem;
+}
+
+/* Field kit: formatted numbers and the shared date input. */
+.yayaw-formatted-input,
+.yayaw-date-input {
+  position: relative;
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+}
+.yayaw-formatted-input > .yayaw-input,
+.yayaw-date-input > .yayaw-input {
+  width: 100%;
+  min-width: 0;
+}
+.yayaw-formatted-input-number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.yayaw-formatted-input > .yayaw-input[data-has-prefix] {
+  padding-left: 32px;
+}
+.yayaw-formatted-input > .yayaw-input[data-has-suffix] {
+  padding-right: 40px;
+}
+.yayaw-formatted-input-prefix,
+.yayaw-formatted-input-suffix {
+  position: absolute;
+  color: var(--yayaw-muted-foreground);
+  font-size: 14px;
+  pointer-events: none;
+}
+.yayaw-formatted-input-prefix {
+  left: 10px;
+}
+.yayaw-formatted-input-suffix {
+  right: 10px;
+}
+.yayaw-date-input-text {
+  padding-right: 36px;
+}
+.yayaw-date-input-calendar {
+  position: absolute;
+  right: 2px;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  color: var(--yayaw-muted-foreground);
+}
+.yayaw-date-input .yayaw-form-calendar-footer,
+.yayaw-form-calendar-popover .yayaw-form-calendar-footer:has(> :nth-child(2)) {
+  justify-content: space-between;
+}
+.yayaw-field-hint {
+  margin: 0;
+  color: var(--yayaw-muted-foreground);
+  font-size: 12px;
 }

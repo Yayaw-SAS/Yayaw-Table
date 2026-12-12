@@ -12,7 +12,6 @@ import {
 } from "@/src/components/ui/command";
 import {
   Popover,
-  PopoverContent,
   PopoverTrigger,
 } from "@/src/components/ui/popover";
 import { useTranslations } from "../../providers/table-provider";
@@ -28,6 +27,9 @@ import type {
   FieldValues,
   FormConfigContext,
 } from "./types";
+import {
+  PopoverContent,
+} from "../layers/layered-content";
 
 const listFields = (names: string[]) => names.join(", ");
 

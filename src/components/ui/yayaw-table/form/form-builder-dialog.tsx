@@ -12,7 +12,6 @@ import {
 } from "react";
 import {
   AlertDialog,
-  AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
@@ -21,7 +20,6 @@ import {
 import { Button } from "@/src/components/ui/button";
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogTitle,
 } from "@/src/components/ui/dialog";
@@ -54,6 +52,10 @@ import { FormBuilderProperties } from "./form-builder-properties";
 import { FormLanguageSwitch } from "./form-languages";
 import { FormShare } from "./form-share";
 import { WARNING_DOT } from "../utils/status-tones";
+import {
+  AlertDialogContent,
+  DialogContent,
+} from "../components/layers/layered-surfaces";
 
 type Label = (key: FormLabelKey, params?: Record<string, string>) => string;
 

@@ -7,7 +7,6 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
-  DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -40,6 +39,7 @@ import {
 import { formSubmitResultFrom } from "../../utils/form-view";
 import { TableTooltip } from "../../utils/table-tooltip";
 import { translateWithFallback } from "../filters/i18n-utils";
+import { DialogContent } from "../layers/layered-surfaces";
 import { FolderPicker } from "./folder-picker";
 
 function useFolderLabels() {

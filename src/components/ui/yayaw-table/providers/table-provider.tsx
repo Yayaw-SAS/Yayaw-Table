@@ -533,6 +533,11 @@ export function useTranslations() {
   return context;
 }
 
+/** The table's translations and locale, or `undefined` outside a provider. */
+export function useOptionalTranslations() {
+  return useContext(TableProviderContext);
+}
+
 /**
  * Hook to get the current locale
  */

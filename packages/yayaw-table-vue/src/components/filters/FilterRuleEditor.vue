@@ -12,6 +12,9 @@ import {
 } from "../../filter-menu";
 import type { AdvancedFilter } from "../../types";
 import FilterValueEditor from "./FilterValueEditor.vue";
+import { useLayerTarget } from "../../composables/use-layer";
+
+const layerTarget = useLayerTarget();
 
 /** A chip's editor, as in Notion: the property, its operator, more actions, then the value. */
 const props = defineProps<{ rule: AdvancedFilter; autofocus?: boolean }>();
@@ -42,7 +45,7 @@ const pickOperator = (operator: string): void =>
             {{ operatorText(rule.operator) }}<ChevronDown :size="12" aria-hidden="true" />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuPortal>
+        <DropdownMenuPortal :to="layerTarget">
           <DropdownMenuContent class="yayaw-column-menu yayaw-filter-menu-layer" align="start" :side-offset="4" :aria-label="text('operator')">
             <DropdownMenuItem v-for="operator in operators" :key="operator" class="yayaw-column-menu-item" :data-operator="operator" @select="pickOperator(operator)">
               <Check :size="14" aria-hidden="true" :style="{ visibility: operator === rule.operator ? 'visible' : 'hidden' }" />{{ operatorText(operator) }}
@@ -54,7 +57,7 @@ const pickOperator = (operator: string): void =>
         <DropdownMenuTrigger as-child>
           <button type="button" class="yayaw-icon-button yayaw-rule-more" :aria-label="`${column?.header ?? rule.columnId}: ${text('more')}`"><MoreHorizontal :size="16" aria-hidden="true" /></button>
         </DropdownMenuTrigger>
-        <DropdownMenuPortal>
+        <DropdownMenuPortal :to="layerTarget">
           <DropdownMenuContent class="yayaw-column-menu yayaw-filter-menu-layer" align="end" :side-offset="4">
             <DropdownMenuItem class="yayaw-column-menu-item" data-filter-delete="" @select="emit('remove')"><Trash2 :size="14" aria-hidden="true" />{{ text('deleteFilter') }}</DropdownMenuItem>
             <DropdownMenuItem class="yayaw-column-menu-item" @select="emit('advanced')"><ListFilterPlus :size="14" aria-hidden="true" />{{ text('toAdvanced') }}</DropdownMenuItem>

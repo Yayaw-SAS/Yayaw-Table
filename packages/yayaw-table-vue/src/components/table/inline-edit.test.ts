@@ -163,7 +163,7 @@ describe("catalogue-backed inline editing", () => {
       },
     });
     await wrapper.trigger("click");
-    expect(wrapper.get("input").attributes("type")).toBe("number");
+    expect(wrapper.get("input").attributes("data-field-kind")).toBe("number");
     await wrapper.get("input").setValue("2");
     await wrapper.get("input").trigger("blur");
     await flushPromises();
@@ -977,8 +977,9 @@ for (const [type, value, selector] of [
   ["string", "Alpha", 'input[type="text"]'],
   ["text", "Alpha", 'input[type="text"]'],
   ["code", "const a = 1;", "textarea"],
-  ["number", -12.5, 'input[type="number"]'],
-  ["date", new Date(2026, 8, 8), 'input[type="date"]'],
+  // Numbers and dates are typed in the column's format (field kit).
+  ["number", -12.5, 'input[data-field-kind="number"]'],
+  ["date", new Date(2026, 8, 8), 'input[data-field-kind="date"]'],
   ["url", "https://example.com", 'input[type="url"]'],
   ["image", "https://example.com/image.png", 'input[type="url"]'],
   ["json", { active: false }, "textarea"],
@@ -999,8 +1000,9 @@ for (const [type, value, selector] of [
     await flushPromises();
     expect(wrapper.find(selector).exists()).toBe(true);
     if (type === "date") {
+      // The table's language writes the date (en: month first).
       expect((wrapper.get(selector).element as HTMLInputElement).value).toBe(
-        "2026-09-08"
+        "09/08/2026"
       );
     }
   });

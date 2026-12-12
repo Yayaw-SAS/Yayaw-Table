@@ -25,6 +25,7 @@ import {
   resolveTableDisplayModes,
   resolveTableLayoutPreset,
   withTableDatePreset,
+  withTableFormats,
 } from "../config/helpers";
 import {
   useTableConfig as useProviderTableConfig,
@@ -215,6 +216,8 @@ export interface TableCatalogueTableConfig
   dateDisplayPreset?: DateDisplayPreset;
   /** IANA zone of date columns without their own `timeZone`. */
   timeZone?: string;
+  /** Table-level value formats: defaults and formats registered for this table. */
+  formats?: import("../utils/value-format").TableFormatsConfig;
   inlineEdit?: TableInlineEditConfig;
   enableCalculations?: boolean;
   /** Freeze every column's footer calculation on its `defaultCalculation`. */
@@ -506,6 +509,7 @@ function resolveTableBehaviorConfig(
       mergedConfig.dateDisplayPreset ??
       DEFAULT_TABLE_CONFIG.table.dateDisplayPreset,
     timeZone: mergedConfig.timeZone,
+    formats: mergedConfig.formats,
     inlineEdit: resolveInlineEditConfig(mergedConfig.inlineEdit),
     enableCalculations: mergedConfig.enableCalculations ?? false,
     lockCalculations: mergedConfig.lockCalculations === true,
@@ -521,13 +525,16 @@ function resolveColumnsConfig(
   providerConfig: Pick<ProviderTableConfig, "columns"> &
     Pick<
       TableCatalogueTableConfig,
-      "dateDisplayPreset" | "enableRowSelection" | "timeZone"
+      "dateDisplayPreset" | "enableRowSelection" | "formats" | "timeZone"
     >
 ): TableCatalogueConfig["columns"] {
-  const definitions = withTableDatePreset(
-    providerConfig?.columns?.definitions || [],
-    providerConfig.dateDisplayPreset,
-    providerConfig.timeZone
+  const definitions = withTableFormats(
+    withTableDatePreset(
+      providerConfig?.columns?.definitions || [],
+      providerConfig.dateDisplayPreset,
+      providerConfig.timeZone
+    ),
+    providerConfig.formats
   );
   const order = providerConfig?.columns?.order || [];
   const hasExplicitVisibleConfig = Array.isArray(
@@ -578,6 +585,7 @@ export function resolveTableCatalogueConfig(
       columns,
       dateDisplayPreset: table.dateDisplayPreset,
       timeZone: table.timeZone,
+      formats: table.formats,
       enableRowSelection: tableOptions.enableRowSelection ?? true,
     }),
     translations: translations ?? {

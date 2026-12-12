@@ -10,16 +10,13 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { useTranslations } from "../../providers/table-provider";
 import {
   type BulkEditorMessages,
   bulkConditionMessages,
 } from "../../utils/bulk-editor";
+import { PopoverContent } from "../layers/layered-content";
 import { FormBuilder } from "./form-builder";
 import { formValuesEqual } from "./form-runtime";
 import type { FormBuilderFormInstance } from "./hooks/use-form-builder";

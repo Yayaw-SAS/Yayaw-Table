@@ -12,11 +12,9 @@ import { CalculatorIcon } from "lucide-react";
 import { memo, useCallback, useMemo } from "react";
 import {
   DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSub,
-  DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -30,6 +28,10 @@ import type { TableAggregateResultValue } from "../../providers/table-provider";
 import type { CalculationType } from "../../types/footer-types";
 import { getCalculationGroups } from "../../types/footer-types";
 import { TableTooltip } from "../../utils/table-tooltip";
+import {
+  DropdownMenuContent,
+  DropdownMenuSubContent,
+} from "../layers/layered-content";
 
 interface CalculationMenuProps {
   columnId: string;

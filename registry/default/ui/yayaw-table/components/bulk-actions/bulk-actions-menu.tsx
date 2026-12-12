@@ -29,7 +29,6 @@ import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
-  AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
@@ -56,6 +55,7 @@ import type { BulkActionId } from "../../utils/table-contracts";
 import { BULK_ACTION_TOOLTIP_DELAY_MS } from "../../utils/table-contracts";
 import { TableTooltip } from "../../utils/table-tooltip";
 import { TypedConfirmation } from "../details/typed-confirmation";
+import { AlertDialogContent } from "../layers/layered-surfaces";
 
 export interface BulkActionContext<TData> {
   selectedRows: Row<TData>[];

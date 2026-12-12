@@ -323,12 +323,12 @@
 .yayaw-detail-overlay {
   position: fixed;
   inset: 0;
-  z-index: 100;
+  z-index: calc(var(--z-surface, 50) + 10 * var(--yayaw-layer-depth, 0) - 1);
   background: #0006;
 }
 .yayaw-detail-surface {
   position: fixed;
-  z-index: 101;
+  z-index: calc(var(--z-surface, 50) + 10 * var(--yayaw-layer-depth, 0));
   right: 0;
   top: 0;
   height: 100dvh;
@@ -360,7 +360,7 @@
   font-size: 14px;
 }
 .yayaw-detail-confirm-surface {
-  z-index: 103;
+  z-index: calc(var(--z-surface, 50) + 10 * (var(--yayaw-layer-depth, 0) + 1));
   width: min(460px, 94vw);
   display: grid;
   gap: 20px;
@@ -397,7 +397,12 @@
 }
 
 .yayaw-detail-overlay-confirm {
-  z-index: 102;
+  z-index: calc(
+    var(--z-surface, 50) +
+    10 *
+    (var(--yayaw-layer-depth, 0) + 1) -
+    1
+  );
 }
 .yayaw-detail-undo {
   display: flex;

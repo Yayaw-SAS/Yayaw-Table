@@ -16,7 +16,6 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/src/components/ui/button";
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
@@ -37,6 +36,7 @@ import {
   TableRow,
 } from "@/src/components/ui/table";
 import { useTranslations } from "../../../providers/table-provider";
+import { useFieldLabel } from "../../field-kit/use-field-editor";
 import { FormBuilder } from "../form-builder";
 import {
   defaultFieldValue,
@@ -65,6 +65,9 @@ import {
   removeCollectionItem,
   replaceCollectionItem,
 } from "./collection-field-utils";
+import {
+  DialogContent,
+} from "../../layers/layered-surfaces";
 
 function DeclarativeCollectionItem({
   fields,
@@ -141,36 +144,30 @@ function uniqueMessages(messages: readonly string[]): string[] {
   return [...new Set(messages.filter(Boolean))];
 }
 
-function translateWithFallback(
-  t: (key: string) => string,
-  key: string,
-  fallback: string
-): string {
-  const translated = t(key);
-  return translated === key ? fallback : translated;
-}
-
 function resolveCollectionLabels({
   itemLabel,
   labelKeys,
   labels,
+  label,
   t,
 }: {
   itemLabel: string;
   labelKeys?: Partial<Record<keyof CollectionFieldActionLabels, string>>;
   labels?: Partial<CollectionFieldActionLabels>;
+  /** Kit labels in the table's language (host translations first). */
+  label: ReturnType<typeof useFieldLabel>;
   t: (key: string) => string;
 }): ResolvedCollectionLabels {
   const fallbackLabels: CollectionFieldActionLabels = {
-    actions: translateWithFallback(t, "collection.actions", "Actions"),
-    addTitle: `Add ${itemLabel}`,
-    cancel: translateWithFallback(t, "collection.cancel", "Cancel"),
-    deleteItem: translateWithFallback(t, "collection.deleteItem", "Delete"),
-    editItem: translateWithFallback(t, "collection.editItem", "Edit"),
-    editTitle: `Edit ${itemLabel}`,
-    moveDown: translateWithFallback(t, "collection.moveDown", "Move down"),
-    moveUp: translateWithFallback(t, "collection.moveUp", "Move up"),
-    save: translateWithFallback(t, "collection.save", "Save"),
+    actions: label("collection.actions"),
+    addTitle: label("collection.addTitle", { item: itemLabel }),
+    cancel: label("collection.cancel"),
+    deleteItem: label("collection.deleteItem"),
+    editItem: label("collection.editItem"),
+    editTitle: label("collection.editTitle", { item: itemLabel }),
+    moveDown: label("collection.moveDown"),
+    moveUp: label("collection.moveUp"),
+    save: label("collection.save"),
   };
 
   const resolvedEntries = Object.entries(fallbackLabels).map(
@@ -252,13 +249,21 @@ export function CollectionEditor({
   const generatedId = useId();
   const fieldId = id ?? generatedId;
   const { t } = useTranslations();
+  const kitLabel = useFieldLabel();
   const items = useMemo(() => normalizeCollectionItems(value), [value]);
   const [editorState, setEditorState] = useState<CollectionEditorState | null>(
     null
   );
   const resolvedLabels = useMemo(
-    () => resolveCollectionLabels({ itemLabel, labelKeys, labels, t }),
-    [itemLabel, labelKeys, labels, t]
+    () =>
+      resolveCollectionLabels({
+        itemLabel,
+        labelKeys,
+        labels,
+        label: kitLabel,
+        t,
+      }),
+    [itemLabel, kitLabel, labelKeys, labels, t]
   );
   const validation = useMemo(
     () =>
@@ -379,7 +384,8 @@ export function CollectionEditor({
 
         {items.length === 0 ? (
           <div className="p-4 text-muted-foreground text-sm">
-            {emptyLabel ?? `No ${itemLabel.toLowerCase()} yet.`}
+            {emptyLabel ??
+              kitLabel("collection.emptyOf", { item: itemLabel.toLowerCase() })}
           </div>
         ) : (
           <Table>
@@ -563,6 +569,7 @@ export function CollectionField<TFieldValues extends FieldValues>({
   context,
 }: CollectionFieldProps<TFieldValues>) {
   const { t } = useTranslations();
+  const label = useFieldLabel();
   const errors = fieldApi.state.meta.errors;
   const errorMessages = Array.isArray(errors)
     ? errors.map((error) => (typeof error === "string" ? error : String(error)))
@@ -667,7 +674,7 @@ export function CollectionField<TFieldValues extends FieldValues>({
           }
           type="button"
         >
-          {field.addLabel ?? "Add item"}
+          {field.addLabel ?? label("collection.addItem")}
         </Button>
         <FieldError errors={errorMessages.map((message) => ({ message }))} />
       </fieldset>
@@ -676,7 +683,7 @@ export function CollectionField<TFieldValues extends FieldValues>({
 
   return (
     <CollectionEditor
-      addLabel={field.addLabel ?? "Add item"}
+      addLabel={field.addLabel ?? label("collection.addItem")}
       columns={
         field.columns ??
         (field.itemFields ?? []).map((item) => ({

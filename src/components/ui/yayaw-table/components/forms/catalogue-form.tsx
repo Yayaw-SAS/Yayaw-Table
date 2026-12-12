@@ -43,7 +43,6 @@ import {
   formSubmittedAtom,
   handleFormOpenChange,
 } from "./atoms/catalogue-form-atoms";
-import { DrawerFormPortalContainerContext } from "./drawer-form-portal-context";
 import { FormBuilder } from "./form-builder";
 import { useFormCatalogue } from "./hooks/use-form-catalogue";
 import type { AnyFieldDefinition, FieldValues, FormConfig } from "./types";
@@ -708,8 +707,7 @@ function CatalogueFormBody<TFieldValues extends FieldValues>({
     return () => surface.removeEventListener("keydown", onKeyDown);
   }, [disabled, drawerContentRef, form]);
   return (
-    <DrawerFormPortalContainerContext.Provider value={drawerContentRef}>
-      <div className="yayaw-record-content" ref={drawerContentRef}>
+    <div className="yayaw-record-content" ref={drawerContentRef}>
         <RecordSurfaceHeader
           busy={loading || Boolean(activity?.pending)}
           closeLabel={translations.close ?? "Close"}
@@ -764,8 +762,7 @@ function CatalogueFormBody<TFieldValues extends FieldValues>({
             </Button>
           </footer>
         </FormActivityTabs>
-      </div>
-    </DrawerFormPortalContainerContext.Provider>
+    </div>
   );
 }
 

@@ -272,9 +272,93 @@ export {
   VIEWER_FILTER_TOKEN,
 } from "./utils/table-contracts";
 export {
+  applyTableFormats,
+  assertValueFormatRoundTrip,
+  BUILT_IN_VALUE_FORMATS,
+  type ColumnFormatConfig,
+  type ColumnFormatSpec,
+  type ColumnFormatUsage,
+  checkValueFormatRoundTrip,
+  columnFormatId,
   dateTimeFromInput,
   dateTimeInputValue,
+  defineValueFormat,
+  type EmptyValueMode,
+  exportColumnValue,
+  getValueFormat,
+  importColumnValue,
+  localeDateOrder,
+  localeNumberSeparators,
+  parseLocaleDay,
+  parseLocaleNumber,
+  type ResolvedValueFormat,
+  resolveValueFormat,
+  type TableFormatsConfig,
+  type ValueFormatContext,
+  type ValueFormatDefaults,
+  type ValueFormatDefinition,
+  type ValueFormatEditor,
+  type ValueFormatOptions,
+  type ValueFormatUsage,
+  type ValueParseResult,
+  valueFormatIds,
 } from "./utils/value-format";
+export {
+  defaultFieldLabel,
+  type FieldEditorKind,
+  type FieldEditorSpec,
+  type FieldEditorSurface,
+  type FieldKitColumn,
+  type FieldLabelKey,
+  type FieldParseResult,
+  type FieldTranslate,
+  fieldLabel,
+  type ResolveFieldEditorInput,
+  resolveFieldEditor,
+  translationLookup,
+} from "./utils/field-kit";
+export {
+  createLayerStack,
+  documentLayerStack,
+  LAYER_CSS_VARIABLES,
+  LAYER_Z,
+  type LayerDismissReason,
+  type LayerEntry,
+  type LayerKind,
+  type LayerStack,
+  layerZIndex,
+  layerZIndexValue,
+} from "./utils/layers";
+export {
+  LayerProvider,
+  useLayerContainer,
+  useLayerDepth,
+  useLayerEntry,
+  useLayerZIndex,
+} from "./providers/layer-provider";
+export {
+  ComboboxContent as LayeredComboboxContent,
+  DropdownMenuContent as LayeredDropdownMenuContent,
+  DropdownMenuSubContent as LayeredDropdownMenuSubContent,
+  PopoverContent as LayeredPopoverContent,
+  SelectContent as LayeredSelectContent,
+  TooltipContent as LayeredTooltipContent,
+} from "./components/layers/layered-content";
+export {
+  AlertDialogContent as LayeredAlertDialogContent,
+  DialogContent as LayeredDialogContent,
+  DrawerContent as LayeredDrawerContent,
+} from "./components/layers/layered-surfaces";
+export { DateInput, type DateInputProps } from "./components/field-kit/date-input";
+export { FieldEditor, type FieldEditorProps } from "./components/field-kit/field-editor";
+export {
+  FormattedInput,
+  type FormattedInputProps,
+} from "./components/field-kit/formatted-input";
+export {
+  useFieldEditor,
+  useFieldLabel,
+} from "./components/field-kit/use-field-editor";
 // Location columns and the Map mode: shared helpers a host can use on its server.
 export {
   boundsContain,

@@ -35,6 +35,7 @@ import FormBlocks from "./FormBlocks.vue";
 import BulkEditorFields from "./BulkEditorFields.vue";
 import FormActivityTabs from "./FormActivityTabs.vue";
 import { bulkEditorMessages } from "../../bulk-editor";
+import { type FieldLabelKey, fieldLabel, translationLookup } from "../../field-kit";
 import { detailActivity, detailLabels, type DetailField, type DetailType } from "../../record-details";
 
 const props = defineProps<{ embedded?: boolean }>();
@@ -54,6 +55,9 @@ const applied = ref<string[]>([]);
 const isBulk = computed(() => Boolean(context.form.value.bulk));
 const label = (key: string, fallback: string): string =>
   String(context.translations.value[key] ?? fallback);
+/** A field kit label in the table's language (host translations first). */
+const kitLabel = (key: FieldLabelKey): string =>
+  fieldLabel(key, context.locale, translationLookup(context.translations.value));
 const messages = computed(() => {
   const defaults = bulkEditorMessages(context.locale);
   for (const key of Object.keys(defaults) as (keyof typeof defaults)[]) {
@@ -511,14 +515,14 @@ const blockContext = computed<FormBlockContext>(() => ({
           :disabled="submitting"
           @click="close"
         >
-          {{ isBulk ? messages.cancel : config.cancelLabel ?? "Cancel" }}
+          {{ isBulk ? messages.cancel : config.cancelLabel ?? kitLabel("form.cancel") }}
         </button>
         <button
           type="submit"
           class="yayaw-button"
           :disabled="submitting || loading || Boolean(loadError) || (isBulk && (!bulkDraft.valid || !bulkCanSave(bulkConfig.fields)))"
         >
-          {{ isBulk ? (submitting ? messages.saving : (bulkCount === 1 ? messages.applyOne : messages.applyMany).replace("{count}", String(bulkCount))) : submitting ? "Saving…" : config.submitLabel ?? "Save" }}
+          {{ isBulk ? (submitting ? messages.saving : (bulkCount === 1 ? messages.applyOne : messages.applyMany).replace("{count}", String(bulkCount))) : submitting ? kitLabel("form.saving") : config.submitLabel ?? kitLabel("form.save") }}
         </button>
       </footer>
     </form>

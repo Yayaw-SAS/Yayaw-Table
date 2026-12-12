@@ -25,9 +25,10 @@ for (const [type, value, selector] of [
   ["string", "Alpha", 'input[type="text"]'],
   ["text", "Alpha", 'input[type="text"]'],
   ["code", "const a = 1;", "textarea"],
-  ["number", -12.5, 'input[type="number"]'],
+  // Numbers and dates are typed in the column's format (field kit).
+  ["number", -12.5, 'input[data-field-kind="number"]'],
   ["boolean", false, '[role="switch"]'],
-  ["date", new Date(2026, 8, 8), 'input[type="date"]'],
+  ["date", new Date(2026, 8, 8), 'input[data-field-kind="date"]'],
   ["url", "https://example.com", 'input[type="url"]'],
   ["image", "https://example.com/image.png", 'input[type="url"]'],
   ["json", { active: false }, "textarea"],
@@ -90,8 +91,9 @@ for (const [type, value, selector] of [
     );
     expect(container.querySelector(selector)).toBeTruthy();
     if (type === "date") {
+      // The table's language writes the date (en: month first).
       expect(container.querySelector<HTMLInputElement>(selector)?.value).toBe(
-        "2026-09-08"
+        "09/08/2026"
       );
     }
     if (type === "json") {

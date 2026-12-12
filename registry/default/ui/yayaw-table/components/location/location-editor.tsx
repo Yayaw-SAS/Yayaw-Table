@@ -18,6 +18,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import {
+  useLayerContainer,
+  useLayerEntry,
+  useLayerZIndex,
+} from "../../providers/layer-provider";
+import {
   createGeocodeSearch,
   floatingPanelPosition,
   type GeocodeResult,
@@ -61,10 +66,16 @@ export interface LocationEditorProps {
 
 const IDLE: GeocodeSearchState = { status: "idle", query: "", results: [] };
 
-/** Fixed position of a floating editor under its cell, kept in view on scroll. */
+/**
+ * Position of a floating editor under its cell, kept in view on scroll: in
+ * the viewport on the page, relative to the surface's layer host inside a
+ * drawer or modal (whose transform would move a fixed box).
+ */
 function useFloatingStyle(
   anchor: HTMLElement | null | undefined,
-  panel: RefObject<HTMLElement | null>
+  panel: RefObject<HTMLElement | null>,
+  host: RefObject<HTMLElement | null> | undefined,
+  zIndex: string
 ): CSSProperties | undefined {
   const [style, setStyle] = useState<CSSProperties>();
   useLayoutEffect(() => {
@@ -78,7 +89,17 @@ function useFloatingStyle(
         { width: rect?.width ?? 0, height: rect?.height ?? 0 },
         { width: window.innerWidth, height: window.innerHeight }
       );
-      setStyle({ position: "fixed", top, left });
+      const origin = host?.current?.getBoundingClientRect();
+      setStyle(
+        origin
+          ? {
+              position: "absolute",
+              top: top - origin.top,
+              left: left - origin.left,
+              zIndex,
+            }
+          : { position: "fixed", top, left, zIndex }
+      );
     };
     place();
     window.addEventListener("scroll", place, true);
@@ -87,7 +108,7 @@ function useFloatingStyle(
       window.removeEventListener("scroll", place, true);
       window.removeEventListener("resize", place);
     };
-  }, [anchor, panel]);
+  }, [anchor, host, panel, zIndex]);
   return style;
 }
 
@@ -120,6 +141,8 @@ export function LocationEditor({
     locationDraftFrom(value)
   );
   const [search, setSearch] = useState<GeocodeSearchState>(IDLE);
+  const searchRef = useRef(search);
+  searchRef.current = search;
   const [error, setError] = useState<string | undefined>(() => {
     const result = locationFromDraft(draft);
     return "error" in result ? location.label(result.error) : undefined;
@@ -142,10 +165,44 @@ export function LocationEditor({
   }, [location, value, valueKey]);
   const suggestionsRef = useRef<HTMLUListElement>(null);
   const containerRef = useRef<HTMLFieldSetElement>(null);
-  const floatingStyle = useFloatingStyle(
-    floating ? anchor : undefined,
-    containerRef
+  const placeholderRef = useRef<HTMLSpanElement>(null);
+  const [fallbackAnchor, setFallbackAnchor] = useState<HTMLElement | null>(
+    null
   );
+  useLayoutEffect(() => {
+    if (floating && !anchor) {
+      setFallbackAnchor(placeholderRef.current?.parentElement ?? null);
+    }
+  }, [anchor, floating]);
+  const floatingAnchor = floating ? (anchor ?? fallbackAnchor) : undefined;
+  const layerHost = useLayerContainer();
+  const zIndex = useLayerZIndex("popover");
+  const floatingStyle = useFloatingStyle(
+    floatingAnchor,
+    containerRef,
+    layerHost,
+    zIndex
+  );
+  // A floating editor is a layer: Escape cancels it, and only it, before the
+  // drawer or modal below; a press outside saves it through the focus leave.
+  useLayerEntry({
+    active: Boolean(floatingAnchor),
+    contains: (node) => containerRef.current?.contains(node) ?? false,
+    dismiss: onCancel
+      ? (reason) => {
+          if (reason !== "escape") {
+            return;
+          }
+          // The suggestion list is the inner layer: Escape closes it first.
+          if (searchRef.current.results.length) {
+            setSearch(IDLE);
+            document.getElementById(addressId)?.focus();
+          } else {
+            onCancel();
+          }
+        }
+      : undefined,
+  });
   const onBlur = (event: FocusEvent<HTMLElement>) => {
     const normalized = locationDraftFrom(draft);
     if (normalized.address !== draft.address) {
@@ -266,8 +323,8 @@ export function LocationEditor({
       className={cn(
         "m-0 grid min-w-0 gap-2 border-0 p-0",
         floating &&
-          "absolute top-full left-0 z-50 mt-1 w-72 rounded-md border bg-popover p-3 text-popover-foreground shadow-md",
-        floatingStyle && "mt-0"
+          "w-72 rounded-md border bg-popover p-3 text-popover-foreground shadow-md",
+        floating && !floatingStyle && "invisible"
       )}
       data-location-editor=""
       disabled={disabled}
@@ -438,6 +495,17 @@ export function LocationEditor({
       </div>
     </fieldset>
   );
-  // Inline, the editor floats above the table so its overflow does not clip it.
-  return floating && anchor ? createPortal(editor, document.body) : editor;
+  if (!floating) {
+    return editor;
+  }
+  // Inline, the editor floats in the surface's layer (the page's body
+  // outside one), so the table's overflow does not clip it.
+  return (
+    <>
+      {anchor ? null : <span hidden ref={placeholderRef} />}
+      {floatingAnchor
+        ? createPortal(editor, layerHost?.current ?? document.body)
+        : null}
+    </>
+  );
 }

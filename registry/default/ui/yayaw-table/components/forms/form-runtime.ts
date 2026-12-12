@@ -1,5 +1,10 @@
 import { bulkConditionState } from "../../utils/bulk-editor";
 import {
+  type FieldLabelKey,
+  fieldLabel,
+  translationLookup,
+} from "../../utils/field-kit";
+import {
   type ConditionField,
   conditionFieldType,
   evaluateForm,
@@ -364,13 +369,34 @@ export const dynamicFieldType = (
     : "string";
 };
 
+/** A validation message in the form's language (host translations first). */
+const validationMessage = (
+  key: FieldLabelKey,
+  field: AnyFieldDefinition,
+  context: FormConfigContext,
+  params: Record<string, number | string | undefined> = {}
+): string =>
+  fieldLabel(key, context.locale, translationLookup(context.translations), {
+    label: field.label,
+    ...params,
+  });
+
 const validateScalar = (
   field: AnyFieldDefinition,
   value: unknown,
   context: FormConfigContext
 ): string | undefined => {
   if (fieldIsRequired(field, context) && missing(value)) {
-    return `${field.label} is required`;
+    return validationMessage("form.required", field, context);
+  }
+  const numeric =
+    field.type === "number" || dynamicFieldType(field, context) === "number";
+  if (
+    numeric &&
+    !missing(value) &&
+    (typeof value !== "number" || !Number.isFinite(value))
+  ) {
+    return validationMessage("form.invalid", field, context);
   }
   const typeError = dataTypeValueError(
     ["dynamic-value", "dynamicValue", "value-type"].includes(field.type)
@@ -381,21 +407,12 @@ const validateScalar = (
   if (typeError) {
     return `${field.label}: ${typeError}`;
   }
-  const numeric =
-    field.type === "number" || dynamicFieldType(field, context) === "number";
-  if (
-    numeric &&
-    !missing(value) &&
-    (typeof value !== "number" || !Number.isFinite(value))
-  ) {
-    return `Invalid ${field.label}`;
-  }
   if (numeric && typeof value === "number") {
     if (field.min !== undefined && value < field.min) {
-      return `${field.label} must be at least ${field.min}`;
+      return validationMessage("form.min", field, context, { min: field.min });
     }
     if (field.max !== undefined && value > field.max) {
-      return `${field.label} must be at most ${field.max}`;
+      return validationMessage("form.max", field, context, { max: field.max });
     }
   }
   return undefined;

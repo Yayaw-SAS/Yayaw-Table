@@ -27,6 +27,9 @@ import {
 } from "../../tag-catalog";
 import { tagAppearance } from "../../tag-colors";
 import "../../tag-colors.css";
+import { useLayerTarget } from "../../composables/use-layer";
+
+const layerTarget = useLayerTarget();
 
 /**
  * Picks tags from a catalog: colored chips, search by name (without case or
@@ -296,7 +299,7 @@ onMounted(async () => {
           />
         </div>
       </ComboboxAnchor>
-      <ComboboxPortal>
+      <ComboboxPortal :to="layerTarget">
         <ComboboxContent
           class="yayaw-inline-options yayaw-tag-options"
           position="popper"

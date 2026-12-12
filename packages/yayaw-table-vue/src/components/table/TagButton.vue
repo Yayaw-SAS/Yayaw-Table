@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { DropdownMenuContent, DropdownMenuItem, DropdownMenuPortal, DropdownMenuRoot, DropdownMenuSeparator } from "reka-ui";
 import { computed, nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch, type Component } from "vue";
+import { useLayerContainer, useLayerEntry, useLayerZIndex } from "../../composables/use-layer";
 import { useOverlayTheme } from "../../composables/use-overlay-theme";
 import { useTableContext } from "../../context";
-import { resolveTagActions, tagActionMenuZIndex, type TagActionDefinition, type TagItem, type tagItemAppearance } from "../../tag-items";
+import { resolveTagActions, type TagActionDefinition, type TagItem, type tagItemAppearance } from "../../tag-items";
 import type { TableRecord } from "../../types";
 
 const props = defineProps<{
@@ -19,7 +20,10 @@ const triggerId = useId();
 const menuId = useId();
 const menuOpen = ref(false);
 const portalTarget = ref<HTMLElement>();
+const layerHost = useLayerContainer();
+const popoverZIndex = useLayerZIndex("popover");
 const { overlayStyle, updateOpen } = useOverlayTheme(trigger);
+useLayerEntry(menuOpen);
 const actions = computed(() => resolveTagActions(props.actions, props.value, props.row));
 const interactive = computed(() => Boolean(props.onTagClick || actions.value.length));
 const interactedOutside = ref(false);
@@ -38,9 +42,12 @@ const changeOpen = (open: boolean) => {
   if (menuOpen.value) interactedOutside.value = false;
   updateOpen(menuOpen.value);
   if (!menuOpen.value) return;
-  // Native dialogs require their portal in the browser's top layer; other surfaces use body to escape clipping.
-  portalTarget.value = trigger.value?.closest<HTMLElement>("dialog[open]") ?? undefined;
-  overlayStyle.value.zIndex = String(tagActionMenuZIndex(trigger.value, 90));
+  // The surface's layer host; a native top-layer dialog covers every z-index,
+  // so a menu opened in one is portalled into it unless the host is inside it.
+  const dialog = trigger.value?.closest<HTMLElement>("dialog[open]") ?? undefined;
+  const host = layerHost.value;
+  portalTarget.value = dialog && !dialog.contains(host ?? null) ? dialog : host;
+  overlayStyle.value.zIndex = popoverZIndex;
 };
 watch(() => actions.value.length, (length) => {
   if (length) return;

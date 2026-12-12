@@ -27,7 +27,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/src/components/ui/select";
-import { useDrawerFormPortalContainer } from "../components/forms/drawer-form-portal-context";
 import { FormSelectContent } from "../components/forms/fields/form-select-content";
 import {
   CONDITION_OPERATORS,
@@ -267,7 +266,6 @@ function RuleDate({
   value: string;
 }) {
   const id = useId();
-  const portalContainer = useDrawerFormPortalContainer();
   return (
     <div className="min-w-0 [&_button]:h-8 [&_button]:bg-background [&_button]:text-xs">
       <span className="sr-only" id={`${id}-label`}>
@@ -282,7 +280,6 @@ function RuleDate({
         locale={locale}
         onChange={onChange}
         placeholder={ruleLabel("pickDate")}
-        portalContainer={portalContainer}
         value={value}
       />
     </div>
