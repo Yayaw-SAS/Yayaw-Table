@@ -16,7 +16,6 @@ import {
 import { SelectField } from "./select-field";
 
 const CAPABILITIES_PATTERN = /Capabilities/;
-const NATIVE_TABLES_PATTERN = /Native tables/;
 const RUNTIME_API_PATTERN = /Runtime API/;
 
 describe("multi-select field state helpers", () => {
@@ -54,7 +53,8 @@ describe("multi-select field state helpers", () => {
 });
 
 describe("MultiSelectField", () => {
-  it("renders checkbox options", () => {
+  // Several values are always picked from a search and shown as chips (no checkbox list).
+  it("renders the chosen values as removable chips", () => {
     const field: MultiSelectFieldDefinition<Record<string, unknown>> = {
       label: "Capabilities",
       name: "capabilities",
@@ -85,8 +85,9 @@ describe("MultiSelectField", () => {
     );
 
     assert.match(html, CAPABILITIES_PATTERN);
-    assert.match(html, NATIVE_TABLES_PATTERN);
     assert.match(html, RUNTIME_API_PATTERN);
+    assert.match(html, /aria-label="Remove Runtime API"/);
+    assert.doesNotMatch(html, /type="checkbox"/);
   });
 });
 

@@ -5,11 +5,13 @@ import {
   type CSSProperties,
   type ReactNode,
   useCallback,
+  useEffect,
   useId,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react";
+import { keyboardInset } from "../../utils/form-experience";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -33,6 +35,29 @@ function subscribeMobile(onChange: () => void) {
 }
 const mobileSnapshot = () => window.matchMedia(RECORD_MOBILE_QUERY).matches;
 const serverSnapshot = () => false;
+
+/**
+ * Height the on-screen keyboard covers (visual viewport), so a full-screen
+ * form keeps its footer above the keyboard on phones.
+ */
+export function useKeyboardInset(enabled: boolean): number {
+  const [inset, setInset] = useState(0);
+  useEffect(() => {
+    const viewport = typeof window === "undefined" ? undefined : window.visualViewport;
+    if (!(enabled && viewport)) {
+      return;
+    }
+    const update = () => setInset(keyboardInset(viewport, window.innerHeight));
+    update();
+    viewport.addEventListener("resize", update);
+    viewport.addEventListener("scroll", update);
+    return () => {
+      viewport.removeEventListener("resize", update);
+      viewport.removeEventListener("scroll", update);
+    };
+  }, [enabled]);
+  return inset;
+}
 
 export function useRecordPresentation(presentation?: RecordPresentationConfig) {
   const mobile = useSyncExternalStore(
@@ -69,8 +94,10 @@ export function RecordSurface({
   const inline = mode === "inline";
   const layerId = useId();
   const layerHost = useRef<HTMLDivElement>(null);
+  const inset = useKeyboardInset(open && !inline && !embedded);
   const surfaceLayer = useSurfaceLayerStyle({
     "--record-width": recordSurfaceWidth(mode, width),
+    "--yayaw-keyboard-inset": `${inset}px`,
   } as CSSProperties);
   // Move one portal target between the inline and overlay hosts. React keeps every
   // field mounted, including custom field state, while Shadcn owns modal focus.

@@ -2,20 +2,16 @@
 
 import { useId, useMemo } from "react";
 
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-} from "@/src/components/ui/field";
+import { Field, FieldError, FieldLabel } from "@/src/components/ui/field";
 import { useTranslations } from "../../../providers/table-provider";
 import type { FieldKitColumn } from "../../../utils/field-kit";
+import { FieldHelp, type FieldFrameProps, fieldA11y } from "./field-a11y";
 import { FormattedInput } from "../../field-kit/formatted-input";
 import { useFieldEditor } from "../../field-kit/use-field-editor";
 import type { FormFieldApi, NumberFieldDefinition } from "../types";
 
 interface NumberFieldProps {
-  field: NumberFieldDefinition;
+  field: NumberFieldDefinition & FieldFrameProps;
   fieldApi: FormFieldApi<number | string>;
 }
 
@@ -49,22 +45,20 @@ export function NumberField({ field, fieldApi }: NumberFieldProps) {
   const placeholder = field.placeholderKey
     ? t(field.placeholderKey)
     : field.placeholder;
-  const invalid = !fieldApi.state.meta.isValid;
+  const invalid = errorMessages.length > 0;
+  const a11y = fieldA11y(field, controlId, invalid, spec.hint ? hintId : undefined);
 
   return (
     <Field data-invalid={invalid}>
       <FieldLabel htmlFor={controlId}>
         {field.labelKey ? t(field.labelKey) : field.label}
       </FieldLabel>
-      {field.description != null && (
-        <FieldDescription>
-          {field.descriptionKey ? t(field.descriptionKey) : field.description}
-        </FieldDescription>
-      )}
+      <FieldHelp id={a11y.descriptionId}>
+        {field.descriptionKey ? t(field.descriptionKey) : field.description}
+      </FieldHelp>
       <FormattedInput
-        aria-describedby={spec.hint ? hintId : undefined}
+        {...a11y.control}
         aria-invalid={invalid}
-        aria-required={field.required || undefined}
         data-number-field=""
         disabled={field.disabled === true}
         id={controlId}
@@ -83,7 +77,10 @@ export function NumberField({ field, fieldApi }: NumberFieldProps) {
           {spec.hint}
         </p>
       ) : null}
-      <FieldError errors={errorMessages.map((message) => ({ message }))} />
+      <FieldError
+        errors={errorMessages.map((message) => ({ message }))}
+        id={a11y.errorId}
+      />
     </Field>
   );
 }

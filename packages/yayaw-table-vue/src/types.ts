@@ -7,6 +7,10 @@ import type {
 } from "./display-modes";
 import type { ConditionField, FormRule } from "./form-conditions";
 import type {
+  FormExperienceOptions,
+  FormFieldExperience,
+} from "./form-experience";
+import type {
   FormLayoutAction,
   FormLayoutBlock,
   FormLayoutRuntime,
@@ -120,6 +124,8 @@ export type CalculationType =
 export type ColumnNumberFormat = import("./value-format").ColumnNumberFormat;
 
 export interface ColumnDefinition<TData extends TableRecord = TableRecord> {
+  /** Title of the form section generated forms put this column's field in. */
+  group?: string;
   /** Application filter control; writes the same state as saved views and reset. */
   /** Operators supported by this column's server contract; omitted offers every operator for its type. */
   filterOperators?: string[];
@@ -671,6 +677,13 @@ export interface TablePickerFieldConfig<
 > {
   /** The nested table catalogue identifier. */
   tableType: string;
+  /**
+   * `linked` (default): the chosen records as chips with a Browse button
+   * opening the table in a stacked panel; `table`: the table inside the form.
+   */
+  display?: "linked" | "table";
+  /** The chip label of a row (its `name`, `title` or `label` by default). */
+  getLabel?: (row: TRow) => string;
   /** A complete table catalogue, optionally derived from the current form. */
   config:
     | TableConfig<TRow>
@@ -701,7 +714,8 @@ export interface TablePickerFieldConfig<
   initialActiveViewId?: string;
 }
 
-export interface FormFieldDefinition<TData extends TableRecord = TableRecord> {
+export interface FormFieldDefinition<TData extends TableRecord = TableRecord>
+  extends FormFieldExperience<FormFieldContext<TData>, FormFieldDefinition> {
   /** Exclude unique or otherwise unsafe fields from the generated bulk editor. */
   bulkEdit?: boolean;
   name: string;
@@ -816,9 +830,14 @@ export interface FormSectionDefinition {
   descriptionKey?: string;
   fields: string[];
   columns?: 1 | 2 | 3;
+  /** The section can be folded; its title becomes a button. */
+  collapsible?: boolean;
+  /** `"auto"`: open when it holds a required field or an error, or comes first. */
+  defaultOpen?: boolean | "auto";
 }
 
-export interface FormConfig<TData extends TableRecord = TableRecord> {
+export interface FormConfig<TData extends TableRecord = TableRecord>
+  extends FormExperienceOptions {
   id: string;
   title?: string | ((mode: FormMode, row?: TData) => string);
   description?: string;
@@ -830,7 +849,10 @@ export interface FormConfig<TData extends TableRecord = TableRecord> {
    * predicate too; it is converted to a rule when the form loads.
    */
   rules?: FormRule[];
-  defaultValues?: Partial<TableRecord>;
+  /** Default values, or a function of the context (mode, row, table). */
+  defaultValues?:
+    | Partial<TableRecord>
+    | ((context: FormFieldContext<TData>) => Partial<TableRecord>);
   sections?: FormSectionDefinition[];
   blocks?: FormBlock<TData>[];
   presentation?: FormPresentation;
@@ -852,7 +874,7 @@ export interface FormConfig<TData extends TableRecord = TableRecord> {
   ) => MaybePromise<TableRecord>;
 }
 
-export interface TableFormConfig {
+export interface TableFormConfig extends FormExperienceOptions {
   /** Legacy layout alias shared with React. Prefer TableConfig.presentation. */
   layout?: { mode?: "drawer" | "modal"; width?: string };
   blocks?: FormBlock[];

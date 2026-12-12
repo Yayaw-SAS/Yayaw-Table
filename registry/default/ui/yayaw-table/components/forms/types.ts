@@ -10,6 +10,10 @@ import type { DataTableTranslations } from "../../types/translations";
 import type { TableView } from "../../types/view-types";
 import type { ConditionField, FormRule } from "../../utils/form-conditions";
 import type {
+  FormExperienceOptions,
+  FormFieldExperience,
+} from "../../utils/form-experience";
+import type {
   FormLayoutAction,
   FormLayoutBlock,
   FormLayoutRuntime,
@@ -94,6 +98,10 @@ export interface FormSectionDefinition<
   id: string;
   title?: string;
   titleKey?: string;
+  /** The section can be folded; its title becomes a button. */
+  collapsible?: boolean;
+  /** `"auto"`: open when it holds a required field or an error, or comes first. */
+  defaultOpen?: boolean | "auto";
 }
 
 /**
@@ -137,7 +145,7 @@ export type FormOptions =
  */
 export interface BaseFieldDefinition<
   TFieldValues extends FieldValues = FieldValues,
-> {
+> extends FormFieldExperience<FormConfigContext, AnyFieldDefinition> {
   description?: string;
   descriptionKey?: string;
   disabled?: boolean | ((context: FormConfigContext) => boolean);
@@ -329,8 +337,12 @@ export type FieldType = AnyFieldDefinition["type"];
 /**
  * Form configuration
  */
-export interface FormConfig<TFieldValues extends FieldValues = FieldValues> {
-  defaultValues?: Partial<TFieldValues>;
+export interface FormConfig<TFieldValues extends FieldValues = FieldValues>
+  extends FormExperienceOptions {
+  /** Default values, or a function of the context (mode, row, table). */
+  defaultValues?:
+    | Partial<TFieldValues>
+    | ((context: FormConfigContext) => Partial<TFieldValues>);
   title?: string | ((mode: FormConfigMode, row?: FieldValues) => string);
   description?: string;
   /** Legacy per-form fallback. Prefer the table-wide presentation option. */
@@ -475,6 +487,13 @@ export interface TablePickerFieldConfig<
   syncUrl?: boolean;
   /** The nested table catalogue identifier. */
   tableType: string;
+  /**
+   * `linked` (default): the chosen records as chips with a Browse button
+   * opening the table in a stacked panel; `table`: the table inside the form.
+   */
+  display?: "linked" | "table";
+  /** The chip label of a row (its `name`, `title` or `label` by default). */
+  getLabel?: (row: TRow) => string;
   translations?: DataTableTranslations;
 }
 

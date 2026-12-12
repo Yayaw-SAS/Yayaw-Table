@@ -13,6 +13,15 @@ import {
   normalizeRules,
   predicateRule,
 } from "../../utils/form-conditions";
+import {
+  applyComputedValues,
+  expandFollowUps,
+  fieldIsReadOnly,
+  formIsEmpty,
+  formUxLabel,
+  inactiveFollowUpNames,
+  resolveDefaultValues,
+} from "../../utils/form-experience";
 import { translateFormBlocks } from "../../utils/form-layout";
 import {
   dataTypeValueError,
@@ -247,15 +256,40 @@ export const defaultFieldValue = (field: AnyFieldDefinition): unknown => {
   return "";
 };
 
+/** Defaults of a form, `defaultValues` possibly a function of the context. */
+export const formDefaultValues = (
+  config: FormConfig,
+  context?: Partial<FormConfigContext>
+): FieldValues =>
+  resolveDefaultValues(
+    config.defaultValues as
+      | FieldValues
+      | ((context: FormConfigContext) => FieldValues)
+      | undefined,
+    {
+      formType: config.id,
+      tableId: config.id,
+      tableType: config.id,
+      mode: "create",
+      values: {},
+      ...context,
+    } as FormConfigContext
+  ) as FieldValues;
+
 export const initialFormValues = (
   config: FormConfig,
-  row?: FieldValues
+  row?: FieldValues,
+  context?: Partial<FormConfigContext>
 ): FieldValues =>
   cloneFormValue({
     ...Object.fromEntries(
       config.fields.map((field) => [field.name, defaultFieldValue(field)])
     ),
-    ...config.defaultValues,
+    ...formDefaultValues(config, {
+      mode: row ? "edit" : "create",
+      row,
+      ...context,
+    } as Partial<FormConfigContext>),
     ...row,
   });
 
@@ -462,6 +496,10 @@ const validateField = async (
     values[field.name] = null;
   }
   if (field.type === "json" || dynamicFieldType(field, context) === "json") {
+    // An empty JSON editor is an empty value, never the text "null".
+    if (isJsonFormDraft(value) && !value.text.trim()) {
+      values[field.name] = null;
+    }
     try {
       values[field.name] = parseJsonFormValue(value);
     } catch {
@@ -501,8 +539,12 @@ export const validateFormFields = async (
 ): Promise<FormValidationResult> => {
   const output = cloneFormValue(values);
   const errors: Record<string, string> = {};
-  for (const field of fields) {
-    if (fieldIsHidden(field, context) || fieldIsDisabled(field, context)) {
+  for (const field of expandFollowUps(fields as AnyFieldDefinition[], output)) {
+    if (
+      fieldIsHidden(field, context) ||
+      fieldIsDisabled(field, context) ||
+      fieldIsReadOnly(field)
+    ) {
       continue;
     }
     const result = await validateField(field, output[field.name], context);
@@ -519,9 +561,26 @@ export const validateForm = async (
 ): Promise<FormValidationResult> => {
   const ruled = withFormRules(config, { ...baseContext, values: input });
   // `set` rules write their values before validation.
-  const values = { ...input, ...formConditions(ruled)?.setValues };
+  const values = applyComputedValues(
+    config.fields,
+    { ...input, ...formConditions(ruled)?.setValues },
+    ruled
+  ) as FieldValues;
   const context = { ...ruled, values };
   const result = await validateFormFields(config.fields, values, context);
+  const names = config.fields.map((field) => field.name);
+  if (
+    config.allowEmpty === false &&
+    context.mode === "create" &&
+    !context.bulkEdit &&
+    formIsEmpty(values, initialFormValues(config, undefined, context), names)
+  ) {
+    result.errors.form = formUxLabel(
+      "formUx.emptyForm",
+      context.locale,
+      translationLookup(context.translations)
+    );
+  }
   if (!Object.keys(result.errors).length && config.schema) {
     const parsed = await config.schema.safeParseAsync(result.values);
     if (parsed.success) {
@@ -562,8 +621,23 @@ export const formSubmissionValues = (
         )
       : cloneFormValue(values);
   for (const field of config.fields) {
-    if (fieldIsHidden(field, context) || fieldIsDisabled(field, context)) {
+    if (
+      fieldIsHidden(field, context) ||
+      fieldIsDisabled(field, context) ||
+      fieldIsReadOnly(field)
+    ) {
       delete output[field.name];
+    }
+  }
+  for (const name of inactiveFollowUpNames(config.fields, values)) {
+    delete output[name];
+  }
+  const followUps = expandFollowUps(config.fields, values).filter(
+    (field) => "followUpOf" in field
+  );
+  for (const field of followUps) {
+    if (!(field.name in output) && values[field.name] !== undefined) {
+      output[field.name] = cloneFormValue(values[field.name]);
     }
   }
   return output;

@@ -6,12 +6,7 @@
 import { OptionIcon } from "../../option-icon";
 import { useId } from "react";
 
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-} from "@/src/components/ui/field";
+import { Field, FieldError, FieldLabel } from "@/src/components/ui/field";
 import {
   Select,
   SelectItem,
@@ -27,10 +22,11 @@ import {
 } from "../../../utils/table-contracts";
 import type { FormFieldApi, SelectFieldDefinition } from "../types";
 import { FormSelectContent } from "./form-select-content";
+import { FieldHelp, type FieldFrameProps, fieldA11y } from "./field-a11y";
 import { OptionCombobox } from "./option-combobox";
 
 interface SelectFieldProps<TFieldValues extends Record<string, unknown>> {
-  field: SelectFieldDefinition<TFieldValues>;
+  field: SelectFieldDefinition<TFieldValues> & FieldFrameProps;
   fieldApi: FormFieldApi<string | number | boolean | null>;
 }
 
@@ -61,17 +57,24 @@ export function SelectField<TFieldValues extends Record<string, unknown>>({
 
   const selected = options.find((option) => Object.is(option.value, value));
   const label = field.labelKey ? t(field.labelKey) : field.label;
+  const invalid = errorMessages.length > 0;
+  const a11y = fieldA11y(field, controlId, invalid);
   return (
-    <Field data-invalid={!fieldApi.state.meta.isValid}>
+    <Field data-invalid={invalid}>
       <FieldLabel htmlFor={controlId}>{label}</FieldLabel>
+      <FieldHelp id={a11y.descriptionId}>
+        {field.descriptionKey ? t(field.descriptionKey) : field.description}
+      </FieldHelp>
       {/* A long list is searched rather than drawn whole. */}
       {field.searchOptions ||
       field.searchable ||
       options.length > LONG_OPTION_LIST ? (
         <OptionCombobox
+          describedBy={a11y.control["aria-describedby"]}
           disabled={field.disabled === true}
           id={controlId}
-          invalid={!fieldApi.state.meta.isValid}
+          invalid={invalid}
+          required={field.required}
           label={label}
           multiple={false}
           onBlur={fieldApi.handleBlur}
@@ -106,6 +109,8 @@ export function SelectField<TFieldValues extends Record<string, unknown>>({
           value={selectValue}
         >
           <SelectTrigger
+            {...a11y.control}
+            aria-invalid={invalid || undefined}
             aria-label={field.labelKey ? t(field.labelKey) : field.label}
             id={controlId}
             onBlur={fieldApi.handleBlur}
@@ -135,12 +140,10 @@ export function SelectField<TFieldValues extends Record<string, unknown>>({
           </FormSelectContent>
         </Select>
       )}
-      {field.description != null && (
-        <FieldDescription>
-          {field.descriptionKey ? t(field.descriptionKey) : field.description}
-        </FieldDescription>
-      )}
-      <FieldError errors={errorMessages.map((message) => ({ message }))} />
+      <FieldError
+        errors={errorMessages.map((message) => ({ message }))}
+        id={a11y.errorId}
+      />
     </Field>
   );
 }

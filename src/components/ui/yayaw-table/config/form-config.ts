@@ -1,4 +1,5 @@
 import type { FormBlock } from "../components/forms/types";
+import type { FormExperienceOptions } from "../utils/form-experience";
 import type { RecordPresentationConfig } from "../utils/record-presentation";
 
 /**
@@ -29,7 +30,7 @@ export interface CatalogueFormLayoutConfig {
 /**
  * Form configuration for a data table
  */
-export interface TableFormConfig {
+export interface TableFormConfig extends FormExperienceOptions {
   /** Legacy per-form fallback. Prefer TableConfig.presentation. */
   presentation?: RecordPresentationConfig;
   width?: string;

@@ -109,6 +109,8 @@ export interface FormRule {
   id: string;
   when: ConditionGroup;
   then: FormRuleEffect;
+  /** Shown under the fields it acts on while it matches ("Required for exports"). */
+  hint?: string;
 }
 
 /** What the engine needs to know about a question or field. */
@@ -838,7 +840,9 @@ function sanitizeRule(
     id = `${id}-${index + 1}`;
   }
   ids.add(id);
-  return { id, when, then };
+  return typeof item.hint === "string" && item.hint.trim()
+    ? { id, when, then, hint: item.hint.trim() }
+    : { id, when, then };
 }
 
 /**

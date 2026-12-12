@@ -315,6 +315,8 @@ export function withTableFormats<T extends ColumnValueFormat>(
  * Column definition for a data table
  */
 export interface ColumnDefinition {
+  /** Title of the form section generated forms put this column's field in. */
+  group?: string;
   /** Application filter control; writes the same state as saved views and reset. */
   /** Operators supported by this column's server contract; omitted offers every operator for its type. */
   filterOperators?: string[];

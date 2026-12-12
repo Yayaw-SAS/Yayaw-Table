@@ -106,6 +106,8 @@ for (const file of [
   "layers.ts",
   "layers.css",
   "field-kit.ts",
+  "form-experience.ts",
+  "form-experience.css",
 ]) {
   await copyFile(
     new URL(`../src/components/ui/yayaw-table/utils/${file}`, import.meta.url),

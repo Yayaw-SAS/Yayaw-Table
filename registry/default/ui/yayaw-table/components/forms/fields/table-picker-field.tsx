@@ -167,10 +167,16 @@ export function TablePickerField<
   context,
   field,
   fieldApi,
+  onRowsSeen,
+  hideLegend = false,
 }: {
   context: FormConfigContext<TFieldValues>;
   field: TablePickerFieldDefinition<TFieldValues>;
   fieldApi: FormFieldApi<unknown>;
+  /** Rows the nested table loaded, so a linked-records field can name its chips. */
+  onRowsSeen?: (rows: PickerRow[]) => void;
+  /** Inside the Browse panel, the panel's title names the field. */
+  hideLegend?: boolean;
 }) {
   const picker = field.tablePicker;
   const disabled = field.disabled === true;
@@ -219,20 +225,37 @@ export function TablePickerField<
       : picker.actions;
   const tableActions = useMemo<TableActions | undefined>(() => {
     if (resolvedActions) {
+      const list = resolvedActions.list;
       return {
         aggregate: resolvedActions.aggregate,
-        list: resolvedActions.list,
+        list: list
+          ? async (params) => {
+              const result = await list(params);
+              const rows = (result as { data?: unknown } | undefined)?.data;
+              if (Array.isArray(rows)) {
+                onRowsSeen?.(rows as PickerRow[]);
+              }
+              return result;
+            }
+          : undefined,
         views: resolvedActions.views,
-      };
+      } as TableActions;
     }
     if (!picker.data) {
       return undefined;
     }
     return {
-      list: async (params) =>
-        queryTablePickerRows({ config: nestedConfig, params, rows: localRows }),
+      list: (params) => {
+        const result = queryTablePickerRows({
+          config: nestedConfig,
+          params,
+          rows: localRows,
+        });
+        onRowsSeen?.(result.data);
+        return Promise.resolve(result);
+      },
     };
-  }, [localRows, nestedConfig, picker.data, resolvedActions]);
+  }, [localRows, nestedConfig, picker.data, resolvedActions, onRowsSeen]);
   const currentValues = useMemo(
     () => selectedFieldValues(fieldApi.state.value, picker.multiple !== false),
     [fieldApi.state.value, picker.multiple]
@@ -312,8 +335,10 @@ export function TablePickerField<
 
   return (
     <fieldset className="min-w-0 space-y-2" disabled={disabled}>
-      <legend className="font-medium text-sm">{field.label}</legend>
-      {field.description ? (
+      <legend className={hideLegend ? "sr-only" : "font-medium text-sm"}>
+        {field.label}
+      </legend>
+      {field.description && !hideLegend ? (
         <p className="text-muted-foreground text-sm">{field.description}</p>
       ) : null}
       <div

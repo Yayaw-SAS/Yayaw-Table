@@ -56,6 +56,7 @@ it("selects local rows through the declarative React table picker", async () => 
             { id: "product-2", name: "Beta" },
           ],
           tableType: "products",
+          display: "table",
         },
         type: "tablePicker",
       },
