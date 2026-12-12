@@ -19,6 +19,8 @@ const props = defineProps<{
   describedBy?: string;
   placeholder?: string;
   inputClass?: string;
+  /** Accessible name of the input when no `<label for>` names it. */
+  label?: string;
 }>();
 const emit = defineEmits<{
   /** A valid value (a number, a time, `null`). */
@@ -88,6 +90,8 @@ defineExpose({ focus: () => input.value?.focus(), input });
       :required="required"
       :aria-invalid="invalid ? true : undefined"
       :aria-describedby="describedBy"
+      :aria-label="label"
+      :aria-required="required ? true : undefined"
       @focus="onFocus"
       @input="onInput"
       @blur="onBlur"

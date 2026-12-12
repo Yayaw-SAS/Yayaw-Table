@@ -24,6 +24,9 @@ import TagButton from "./TagButton.vue";
 import InitialsAvatar from "../controls/InitialsAvatar.vue";
 import ImageCell from "./ImageCell.vue";
 import { resolveRecordCell } from "../../record-cell";
+import FieldTypeInlinePanel from "../../field-kit/types/FieldTypeInlinePanel.vue";
+import FieldTypeValue from "../../field-kit/types/FieldTypeValue.vue";
+import { type FieldKitEditorId, fieldKitEditor } from "../../field-types/registry";
 import RecordCellFrame from "./RecordCellFrame.vue";
 import TableTooltip from "../toolbar/TableTooltip.vue";
 import { avatarInitials, avatarNameOf, avatarStack, resolveAvatarConfig } from "../../initials-avatar";
@@ -208,6 +211,28 @@ const editor = computed<InlineEditEditor>(() => resolveDataTypeEditor({
   hasOptions: options.value.length > 0,
   withTime: props.column.withTime === true || formField.value?.withTime === true,
 }));
+// Field types (money, ranges, files…) and rich choices edit in the kit's panel;
+// images keep their link editor.
+const kitEditor = computed<FieldKitEditorId | undefined>(() => {
+  if (tagColumn.value || optionSearch.value) return undefined;
+  const explicit = inlineConfig.value.editor;
+  const kit = fieldKitEditor({
+    type: explicit && explicit !== "auto" ? explicit : (formField.value?.type ?? dynamicType.value),
+    typeOptions: formField.value?.typeOptions ?? props.column.typeOptions,
+    options: options.value,
+  });
+  return kit === "image" ? undefined : kit;
+});
+const kitMultiple = computed(() => (formField.value?.type ?? dynamicType.value) === "multiSelect");
+// The value of a field type in the cell (images keep their cell).
+const displayKit = computed<FieldKitEditorId | undefined>(() => {
+  const kit = fieldKitEditor({
+    type: dynamicType.value,
+    typeOptions: props.column.typeOptions,
+    options: props.column.options,
+  });
+  return kit === "image" || kit === "inferUrl" ? undefined : kit;
+});
 // Date and time editors show and read wall-clock times in the column's zone.
 const editorTimeZone = computed(() => props.column.timeZone ?? formField.value?.timeZone);
 // Numbers and dates are typed in the column's format, in the table's
@@ -397,7 +422,8 @@ const save = async (close = true): Promise<void> => {
 watch(draft, () => {
   clearScheduledSave();
   // A place is saved with Done, Enter or when focus leaves its editor.
-  if (!editing.value || !dirty.value || editor.value === "location") return;
+  // Field types are saved with Done, Enter or a click outside their panel.
+  if (!editing.value || !dirty.value || editor.value === "location" || kitEditor.value) return;
   const delay = Math.max(0, debounceMs.value);
   currentTime.value = Date.now();
   scheduledAt.value = currentTime.value + delay;
@@ -581,6 +607,32 @@ const tagChip = (value: unknown) => {
         @commit="save()"
         @cancel="cancel"
       />
+      <FieldTypeInlinePanel
+        v-else-if="kitEditor"
+        :editor="kitEditor"
+        :value="draft"
+        :label="formField?.label ?? column.header"
+        :options="formField?.typeOptions ?? column.typeOptions"
+        :choices="options"
+        :multiple="kitMultiple"
+        :row="row"
+        :error="error"
+        :pending="pending"
+        :locale="context.locale"
+        :translations="context.translations.value as Record<string, unknown>"
+        @change="draft = $event; error = undefined"
+        @commit="save()"
+        @cancel="cancel"
+      >
+        <FieldTypeValue
+          :editor="kitEditor"
+          :value="value"
+          :options="formField?.typeOptions ?? column.typeOptions"
+          :row="row"
+          :choices="options"
+          :locale="context.locale"
+        />
+      </FieldTypeInlinePanel>
       <button
         v-else-if="editor === 'boolean' && effectiveColumn.displayVariant === 'switch'"
         ref="editorElement"
@@ -686,7 +738,7 @@ const tagChip = (value: unknown) => {
         autofocus
         @blur="save()"
       />
-      <span v-if="error" class="yayaw-inline-error" role="alert">{{
+      <span v-if="error && !kitEditor" class="yayaw-inline-error" role="alert">{{
         error
       }}</span>
       <button
@@ -728,6 +780,16 @@ const tagChip = (value: unknown) => {
     <code v-else-if="effectiveColumn.type === 'code'" class="yayaw-code">{{
       displayCellValue(value, effectiveColumn, context.locale, props.row)
     }}</code>
+    <FieldTypeValue
+      v-else-if="displayKit"
+      :editor="displayKit"
+      :value="value"
+      :options="column.typeOptions"
+      :row="row"
+      :choices="column.options"
+      :locale="context.locale"
+      :translations="context.translations.value as Record<string, unknown>"
+    />
     <ImageCell
       v-else-if="imageUrl"
       :src="imageUrl"

@@ -38,6 +38,8 @@ import CollectionField from "./CollectionField.vue";
 import TablePickerField from "./TablePickerField.vue";
 import LocationEditor from "../location/LocationEditor.vue";
 import TagPicker from "../tags/TagPicker.vue";
+import FieldTypeEditor from "../../field-kit/types/FieldTypeEditor.vue";
+import { fieldKitEditor } from "../../field-types/registry";
 import type {
   FormFieldContext,
   FormFieldDefinition,
@@ -291,6 +293,24 @@ const fieldSpec = useFieldEditor(fieldColumn, () => ({
   max: props.field.max,
   step: props.field.step,
 }));
+// Field types (money, ranges, files, rich text, ordered choices…): the kit's editor.
+const kitEditor = computed(() =>
+  remoteCombobox.value || tagColumn.value
+    ? undefined
+    : fieldKitEditor({
+        type: props.field.type,
+        typeOptions: props.field.typeOptions,
+        options: props.field.options,
+      })
+);
+const setOtherField = (name: string, value: unknown): void => {
+  if (disabled.value) return;
+  if (props.context.setFieldValue) {
+    props.context.setFieldValue(name, value);
+  } else {
+    emit("fieldChange", name, value);
+  }
+};
 const hintId = `${fieldId}-hint`;
 const kitDescribedBy = computed(() =>
   [describedBy.value, fieldSpec.value.hint ? hintId : undefined]
@@ -388,6 +408,27 @@ watch(valueType, (next, previous) => {
     <VNodeRenderer
       v-else-if="field.type === 'custom' && customNode"
       :node="customNode"
+    />
+    <FieldTypeEditor
+      v-else-if="kitEditor"
+      :id="fieldId"
+      :editor="kitEditor"
+      :value="modelValue"
+      :options="field.typeOptions"
+      :surface="context.bulkEdit ? 'bulk' : 'form'"
+      :label="field.label"
+      :described-by="describedBy"
+      :invalid="Boolean(errorMessage)"
+      :required="required"
+      :disabled="disabled"
+      :row="context.row"
+      :values="context.values"
+      :set-field-value="setOtherField"
+      :choices="allOptions"
+      :multiple="field.type === 'multiSelect'"
+      :locale="locale"
+      :translations="context.translations as Record<string, unknown> | undefined"
+      @change="update"
     />
     <textarea
       v-else-if="effectiveType === 'textarea'"
