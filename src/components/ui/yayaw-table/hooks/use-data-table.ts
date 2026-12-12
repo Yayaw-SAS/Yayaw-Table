@@ -4,6 +4,7 @@
  */
 "use client";
 
+import { isFieldType } from "../utils/field-types/registry";
 import { useQueryClient } from "@tanstack/react-query";
 import type * as React from "react";
 import { createElement, useCallback, useMemo } from "react";
@@ -881,6 +882,7 @@ export function useDataTable<TData extends Record<string, unknown>>(
         ...(["select", "multiSelect", "tag", "dynamicType", "custom"].includes(
           colDef.type
         ) ||
+        (isFieldType(colDef.type) && colDef.type !== "image") ||
         colDef.cellRenderer ||
         isRecordCellColumn(colDef)
           ? {

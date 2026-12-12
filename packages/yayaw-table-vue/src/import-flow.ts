@@ -170,6 +170,7 @@ export type ImportLabelKey =
   | "error_invalid_email"
   | "error_invalid_json"
   | "error_invalid_location"
+  | "error_invalid_value"
   | "error_duplicate_key"
   | "error_unknown";
 
@@ -261,6 +262,7 @@ const ENGLISH_LABELS: Record<ImportLabelKey, string> = {
   error_invalid_email: "not an email address",
   error_invalid_json: "not valid JSON",
   error_invalid_location: "not a place (lat, lng) or an address found",
+  error_invalid_value: "not a valid value",
   error_duplicate_key: "already in an earlier row",
   error_unknown: "could not be saved",
 };
@@ -355,6 +357,7 @@ const FRENCH_LABELS: Record<ImportLabelKey, string> = {
   error_invalid_email: "n’est pas une adresse e-mail",
   error_invalid_json: "n’est pas du JSON valide",
   error_invalid_location: "n’est ni un lieu (lat, lng) ni une adresse trouvée",
+  error_invalid_value: "n’est pas une valeur valide",
   error_duplicate_key: "figure déjà dans une ligne précédente",
   error_unknown: "n’a pas pu être enregistrée",
 };

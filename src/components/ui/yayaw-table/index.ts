@@ -359,6 +359,172 @@ export {
   useFieldEditor,
   useFieldLabel,
 } from "./components/field-kit/use-field-editor";
+
+// Field types: one declaration per type (money, ranges, files, rich text…).
+export {
+  colorCss,
+  colorName,
+  colorSwatches,
+  dateRangeParts,
+  exportFieldTypeValue,
+  FIELD_TYPE_IDS,
+  type FieldKitDefinitionLike,
+  fieldKitEditor,
+  type FieldKitEditorId,
+  type FieldTypeChoice,
+  type FieldTypeContext,
+  fieldTypeDefinition,
+  type FieldTypeDefinition,
+  fieldTypeFilter,
+  type FieldTypeFilter,
+  fieldTypeFilterValue,
+  fieldTypeFormCheck,
+  type FieldTypeFormFieldLike,
+  type FieldTypeId,
+  type FieldTypeImportResult,
+  fieldTypeIsEmpty,
+  type FieldTypeOptions,
+  fieldTypeText,
+  filterScalar,
+  formatDayRange,
+  formatMoney,
+  formatZonedDateTime,
+  hasRichOptions,
+  imageUrlOf,
+  importFieldTypeValue,
+  isFieldType,
+  measureParts,
+  measureStoresUnit,
+  moneyParts,
+  moneyStoresCurrency,
+  normalizeHexColor,
+  parseMoneyText,
+  parseTypedNumber,
+  priceOrPercentParts,
+  rangeParts,
+  safeFileUrl,
+  THEME_COLOR_SWATCHES,
+  typeChoices,
+  unitLabel,
+  type UrlInferAction,
+  validateFieldType,
+  zonedDateTimeParts,
+} from "./utils/field-types/registry";
+export {
+  fieldTypeLabel,
+  type FieldTypeLabelFn,
+  type FieldTypeLabelKey,
+  fieldTypeLabels,
+  isFieldTypeLabelKey,
+} from "./utils/field-types/labels";
+export {
+  fileAccepted,
+  type FileLibraryLoader,
+  fileNameOf,
+  fileProblem,
+  type FileUploadAction,
+  type FileValue,
+  fileValues,
+  flagEmoji,
+  formatFileSize,
+  insertAtCursor,
+  isImageFile,
+  KEY_VALUE_KINDS,
+  keyValueCoerce,
+  keyValueEntries,
+  type KeyValueEntry,
+  keyValueKind,
+  type KeyValueKind,
+  keyValueRecord,
+  makePrimary,
+  moveItem,
+  newKeyValueEntry,
+  parsePastedList,
+  type PastedItemCheck,
+  pastedItemValid,
+  type PastedListOptions,
+  type PastedListResult,
+  renderTemplate,
+  richOptionParts,
+  type RichOptionParts,
+  type TemplatePart,
+  templateToken,
+  type TemplateVariable,
+  templateVariablesIn,
+  unknownTemplateVariables,
+} from "./utils/field-types/collections";
+export {
+  decodeEntities,
+  escapeHtml,
+  markdownToRichText,
+  type RichTextFormat,
+  richTextHtml,
+  richTextPlain,
+  richTextToMarkdown,
+  richTextValue,
+  safeLinkHref,
+  sanitizeRichText,
+} from "./utils/field-types/rich-text";
+export {
+  formatOffset,
+  isTimeZone,
+  resolveZonedTime,
+  searchTimeZones,
+  timeZoneIds,
+  timeZoneLabel,
+  zonedParts,
+  type ZonedTimeResolution,
+  zoneOffsetMinutes,
+} from "./utils/field-types/zoned-time";
+export {
+  FieldTypeEditor,
+  type FieldTypeEditorProps,
+} from "./components/field-kit/types/field-type-editor";
+export {
+  FieldTypeValue,
+} from "./components/field-kit/types/field-type-value";
+export {
+  FieldTypeField,
+  formFieldKitEditor,
+} from "./components/field-kit/types/field-type-field";
+export {
+  FieldTypeInlineCell,
+} from "./components/field-kit/types/field-type-inline-cell";
+export {
+  ChoicesEditor,
+  InferUrlEditor,
+  type RichChoice,
+  RichOptionLabel,
+} from "./components/field-kit/types/choice-editors";
+export {
+  FileEditor,
+  ImagePreview,
+} from "./components/field-kit/types/file-editors";
+export {
+  DateRangeEditor,
+  TimeZoneEditor,
+  TimeZonePicker,
+  ZonedDateTimeEditor,
+} from "./components/field-kit/types/date-editors";
+export {
+  MeasureEditor,
+  MoneyEditor,
+  PriceOrPercentEditor,
+  RangeEditor,
+  TimeEditor,
+} from "./components/field-kit/types/number-editors";
+export {
+  ColorEditor,
+  KeyValueEditor,
+  PastedListEditor,
+  RichTextEditor,
+  TemplateTextEditor,
+} from "./components/field-kit/types/text-editors";
+export {
+  type FieldTypeEditorBaseProps,
+  useFieldTypeLabel,
+  usePartSpec,
+} from "./components/field-kit/types/use-field-type";
 // Location columns and the Map mode: shared helpers a host can use on its server.
 export {
   boundsContain,

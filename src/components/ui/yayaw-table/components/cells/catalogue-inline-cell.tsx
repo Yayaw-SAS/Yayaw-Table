@@ -6,6 +6,9 @@ import type {
   InlineEditColumnRuntimeConfig,
   InlineEditCommitResult,
 } from "../../hooks/use-inline-edit-runtime";
+import { fieldKitEditor } from "../../utils/field-types/registry";
+import type { RichChoice } from "../field-kit/types/choice-editors";
+import { FieldTypeInlineCell } from "../field-kit/types/field-type-inline-cell";
 import {
   canEditInlineFormField,
   validateInlineFormValue,
@@ -36,6 +39,40 @@ export function CatalogueInlineCell<TData extends Record<string, unknown>>({
   );
   if (!canEditInlineFormField(config, field, context)) {
     return displayValue;
+  }
+  // Field types (money, ranges, files…) and rich choices edit in the kit's panel;
+  // images keep their link editor.
+  const explicit = inlineConfig.editor !== "auto" ? inlineConfig.editor : undefined;
+  const kitOptions = Array.isArray(field?.options)
+    ? field.options
+    : inlineConfig.options;
+  const kitEditor = fieldKitEditor({
+    type: explicit ?? field?.type ?? inlineConfig.columnType,
+    typeOptions: field?.typeOptions ?? inlineConfig.typeOptions,
+    options: kitOptions,
+  });
+  if (kitEditor && kitEditor !== "image" && !field?.searchOptions) {
+    return (
+      <FieldTypeInlineCell
+        choices={kitOptions as RichChoice[]}
+        displayValue={displayValue}
+        editor={kitEditor}
+        label={field?.label ?? String(cell.column.columnDef.header ?? cell.column.id)}
+        multiple={(field?.type ?? inlineConfig.columnType) === "multiSelect"}
+        onCommit={async (value) => {
+          const result = await validateInlineFormValue(
+            config,
+            inlineConfig.formField,
+            value,
+            context
+          );
+          return result.success ? await onCommit(result.committedValue) : result;
+        }}
+        options={field?.typeOptions ?? inlineConfig.typeOptions}
+        row={cell.row.original}
+        value={cell.getValue()}
+      />
+    );
   }
   const { searchOptions, resolveOptions, createOption } = field ?? {};
   const optionSearch: InlineOptionSearch | undefined =

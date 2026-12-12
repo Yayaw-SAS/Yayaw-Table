@@ -14,6 +14,7 @@ import {
   translationLookup,
 } from "../../utils/field-kit";
 import { translateFormBlocks } from "../../utils/form-layout";
+import { fieldTypeFormCheck } from "../../utils/field-types/registry";
 import {
   dataTypeValueError,
   parseJsonFormValue,
@@ -384,6 +385,17 @@ const validateScalar = (
   value: unknown,
   context: FormConfigContext
 ): string | undefined => {
+  // Field types (money, ranges, files…) check their own values.
+  const kit = fieldTypeFormCheck(field, value, {
+    locale: context.locale,
+    translate: translationLookup(context.translations),
+    row: context.values,
+    required: fieldIsRequired(field, context),
+    requiredMessage: validationMessage("form.required", field, context),
+  });
+  if (kit.handled) {
+    return kit.error;
+  }
   if (fieldIsRequired(field, context) && missing(value)) {
     return validationMessage("form.required", field, context);
   }

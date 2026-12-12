@@ -1,5 +1,7 @@
 "use client";
 
+import type { FieldTypeOptions } from "../utils/field-types/registry";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AnyFieldDefinition } from "../components/forms/types";
 import type {
@@ -66,6 +68,8 @@ export interface InlineEditColumnRuntimeConfig {
   timeZone?: string;
   /** The column's number or date format: numbers and dates are typed in it. */
   format?: ColumnValueFormat;
+  /** The column's field type options (money, ranges, files…). */
+  typeOptions?: FieldTypeOptions;
 }
 
 interface InlineEditColumnLike {
@@ -83,6 +87,7 @@ interface InlineEditColumnLike {
   dateDisplayPreset?: ColumnValueFormat["dateDisplayPreset"];
   hour12?: boolean;
   valueFormat?: ColumnValueFormat["valueFormat"];
+  typeOptions?: FieldTypeOptions;
 }
 
 /** The format fields of a column, kept for its inline editor. */
@@ -250,6 +255,7 @@ export function resolveInlineEditColumnConfig(
     ...(column.withTime ? { withTime: true } : {}),
     ...(column.timeZone ? { timeZone: column.timeZone } : {}),
     ...(format ? { format } : {}),
+    ...(column.typeOptions ? { typeOptions: column.typeOptions } : {}),
   };
 }
 
