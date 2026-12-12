@@ -107,10 +107,9 @@ test("row actions ask for a confirmation or a parameter first", async ({
   await expect(studio).toContainText("450");
 
   const workspace = row(page, "Workspace Pro");
-  // Focus went back to the previous row's menu button (its tooltip shows):
-  // the keyboard path opens the next row's menu.
-  await workspace.getByRole("button", { name: ROW_ACTIONS }).focus();
-  await page.keyboard.press("Enter");
+  // Focus went back to the previous row's menu button without opening its
+  // tooltip, so the next row's menu takes a plain click.
+  await workspace.getByRole("button", { name: ROW_ACTIONS }).click();
   await page.getByRole("menuitem", { name: "Move to draft" }).click();
   await expect(dialog).toContainText("It leaves the catalogue");
   await dialog.getByRole("button", { name: "Move to draft" }).click();

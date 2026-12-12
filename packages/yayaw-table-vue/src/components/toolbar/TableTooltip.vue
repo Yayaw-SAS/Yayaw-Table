@@ -7,6 +7,8 @@ const layerTarget = useLayerTarget();
 defineOptions({ inheritAttrs: false });
 defineProps<{ label?: string; delayDuration?: number; disableHoverableContent?: boolean }>();
 // Expose the actual trigger to preserve composed menu anchors and events.
+// Only keyboard focus opens the tooltip: a focus returned by a closing dialog
+// or menu leaves it closed, so it never covers the rows around its trigger.
 const { forwardRef } = useForwardExpose();
 </script>
 
@@ -15,6 +17,7 @@ const { forwardRef } = useForwardExpose();
     :delay-duration="delayDuration ?? 0"
     :disable-hoverable-content="disableHoverableContent"
     :skip-delay-duration="disableHoverableContent ? 0 : undefined"
+    ignore-non-keyboard-focus
   >
     <TooltipRoot :disabled="!label">
       <TooltipTrigger :ref="forwardRef" data-slot="tooltip-trigger" as-child v-bind="$attrs"><slot /></TooltipTrigger>
