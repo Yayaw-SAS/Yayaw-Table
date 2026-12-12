@@ -236,6 +236,7 @@ export function useFormSession<TFieldValues extends FieldValues>({
     saveMode: autoMode ? experience.saveMode : "explicit",
     status: uncertain ? "uncertain" : status,
     changes: changed.length,
+    requireChanges: experience.requireChanges,
     platform: typeof navigator === "undefined" ? undefined : navigator.platform,
   });
 

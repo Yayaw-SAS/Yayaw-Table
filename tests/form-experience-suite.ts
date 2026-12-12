@@ -28,6 +28,7 @@ export type FormExperienceApi = Pick<
   | "fieldErrorVisible"
   | "fieldGridSpan"
   | "fieldIsReadOnly"
+  | "fieldValueChanged"
   | "firstErrorField"
   | "foldText"
   | "followUpActive"
@@ -43,9 +44,11 @@ export type FormExperienceApi = Pick<
   | "inactiveFollowUpNames"
   | "inferFieldInput"
   | "keyboardInset"
+  | "layoutFormSections"
   | "loadFormDraft"
   | "moveCollectionItem"
   | "normalizeFieldErrors"
+  | "prepareExperienceFields"
   | "presetOptions"
   | "remoteSearchHint"
   | "requiredMarkers"
@@ -279,8 +282,13 @@ export function formExperienceSuite(test: Test, api: FormExperienceApi): void {
       mode: "edit",
       changes: 0,
       platform: "Win32",
+      requireChanges: true,
     });
     assert.equal(edit.primaryDisabled, true);
+    assert.equal(
+      api.formFooterState({ mode: "edit", changes: 0 }).primaryDisabled,
+      false
+    );
     assert.equal(edit.shortcut, "Ctrl+↵");
     const changed = api.formFooterState({ mode: "edit", changes: 2 });
     assert.equal(changed.status, "formUx.statusChanged");
@@ -692,5 +700,61 @@ export function formExperienceSuite(test: Test, api: FormExperienceApi): void {
     assert.equal(resolved.confirmDiscard, true);
     assert.equal(resolved.validateOn, "touched");
     assert.equal(resolved.autoSaveDelay, api.DEFAULT_AUTO_SAVE_DELAY);
+  });
+
+  test("prepared fields add follow-ups, input hints and presets", () => {
+    const fields = api.prepareExperienceFields(
+      [
+        { name: "email", type: "text" },
+        {
+          name: "country",
+          type: "select",
+          optionsPreset: "countries" as const,
+        },
+        {
+          name: "status",
+          type: "select",
+          followUp: {
+            when: "refused",
+            field: { name: "reason", type: "textarea" },
+          },
+        },
+      ],
+      { status: "refused" },
+      "fr"
+    );
+    assert.deepEqual(
+      fields.map((field) => field.name),
+      ["email", "country", "status", "reason"]
+    );
+    assert.equal(fields[0]?.autocomplete, "email");
+    assert.ok(Array.isArray(fields[1]?.options));
+  });
+
+  test("changed values ignore empty differences", () => {
+    assert.equal(api.fieldValueChanged("", null), false);
+    assert.equal(api.fieldValueChanged(undefined, ""), false);
+    assert.equal(api.fieldValueChanged("a", "b"), true);
+    assert.equal(api.fieldValueChanged([1], [1]), false);
+  });
+
+  test("sections keep declared ones, add the rest and follow-ups", () => {
+    const sections = api.layoutFormSections(
+      [
+        { name: "a" },
+        { name: "b" },
+        { name: "b2", followUpOf: "b" },
+        { name: "c" },
+      ],
+      [{ id: "main", title: "Main", fields: ["a", "b", "gone"] }],
+      "Other"
+    );
+    assert.deepEqual(
+      sections.map((section) => [section.id, section.fields]),
+      [
+        ["main", ["a", "b", "b2"]],
+        ["__ungrouped", ["c"]],
+      ]
+    );
   });
 }

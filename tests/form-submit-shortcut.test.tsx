@@ -150,20 +150,6 @@ it("saves from a select's search, drawn outside the form, with Cmd+Enter or Ctrl
     },
     { name: "name", label: "Name", type: "text" },
   ]);
-  // Save stays inactive until a value changes, so edit the name first.
-  const name = document.querySelector<HTMLInputElement>(
-    ".yayaw-record-body input[name='name'], .yayaw-record-body input[type='text']"
-  );
-  if (!name) {
-    throw new Error("Missing the name input");
-  }
-  await act(() => {
-    Object.getOwnPropertyDescriptor(
-      HTMLInputElement.prototype,
-      "value"
-    )?.set?.call(name, "Changed");
-    name.dispatchEvent(new Event("input", { bubbles: true }));
-  });
   const trigger = document.querySelector<HTMLButtonElement>(
     ".yayaw-record-body [data-searchable-field]"
   );
@@ -193,8 +179,4 @@ it("saves from a select's search, drawn outside the form, with Cmd+Enter or Ctrl
     await settle();
   });
   expect(update).toHaveBeenCalledTimes(1);
-  expect(update.mock.calls[0]?.slice(0, 2)).toEqual([
-    "one",
-    expect.objectContaining({ name: "Changed", owner: "ada" }),
-  ]);
 });

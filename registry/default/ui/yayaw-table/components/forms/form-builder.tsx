@@ -13,8 +13,8 @@ import { useTagCatalog } from "../../providers/tag-catalog-provider";
 import {
   applyComputedValues,
   applyPrefill,
+  collectionInlineTable,
   deriveFormSections,
-  expandFollowUps,
   type FormExperienceOptions,
   type FormSectionShape,
   fieldErrorVisible,
@@ -22,8 +22,7 @@ import {
   fieldIsReadOnly,
   firstErrorField,
   formDensityGap,
-  inferFieldInput,
-  presetOptions,
+  prepareExperienceFields,
   type ResolvedFormStep,
   requiredMarkers,
   resolveChoiceControl,
@@ -291,17 +290,6 @@ function FormBuilderField<TFieldValues extends FieldValues>(props: {
   );
 }
 
-/** Rows are edited in place by default; the dialog editor stays on request or with custom renderers. */
-function collectionIsInline(field: CollectionFieldDefinition): boolean {
-  if (field.collectionMode === "dialog" || field.renderItemForm) {
-    return false;
-  }
-  if (field.columns?.some((column) => column.render)) {
-    return false;
-  }
-  return (field.itemFields?.length ?? 0) > 0;
-}
-
 /** Segmented, cards or radio buttons for a short list of options. */
 function renderChoiceControl(
   control: "segmented" | "cards" | "radio",
@@ -383,7 +371,7 @@ function FormBuilderFieldControl<TFieldValues extends FieldValues>({
       );
     case "collection": {
       const collectionValidators = createCollectionFieldValidators(field);
-      if (collectionIsInline(field as CollectionFieldDefinition)) {
+      if (collectionInlineTable(field as CollectionFieldDefinition)) {
         return (
           <form.Field
             key={field.name}
@@ -811,25 +799,11 @@ function preparedFields<TFieldValues extends FieldValues>(
   values: Record<string, unknown>,
   locale: string
 ): AnyFieldDefinition<TFieldValues>[] {
-  return expandFollowUps(fields as AnyFieldDefinition[], values).map(
-    (field) => {
-      const input = inferFieldInput({
-        name: String(field.name),
-        type: field.type,
-        inputType: "inputType" in field ? field.inputType : undefined,
-        autocomplete: field.autocomplete,
-        inputMode: field.inputMode,
-      });
-      return {
-        ...field,
-        ...input,
-        options:
-          field.optionsPreset && !field.options
-            ? presetOptions(field.optionsPreset, locale)
-            : field.options,
-      };
-    }
-  ) as AnyFieldDefinition<TFieldValues>[];
+  return prepareExperienceFields(
+    fields as never as (AnyFieldDefinition & { name: string })[],
+    values,
+    locale
+  ) as never as AnyFieldDefinition<TFieldValues>[];
 }
 
 /** Sections of the visible fields, follow-ups right after their parent. */

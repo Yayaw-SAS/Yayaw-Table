@@ -531,3 +531,9 @@
     --fx-body-padding: 1rem;
   }
 }
+.yayaw-fx-choice {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}

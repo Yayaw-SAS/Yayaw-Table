@@ -322,6 +322,71 @@ export const YayawTablePlugin: Plugin = {
 export default YayawTablePlugin;
 
 export type { TableActivityRecord } from "./activity-shortcuts";
+export type { RecordFormResult } from "./components/forms/RecordForm.vue";
+export { default as RecordForm } from "./components/forms/RecordForm.vue";
+export {
+  createPanelKey,
+  type FieldCreateBinding,
+  useFieldCreate,
+  useStackedCreate,
+} from "./composables/use-field-create";
+export {
+  type FormSession,
+  useFormSession,
+} from "./composables/use-form-session";
+export { formUxLocaleKey, useFormUx } from "./composables/use-form-ux";
+// Record form experience (forms redesign).
+export {
+  applyCollectionTemplate,
+  applyComputedValues,
+  applyPrefill,
+  type CollectionTemplate,
+  type CollectionTotal,
+  classifySaveOutcome,
+  collectionDuplicates,
+  collectionInlineTable,
+  collectionTotals,
+  createAutoSave,
+  createPermission,
+  createPrefill,
+  DEFAULT_AUTO_SAVE_DELAY,
+  dateShortcuts,
+  deriveFormSections,
+  expandFollowUps,
+  type FieldCreateConfig,
+  type FieldCreateOption,
+  type FieldFollowUp,
+  FORM_GRID_COLUMNS,
+  type FormChoiceControl,
+  type FormDensity,
+  type FormExperienceOptions,
+  type FormFieldExperience,
+  type FormFieldWidth,
+  type FormRequiredMarker,
+  type FormSaveMode,
+  type FormSaveOutcome,
+  type FormSaveStatus,
+  type FormSectionNav as FormSectionNavMode,
+  type FormStepDefinition,
+  type FormUxLabelKey,
+  type FormValidateOn,
+  fieldGridSpan,
+  fieldValueChanged,
+  formErrorSummary,
+  formFooterState,
+  formUxLabel,
+  layoutFormSections,
+  normalizeFieldErrors,
+  prepareExperienceFields,
+  presetOptions,
+  requiredMarkers,
+  resolveChoiceControl,
+  resolveFormExperience,
+  resolveFormSteps,
+  resolveSectionNav,
+  similarOptions,
+  splitSeparateSaves,
+} from "./form-experience";
 export type {
   TableGalleryMediaConfig,
   TableGalleryPreviewSize,

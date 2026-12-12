@@ -16,7 +16,6 @@ import {
   cloneFormValue,
   formSubmissionValues,
   initialFormValues,
-  resolveFormSections,
   translateFormConfig,
   validateForm,
   withFormRules,
@@ -37,6 +36,38 @@ import FormActivityTabs from "./FormActivityTabs.vue";
 import { bulkEditorMessages } from "../../bulk-editor";
 import { type FieldLabelKey, fieldLabel, translationLookup } from "../../field-kit";
 import { detailActivity, detailLabels, type DetailField, type DetailType } from "../../record-details";
+import {
+  applyComputedValues,
+  applyPrefill,
+  classifySaveOutcome,
+  fieldGridSpan,
+  fieldValueChanged,
+  firstErrorField,
+  formDensityGap,
+  formDraftKey,
+  layoutFormSections,
+  normalizeFieldErrors,
+  prepareExperienceFields,
+  requiredMarkers,
+  resolveFormSteps,
+  resolveSectionNav,
+  ruleHints,
+  sectionErrorCount,
+  sectionStartsOpen,
+  splitSeparateSaves,
+} from "../../form-experience";
+import { formConditions, fieldIsRequired } from "../../form-runtime";
+import { useFormSession } from "../../composables/use-form-session";
+import { useFormUx } from "../../composables/use-form-ux";
+import FormSessionBanners from "./FormSessionBanners.vue";
+import FormSessionFooter from "./FormSessionFooter.vue";
+import FormErrorSummary from "./FormErrorSummary.vue";
+import FormSectionNav from "./FormSectionNav.vue";
+import FormFieldFrame from "./FormFieldFrame.vue";
+import RecordForm from "./RecordForm.vue";
+import { useStackedCreate } from "../../composables/use-field-create";
+import { ChevronDown } from "lucide-vue-next";
+import "../../form-experience.css";
 
 const props = defineProps<{ embedded?: boolean }>();
 const emit = defineEmits<{ busy: [busy: boolean] }>();
@@ -82,8 +113,12 @@ const formType = computed(
     context.tableType ??
     context.config.id
 );
-const generatedFields = (): FormFieldDefinition[] =>
-  generateDataTypeFields(context.config.columns.definitions, { ...context.form.value.row, ...values.value }, context.form.value.bulk?.rows) as FormFieldDefinition[];
+const generatedFields = (): FormFieldDefinition[] => {
+  const fields = generateDataTypeFields(context.config.columns.definitions, { ...context.form.value.row, ...values.value }, context.form.value.bulk?.rows) as FormFieldDefinition[];
+  // A column's group titles the section of its field.
+  const groups = new Map(context.config.columns.definitions.map((column) => [column.id, column.group]));
+  return fields.map((field) => (field.section || !groups.get(field.name) ? field : { ...field, section: groups.get(field.name) }));
+};
 const setFieldValue = (name: string, value: unknown): void => {
   if (submitting.value || loading.value) return;
   values.value = { ...values.value, [name]: value };
@@ -139,7 +174,6 @@ const ruledContext = computed<FormFieldContext>(() =>
     ? bulkRuleContext(config.value, formContext.value)
     : withFormRules(config.value, formContext.value)
 );
-const sections = computed(() => resolveFormSections(config.value));
 // Bulk editing owns a flat list of explicitly added properties.
 const blocks = computed(() => !isBulk.value && config.value.blocks
   ? resolveFormBlocks(config.value.blocks, config.value.fields.map(field => field.name))
@@ -166,7 +200,8 @@ const reverted = async (): Promise<void> => {
   context.form.value = { ...selected, row: { ...(fresh ?? selected.row) } };
 };
 const fieldFor = (name: string): FormFieldDefinition =>
-  config.value.fields.find((field) => field.name === name)!;
+  (shownFields.value.find((field) => field.name === name) ??
+    config.value.fields.find((field) => field.name === name))!;
 const submissionConfig = (): FormConfig =>
   isBulk.value ? bulkFormConfig(config.value, ruledContext.value) : config.value;
 const bulkConfig = computed(() => bulkFormConfig(config.value, ruledContext.value));
@@ -205,9 +240,14 @@ const bulkCanSave = (fields: FormFieldDefinition[]): boolean => {
       return Boolean(latest && bulkFieldEditable(latest, ruledContext.value));
     });
 };
-const close = (): void => {
+const closeNow = (): void => {
   if (!submitting.value)
     context.form.value = { ...context.form.value, open: false };
+};
+// Escape, the close button and outside clicks keep unsaved changes behind the discard guard.
+const close = (): void => {
+  if (isBulk.value) closeNow();
+  else session.requestClose();
 };
 const touchField = async (name: string): Promise<void> => {
   touched.value[name] = true;
@@ -231,6 +271,204 @@ const touchField = async (name: string): Promise<void> => {
         cause instanceof Error ? cause.message : String(cause);
   }
 };
+// The record form's experience (not bulk editing): session, sections, steps, markers and Revert.
+const { ux } = useFormUx();
+const submitted = ref(false);
+const prefilled = ref<Record<string, string>>({});
+const formRoot = ref<HTMLElement>();
+const summary = ref<{ focus: () => void }>();
+const shownFields = computed<FormFieldDefinition[]>(() =>
+  isBulk.value
+    ? config.value.fields
+    : (prepareExperienceFields(config.value.fields, values.value, context.locale) as FormFieldDefinition[])
+);
+const sectionShapes = computed(() =>
+  layoutFormSections(
+    shownFields.value.map((field) => ({
+      name: field.name,
+      section: field.section,
+      followUpOf: (field as { followUpOf?: string }).followUpOf,
+    })),
+    config.value.sections,
+    ux.value("formUx.other")
+  )
+);
+const stepList = computed(() =>
+  resolveFormSteps(
+    config.value.steps,
+    config.value.fields.map((field) => field.name),
+    sectionShapes.value
+  )
+);
+const sessionMode = computed(() => (context.form.value.mode === "create" ? "create" : "edit"));
+const session = useFormSession({
+  options: () => config.value,
+  tableOptions: () => context.config.form,
+  mode: () => sessionMode.value,
+  values,
+  initial,
+  names: () => config.value.fields.map((field) => field.name),
+  draftKey: () =>
+    formDraftKey({
+      tableId: context.config.id,
+      formType: formType.value,
+      mode: context.form.value.mode === "create" ? "create" : "update",
+      rowId: context.form.value.row ? context.getRowId(context.form.value.row) : undefined,
+    }),
+  active: () => context.form.value.open && !isBulk.value,
+  busy: () => submitting.value,
+  close: closeNow,
+  savePatch: () => {
+    const update = context.actions.value?.update;
+    const row = context.form.value.row;
+    if (!(update && row)) return undefined;
+    return async (patch: TableRecord) => {
+      const split = splitSeparateSaves(patch, config.value.fields, new Set(Object.keys(patch)));
+      await saveSeparately(split.separate, row);
+      if (!Object.keys(split.main).length) return { success: true };
+      const result = await update(context.getRowId(row), split.main, { row: { ...row } });
+      if (result?.success) context.refresh().catch(() => undefined);
+      return result;
+    };
+  },
+  validate: async (current) => (await validateForm(config.value, cloneFormValue(current), ruledContext.value)).errors,
+  steps: () => stepList.value,
+  showErrors: (next) => {
+    errors.value = { ...errors.value, ...next };
+    for (const path of Object.keys(next)) touched.value[path.split(".")[0] ?? path] = true;
+  },
+  restore: (next) => {
+    values.value = { ...values.value, ...next };
+  },
+});
+// A field's "+ Create" in `form` mode stacks a record form above this one.
+const stacked = useStackedCreate({
+  context: () => ruledContext.value,
+  getFormConfig: context.getFormConfig as never,
+  title: (text) => ux.value("formUx.createTitle", { label: text }),
+});
+/** Sub-objects saved apart (`field.saveSeparately`), one after the other. */
+const saveSeparately = async (
+  entries: { field: FormFieldDefinition; value: unknown }[],
+  row: TableRecord
+): Promise<void> => {
+  for (const entry of entries) {
+    await entry.field.saveSeparately?.(entry.value, { ...formContext.value, row }, new AbortController().signal);
+  }
+};
+const currentStep = computed(() => stepList.value[Math.min(session.step.value, stepList.value.length - 1)]);
+const visibleSections = computed(() => {
+  const step = currentStep.value;
+  const allowed = step
+    ? new Set(step.fields.flatMap((name) => {
+        const followUp = shownFields.value.find((field) => (field as { followUpOf?: string }).followUpOf === name);
+        return followUp ? [name, followUp.name] : [name];
+      }))
+    : undefined;
+  return sectionShapes.value
+    .map((section) => ({
+      ...section,
+      domId: `${formId}-section-${section.id}`,
+      fields: allowed ? section.fields.filter((name) => allowed.has(name)) : section.fields,
+    }))
+    .filter((section) => section.fields.length > 0);
+});
+const formId = `yayaw-form-${Math.random().toString(36).slice(2, 10)}`;
+const navMode = computed(() => resolveSectionNav(session.experience.value.sectionNav, visibleSections.value.length));
+const activeSection = ref<string>();
+const openSections = ref<Record<string, boolean>>({});
+const visibleErrors = computed(() => (submitted.value ? errors.value : {}));
+const requiredSet = computed(
+  () => new Set(shownFields.value.filter((field) => fieldIsRequired(field, ruledContext.value)).map((field) => field.name))
+);
+const markers = computed(() =>
+  requiredMarkers(
+    shownFields.value.map((field) => field.name),
+    requiredSet.value,
+    session.experience.value.requiredMarker
+  )
+);
+const hints = computed(() => {
+  const conditions = formConditions(ruledContext.value);
+  return ruleHints(
+    (ruledContext.value.formRules?.rules ?? []) as never,
+    (conditions as { matched?: Set<string> } | undefined)?.matched ?? new Set<string>()
+  );
+});
+const computedValues = computed(() => applyComputedValues(shownFields.value, values.value, ruledContext.value));
+const sectionOpen = (section: (typeof visibleSections.value)[number], index: number): boolean =>
+  openSections.value[section.id] ??
+  sectionStartsOpen(section, { index, errors: visibleErrors.value, required: requiredSet.value });
+const toggleSection = (section: (typeof visibleSections.value)[number], index: number): void => {
+  openSections.value = { ...openSections.value, [section.id]: !sectionOpen(section, index) };
+};
+const shownSection = computed(() =>
+  navMode.value === "tabs" ? (activeSection.value ?? visibleSections.value[0]?.id) : undefined
+);
+const selectSection = async (id: string): Promise<void> => {
+  activeSection.value = id;
+  openSections.value = { ...openSections.value, [id]: true };
+  if (navMode.value === "tabs") return;
+  await nextTick();
+  const domId = visibleSections.value.find((section) => section.id === id)?.domId;
+  document.getElementById(domId ?? "")?.scrollIntoView?.({ block: "start" });
+};
+const fieldChanged = (field: FormFieldDefinition): boolean =>
+  !session.autoMode.value &&
+  context.form.value.mode !== "create" &&
+  !field.readOnly &&
+  !field.compute &&
+  fieldValueChanged(values.value[field.name], initial.value[field.name]);
+const revert = (name: string): void => setFieldValue(name, cloneFormValue(initial.value[name]));
+/** Focus a field (from the error summary or after a failed save), opening its section. */
+const focusField = async (name: string): Promise<void> => {
+  const section = visibleSections.value.find((candidate) => candidate.fields.includes(name));
+  if (section) {
+    openSections.value = { ...openSections.value, [section.id]: true };
+    activeSection.value = section.id;
+  }
+  await nextTick();
+  const cell = formRoot.value?.querySelector<HTMLElement>(`[data-field-name="${CSS.escape(name)}"]`);
+  cell?.scrollIntoView?.({ block: "center" });
+  cell?.querySelector<HTMLElement>('input:not([type="hidden"]), textarea, select, [role="combobox"], button')?.focus();
+};
+const revealErrors = async (): Promise<void> => {
+  submitted.value = true;
+  const first = firstErrorField(errors.value, shownFields.value.map((field) => field.name));
+  if (first) await focusField(first);
+  else if (errors.value.form) {
+    await nextTick();
+    summary.value?.focus();
+  }
+};
+// A choice can prefill other fields (`field.afterChange`), never over what the person typed.
+let prefillRequest: AbortController | undefined;
+watch(
+  () => config.value.fields.filter((field) => field.afterChange).map((field) => values.value[field.name]),
+  async (next, previous) => {
+    if (isBulk.value || loading.value || !previous) return;
+    const changedField = config.value.fields
+      .filter((field) => field.afterChange)
+      .find((_field, index) => JSON.stringify(next[index]) !== JSON.stringify(previous[index]));
+    if (!changedField?.afterChange) return;
+    prefillRequest?.abort();
+    const request = new AbortController();
+    prefillRequest = request;
+    const typed = new Set(Object.keys(touched.value).filter((name) => touched.value[name] && name !== changedField.name));
+    try {
+      const patch = await changedField.afterChange(values.value[changedField.name], ruledContext.value, request.signal);
+      if (request.signal.aborted || !patch) return;
+      const result = applyPrefill(values.value, patch, { touched: typed, overwrite: changedField.afterChangeOverwrite });
+      values.value = result.values as TableRecord;
+      prefilled.value = {
+        ...prefilled.value,
+        ...Object.fromEntries(result.filled.map((name) => [name, changedField.label])),
+      };
+    } catch {
+      // A failed prefill leaves the fields as they are.
+    }
+  }
+);
 const initialize = async (): Promise<void> => {
   initializer?.abort();
   const controller = new AbortController();
@@ -241,7 +479,7 @@ const initialize = async (): Promise<void> => {
   applied.value = [];
   loadError.value = undefined;
   const selected = context.form.value;
-  values.value = initialFormValues(config.value, selected.row ?? selected.initial);
+  values.value = initialFormValues(config.value, selected.row ?? selected.initial, formContext.value);
   initial.value = cloneFormValue(values.value);
   loading.value = !selected.bulk && Boolean(config.value.loadInitialValues);
   try {
@@ -262,7 +500,12 @@ const initialize = async (): Promise<void> => {
     if (!controller.signal.aborted)
       loadError.value = cause instanceof Error ? cause.message : String(cause);
   } finally {
-    if (!controller.signal.aborted) loading.value = false;
+    if (!controller.signal.aborted) {
+      loading.value = false;
+      submitted.value = false;
+      prefilled.value = {};
+      if (!selected.bulk) session.start();
+    }
   }
 };
 watch(
@@ -289,6 +532,14 @@ const submitShortcut = (event: KeyboardEvent): void => {
 
 const submit = async (): Promise<void> => {
   if (submitting.value || loading.value || loadError.value) return;
+  if (!isBulk.value) {
+    // A wizard moves on until its last step; an unchanged or locked form does not save.
+    if (!session.lastStep.value) {
+      await session.nextStep();
+      return;
+    }
+    if (session.footer.value.primaryDisabled || session.uncertain.value !== undefined || session.autoMode.value) return;
+  }
   submitting.value = true;
   validationVersion += 1;
   const selected = context.form.value;
@@ -319,7 +570,10 @@ const submit = async (): Promise<void> => {
     );
     if (context.form.value !== selected) return;
     errors.value = validated.errors;
-    if (Object.keys(validated.errors).length) return;
+    if (Object.keys(validated.errors).length) {
+      if (!selected.bulk) await revealErrors();
+      return;
+    }
     const prepared = formSubmissionValues(
       currentConfig,
       validated.values,
@@ -337,16 +591,20 @@ const submit = async (): Promise<void> => {
       );
       return;
     }
+    // Sub-objects saved apart leave the record's payload and are saved by their own handler.
+    const split = selected.bulk
+      ? { main: payload, separate: [] }
+      : splitSeparateSaves(payload, currentConfig.fields, new Set(session.changed.value.length ? session.changed.value : Object.keys(payload)));
     const result = selected.bulk
       ? await context.actions.value?.bulkUpdate?.(
           [...selected.bulk.ids],
           payload
         )
       : selected.mode === "create"
-      ? await context.actions.value?.create?.(payload)
+      ? await context.actions.value?.create?.(split.main)
       : await context.actions.value?.update?.(
           context.getRowId(selected.row ?? {}),
-          payload,
+          split.main,
           { row: { ...selected.row } }
         );
     if (context.form.value !== selected) return;
@@ -362,12 +620,35 @@ const submit = async (): Promise<void> => {
       );
       bulk.ids = progress.remaining;
     }
+    if (!selected.bulk && (result as { uncertain?: boolean } | undefined)?.uncertain) {
+      // The answer was lost: lock the form instead of letting it send again.
+      session.setUncertain(result?.error ?? "");
+      return;
+    }
     if (!result?.success) {
       errors.value = {
-        ...result?.fieldErrors,
+        ...normalizeFieldErrors(result?.fieldErrors),
         form: result?.error ?? "The form could not be saved",
       };
       if (completed.length) await context.refresh();
+      if (!selected.bulk) await revealErrors();
+      return;
+    }
+    if (!selected.bulk) {
+      const savedRow = { ...selected.row, ...(result.data && typeof result.data === "object" ? result.data : {}) } as TableRecord;
+      await saveSeparately(split.separate as { field: FormFieldDefinition; value: unknown }[], savedRow);
+      session.clearDraft();
+    }
+    if (!selected.bulk && selected.mode === "create" && session.createAnother.value) {
+      // Create another: the form stays open, empty, for the next record.
+      context.status.value = { type: "success", message: label("rowCreated", "Row created") };
+      values.value = initialFormValues(config.value, selected.initial, formContext.value);
+      initial.value = cloneFormValue(values.value);
+      errors.value = {};
+      touched.value = {};
+      submitted.value = false;
+      session.step.value = 0;
+      await context.refresh();
       return;
     }
     context.form.value = { ...selected, open: false };
@@ -381,7 +662,10 @@ const submit = async (): Promise<void> => {
     };
     await context.refresh();
   } catch (cause) {
-    if (context.form.value === selected)
+    const outcome = classifySaveOutcome({ error: cause });
+    if (context.form.value === selected && !selected.bulk && outcome.kind === "uncertain")
+      session.setUncertain(outcome.error);
+    else if (context.form.value === selected)
       errors.value.form =
         cause instanceof Error ? cause.message : String(cause);
     else if (!context.form.value.open)
@@ -402,6 +686,8 @@ const validate = async (): Promise<boolean> => {
     if (version !== validationVersion) return false;
     errors.value = result.errors;
     touched.value = Object.fromEntries(config.value.fields.map(field => [field.name, true]));
+    // An action that validates shows every error, as a save attempt does.
+    if (!isBulk.value) submitted.value = true;
     return Object.keys(result.errors).length === 0;
   } catch (cause) {
     if (version === validationVersion) errors.value.form = cause instanceof Error ? cause.message : String(cause);
@@ -444,9 +730,17 @@ const blockContext = computed<FormBlockContext>(() => ({
     <form ref="formElement" class="yayaw-form yayaw-record-content" novalidate :class="{ 'yayaw-bulk-form': isBulk }" @submit.prevent="submit" @keydown="submitShortcut">
       <div class="yayaw-record-body">
       <p v-if="loading" role="status">{{ label("loading", "Loading…") }}</p>
-      <p v-if="loadError || errors.form" class="yayaw-error" role="alert">
+      <p v-if="loadError || (isBulk && errors.form)" class="yayaw-error" role="alert">
         {{ loadError ?? errors.form }}
       </p>
+      <FormSessionBanners v-if="!isBulk" :session="session" />
+      <FormErrorSummary
+        v-if="!isBulk && submitted"
+        ref="summary"
+        :errors="visibleErrors"
+        :fields="shownFields.map((field) => ({ name: field.name, label: field.label }))"
+        @select="focusField"
+      />
       <button
         v-if="loadError"
         type="button"
@@ -478,37 +772,95 @@ const blockContext = computed<FormBlockContext>(() => ({
             />
           </template>
         </FormBlocks>
-        <template v-else>
-        <section
-          v-for="section in sections"
-          :key="section.id"
-          class="yayaw-form-section"
+        <div
+          v-else
+          ref="formRoot"
+          class="yayaw-fx-form"
+          :data-density="session.experience.value.density"
+          :style="{ '--form-gap': formDensityGap(session.experience.value.density) }"
         >
-          <header v-if="section.title || section.description">
-            <h4 v-if="section.title">{{ section.title }}</h4>
-            <p v-if="section.description">{{ section.description }}</p>
-          </header>
-          <div
-            class="yayaw-form-grid"
-            :style="{ '--columns': section.columns ?? 1 }"
+          <FormSectionNav
+            v-if="navMode !== 'none'"
+            :mode="navMode"
+            :sections="visibleSections"
+            :errors="Object.fromEntries(visibleSections.map((section) => [section.id, sectionErrorCount(section, visibleErrors)]))"
+            :active="activeSection ?? shownSection"
+            @select="selectSection"
+          />
+          <section
+            v-for="(section, index) in visibleSections"
+            :id="section.domId"
+            :key="section.id"
+            class="yayaw-form-section yayaw-fx-section"
+            :hidden="navMode === 'tabs' && section.id !== shownSection"
           >
-            <template v-for="name in section.fields" :key="name">
-              <DynamicField
-                :field="fieldFor(name)"
-                :model-value="values[name]"
-                :context="ruledContext"
-                :error="errors[name]"
-                :errors="errors"
-                :touched="touched[name]"
-                @update:model-value="setFieldValue(name, $event)"
-              />
-            </template>
-          </div>
-        </section>
-        </template>
+            <header v-if="section.title || section.description">
+              <h4 v-if="section.title" class="yayaw-fx-section-title">
+                <button
+                  v-if="section.collapsible"
+                  type="button"
+                  class="yayaw-fx-section-toggle"
+                  :aria-expanded="sectionOpen(section, index)"
+                  :aria-controls="`${section.domId}-content`"
+                  @click="toggleSection(section, index)"
+                >
+                  <ChevronDown :size="16" aria-hidden="true" />
+                  {{ section.title }}
+                  <template v-if="sectionErrorCount(section, visibleErrors)">
+                    <span aria-hidden="true" class="yayaw-fx-badge">{{ sectionErrorCount(section, visibleErrors) }}</span>
+                    <span class="yayaw-sr-only">{{ ux("formUx.sectionErrors", { count: sectionErrorCount(section, visibleErrors) }) }}</span>
+                  </template>
+                </button>
+                <template v-else>{{ section.title }}</template>
+              </h4>
+              <p v-if="section.description" class="yayaw-fx-section-description">{{ section.description }}</p>
+            </header>
+            <div
+              :id="`${section.domId}-content`"
+              class="yayaw-form-grid yayaw-fx-grid"
+              :hidden="!sectionOpen(section, index)"
+            >
+              <FormFieldFrame
+                v-for="name in section.fields"
+                :key="name"
+                :name="name"
+                :label="fieldFor(name).label"
+                :span="fieldGridSpan(fieldFor(name), section.columns)"
+                :marker="markers[name]"
+                :changed="fieldChanged(fieldFor(name))"
+                :hint="hints[name]"
+                :hint-id="`${formId}-${name}-hint`"
+                :note="prefilled[name] ? ux('formUx.prefilled', { label: prefilled[name] }) : undefined"
+                @revert="revert(name)"
+              >
+                <DynamicField
+                  :field="fieldFor(name)"
+                  :model-value="values[name]"
+                  :context="ruledContext"
+                  :error="errors[name]"
+                  :errors="errors"
+                  :touched="touched[name]"
+                  :described-extra="hints[name] ? `${formId}-${name}-hint` : undefined"
+                  :computed-value="computedValues[name]"
+                  @update:model-value="setFieldValue(name, $event)"
+                />
+              </FormFieldFrame>
+            </div>
+          </section>
+        </div>
       </fieldset>
       </div>
-      <footer class="yayaw-record-footer">
+      <FormSessionFooter
+        v-if="!isBulk"
+        :session="session"
+        :mode="sessionMode"
+        :disabled="submitting || loading || Boolean(loadError)"
+        :submit-label="submitting ? kitLabel('form.saving') : config.submitLabel"
+        :cancel-label="config.cancelLabel"
+        :allow-create-another="session.experience.value.createAnother"
+        @submit="submit"
+      />
+      <footer v-else class="yayaw-record-footer">
         <button
           type="button"
           class="yayaw-button yayaw-button-outline"
@@ -527,5 +879,20 @@ const blockContext = computed<FormBlockContext>(() => ({
       </footer>
     </form>
     </FormActivityTabs>
+    <RecordForm
+      v-if="stacked.panel.value"
+      :config="stacked.panel.value.config"
+      mode="create"
+      presentation="drawer"
+      :initial-values="stacked.panel.value.values"
+      :submit="stacked.save"
+      :title="stacked.panel.value.title"
+      :back-label="ux('formUx.backTo', { label: stacked.panel.value.field.label })"
+      :quick-fields="stacked.panel.value.field.create?.quickFields"
+      :context="{ tableId: context.config.id, formType: stacked.panel.value.config.id }"
+      @saved="(data) => stacked.done(data as never)"
+      @cancel="stacked.done()"
+      @back="stacked.done()"
+    />
   </FormDialog>
 </template>

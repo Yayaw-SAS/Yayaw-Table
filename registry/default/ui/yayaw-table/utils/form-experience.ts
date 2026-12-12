@@ -733,7 +733,7 @@ export interface FormFooterState {
   shortcut: string;
   /** The same shortcut for `aria-keyshortcuts`. */
   shortcutAria: string;
-  /** Explicit saving: inactive without a change in edit mode, or while saving or locked. */
+  /** Explicit saving: inactive while saving or locked, and without a change when `requireChanges`. */
   primaryDisabled: boolean;
   /** Automatic and immediate saving have no save button, only Close. */
   showPrimary: boolean;
@@ -745,6 +745,8 @@ export function formFooterState(input: {
   status?: FormSaveStatus;
   changes: number;
   platform?: string;
+  /** Keep Save inactive until a value changes (edit mode). */
+  requireChanges?: boolean;
 }): FormFooterState {
   const saveMode = input.saveMode ?? "explicit";
   const status = input.status ?? "idle";
@@ -760,7 +762,9 @@ export function formFooterState(input: {
     primaryDisabled:
       status === "saving" ||
       status === "uncertain" ||
-      (input.mode === "edit" && input.changes === 0),
+      (input.requireChanges === true &&
+        input.mode === "edit" &&
+        input.changes === 0),
     showPrimary: explicit,
   };
 }
@@ -1783,6 +1787,8 @@ export interface FormExperienceOptions {
   saveMode?: FormSaveMode;
   /** Pause before an automatic save, in ms (default 800). */
   autoSaveDelay?: number;
+  /** Keep Save inactive until a value changes in edit mode (default false). */
+  requireChanges?: boolean;
 }
 
 export const DEFAULT_AUTO_SAVE_DELAY = 800;
@@ -1803,6 +1809,7 @@ export function resolveFormExperience(
     | "createAnother"
     | "saveMode"
     | "autoSaveDelay"
+    | "requireChanges"
   >
 > &
   Pick<FormExperienceOptions, "draft" | "steps"> {
@@ -1818,7 +1825,155 @@ export function resolveFormExperience(
     createAnother: pick("createAnother") ?? false,
     saveMode: pick("saveMode") ?? "explicit",
     autoSaveDelay: pick("autoSaveDelay") ?? DEFAULT_AUTO_SAVE_DELAY,
+    requireChanges: pick("requireChanges") ?? false,
     draft: pick("draft"),
     steps: pick("steps"),
   };
+}
+
+// Prepared fields ------------------------------------------------------------------
+
+interface PreparableField {
+  name: string;
+  type: string;
+  inputType?: string;
+  autocomplete?: string;
+  inputMode?: FormInputMode;
+  optionsPreset?: FormOptionsPreset;
+  options?: unknown;
+}
+
+/**
+ * The fields a form draws: active follow-ups after their field, inferred
+ * `autocomplete` / `inputMode`, and preset option lists (countries, locales).
+ */
+export function prepareExperienceFields<
+  TField extends PreparableField & FollowUpCarrier<TField>,
+>(
+  fields: readonly TField[],
+  values: Readonly<Record<string, unknown>>,
+  locale = "en"
+): (TField & {
+  autocomplete?: string;
+  inputMode?: FormInputMode;
+  options?: unknown;
+})[] {
+  return expandFollowUps(fields, values).map((field) => ({
+    ...field,
+    ...inferFieldInput({
+      name: String(field.name),
+      type: field.type,
+      inputType: field.inputType,
+      autocomplete: field.autocomplete,
+      inputMode: field.inputMode,
+    }),
+    options:
+      field.optionsPreset && !field.options
+        ? presetOptions(field.optionsPreset, locale)
+        : field.options,
+  }));
+}
+
+const blankFormValue = (value: unknown) =>
+  value === "" || value === undefined || value === null;
+
+/** A field differs from its saved value; empty text, null and missing are the same. */
+export function fieldValueChanged(value: unknown, saved: unknown): boolean {
+  if (blankFormValue(value) && blankFormValue(saved)) {
+    return false;
+  }
+  return JSON.stringify(value ?? null) !== JSON.stringify(saved ?? null);
+}
+
+/**
+ * Sections of the visible fields: the declared ones (filtered to the fields
+ * shown), or derived from `field.section`; follow-ups right after their field.
+ */
+export function layoutFormSections(
+  fields: readonly { name: string; section?: string; followUpOf?: string }[],
+  declared: readonly FormSectionShape[] | undefined,
+  otherTitle: string
+): FormSectionShape[] {
+  const followUps = new Map<string, string>();
+  for (const field of fields) {
+    if (field.followUpOf) {
+      followUps.set(field.followUpOf, field.name);
+    }
+  }
+  const base = fields.filter((field) => !field.followUpOf);
+  const names = new Set(base.map((field) => field.name));
+  const shaped = declared?.length
+    ? withRemainingFields(
+        declared.map((section) => ({
+          ...section,
+          fields: section.fields.filter((name) => names.has(name)),
+        })),
+        base.map((field) => field.name),
+        otherTitle
+      )
+    : deriveFormSections(base, undefined, otherTitle);
+  return shaped
+    .map((section) => ({
+      ...section,
+      fields: section.fields.flatMap((name) => {
+        const followUp = followUps.get(name);
+        return followUp ? [name, followUp] : [name];
+      }),
+    }))
+    .filter((section) => section.fields.length > 0);
+}
+
+function withRemainingFields(
+  sections: FormSectionShape[],
+  names: readonly string[],
+  otherTitle: string
+): FormSectionShape[] {
+  const placed = new Set(sections.flatMap((section) => section.fields));
+  const rest = names.filter((name) => !placed.has(name));
+  if (!rest.length) {
+    return sections;
+  }
+  return [
+    ...sections,
+    { id: UNTITLED_SECTION_ID, title: otherTitle, fields: rest },
+  ];
+}
+
+const INLINE_CELL_TYPES = new Set([
+  "text",
+  "number",
+  "select",
+  "checkbox",
+  "switch",
+  "email",
+  "url",
+  "tel",
+]);
+
+/**
+ * A collection is edited in place in a table when it asks for it
+ * (`collectionMode: "inline"`), or declares no summary columns and only
+ * simple item fields; summary columns and custom item forms keep the dialog
+ * editor, and richer item fields keep one form per item.
+ */
+export function collectionInlineTable(field: {
+  collectionMode?: "inline" | "dialog";
+  renderItemForm?: unknown;
+  columns?: readonly unknown[];
+  itemFields?: readonly { type: string }[];
+}): boolean {
+  if (field.collectionMode === "dialog" || field.renderItemForm) {
+    return false;
+  }
+  const items = field.itemFields ?? [];
+  if (!items.length) {
+    return false;
+  }
+  if (field.collectionMode === "inline") {
+    return true;
+  }
+  return (
+    !field.columns?.length &&
+    items.every((item) => INLINE_CELL_TYPES.has(item.type))
+  );
 }

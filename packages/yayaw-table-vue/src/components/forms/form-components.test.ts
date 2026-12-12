@@ -529,6 +529,8 @@ describe("field controls", () => {
             label: "Media",
             type: "tablePicker",
             tablePicker: {
+              // Linked records are the default; this test drives the table itself.
+              display: "table",
               tableType: "media-picker",
               config: pickerConfig,
               data: [
@@ -583,6 +585,7 @@ describe("field controls", () => {
             type: "tablePicker",
             disabled: true,
             tablePicker: {
+              display: "table",
               tableType: "item-picker",
               config: defineTableConfig({
                 id: "item-picker",

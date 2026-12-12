@@ -21,6 +21,9 @@ import { filterMenuText } from "../../filter-menu";
 import { limitOptions, optionControlKey, optionControlValue } from "../../table-contracts";
 import type { SelectOption } from "../../types";
 import { useLayerTarget } from "../../composables/use-layer";
+import { type FieldCreateBinding, useFieldCreate } from "../../composables/use-field-create";
+import { useFormUx } from "../../composables/use-form-ux";
+import { createShortcut, remoteSearchHint } from "../../form-experience";
 
 const layerTarget = useLayerTarget();
 
@@ -46,6 +49,8 @@ const props = defineProps<{
   loading?: boolean;
   loadError?: string;
   retry?: () => unknown;
+  /** Creation from the search (`field.create`), bound by the form. */
+  fieldCreate?: FieldCreateBinding;
 }>();
 const emit = defineEmits<{ "update:modelValue": [value: unknown] }>();
 const anchor = useTemplateRef<HTMLElement>("anchor");
@@ -53,6 +58,8 @@ const { overlayStyle, updateOpen } = useOverlayTheme(anchor);
 const opened = ref(false);
 const searchInput = useTemplateRef<{ $el: unknown }>("searchInput");
 const empty = (value: unknown) => value === undefined || value === null || value === "";
+// Options created or picked among similar ones, kept for their labels.
+const extraOptions = ref<SelectOption[]>([]);
 const selected = computed<unknown[]>(() =>
   (props.multiple && Array.isArray(props.modelValue) ? props.modelValue : [props.modelValue]).filter(
     (value) => !empty(value)
@@ -62,7 +69,7 @@ const {
   query, choices: items, matches, searching, resolving, creating, searchError, resolveError, createError,
   canCreate, createText, createOption, retry: retryRemote,
 } = useRemoteOptionSearch({
-  options: () => props.options,
+  options: () => [...props.options, ...extraOptions.value],
   selected: () => selected.value,
   search: () => props.search,
   enabled: () => !props.disabled,
@@ -70,6 +77,69 @@ const {
 });
 const translate = useTableTranslation();
 const CREATE_KEY = "__yayaw-create-option__";
+const CREATE_FROM_SEARCH = "__yayaw-create-from-search__";
+const SIMILAR_PREFIX = "__yayaw-similar__:";
+const { ux } = useFormUx();
+const fieldCreate = useFieldCreate({
+  binding: () => props.fieldCreate,
+  text: () => query.value.trim(),
+  known: () => items.value,
+  open: () => opened.value,
+});
+const creatingFromSearch = ref(false);
+const createFailure = ref<string>();
+const lastCreated = ref<SelectOption>();
+const similarShown = computed(() => {
+  const listed = new Set(shown.value.shown.map((option) => optionControlKey(option.value)));
+  return fieldCreate.allowed.value
+    ? fieldCreate.similar.value.filter((option) => !listed.has(optionControlKey(option.value)))
+    : [];
+});
+const searchHint = computed(() => {
+  const min = props.search?.minLength ?? 0;
+  return min > 1 && query.value.trim().length < min
+    ? remoteSearchHint(min, props.locale, (key, fallback) => translate(key, fallback))
+    : undefined;
+});
+const remember = (option: SelectOption): void => {
+  extraOptions.value = [
+    ...extraOptions.value.filter((item) => !Object.is(item.value, option.value)),
+    option,
+  ];
+};
+const choose = (option: SelectOption): void => {
+  remember(option);
+  emit("update:modelValue", props.multiple
+    ? [...selected.value.filter(value => !Object.is(value, option.value)), option.value]
+    : option.value);
+  query.value = "";
+  if (!props.multiple) onOpen(false);
+};
+const createFromSearch = async (): Promise<void> => {
+  if (!fieldCreate.allowed.value || creatingFromSearch.value) return;
+  creatingFromSearch.value = true;
+  createFailure.value = undefined;
+  try {
+    const option = await fieldCreate.request(new AbortController().signal);
+    if (!option) return;
+    choose(option);
+    lastCreated.value = option;
+  } catch (cause) {
+    createFailure.value = cause instanceof Error ? cause.message : String(cause);
+  } finally {
+    creatingFromSearch.value = false;
+  }
+};
+const undoCreated = async (): Promise<void> => {
+  const option = lastCreated.value;
+  const binding = props.fieldCreate;
+  if (!(option && binding)) return;
+  lastCreated.value = undefined;
+  emit("update:modelValue", props.multiple
+    ? selected.value.filter((value) => !Object.is(value, option.value))
+    : null);
+  await binding.create.onUndo?.(option, binding.context);
+};
 const createLabel = computed(() => translate("inline.create_option", String(createTranslations(props.locale)["inline.create_option"])).replace("{label}", createText.value));
 const pending = computed(() => props.loading || searching.value || resolving.value || creating.value);
 const optionError = computed(() => props.loadError || searchError.value || resolveError.value || createError.value);
@@ -105,6 +175,20 @@ const update = (value: unknown): void => {
   if (props.disabled) return;
   if (value === CREATE_KEY || (Array.isArray(value) && value.includes(CREATE_KEY))) {
     void chooseCreated();
+    return;
+  }
+  if (value === CREATE_FROM_SEARCH || (Array.isArray(value) && value.includes(CREATE_FROM_SEARCH))) {
+    void createFromSearch();
+    return;
+  }
+  const similarKey = (Array.isArray(value) ? value : [value]).find(
+    (key) => typeof key === "string" && key.startsWith(SIMILAR_PREFIX)
+  ) as string | undefined;
+  if (similarKey) {
+    const option = similarShown.value.find(
+      (item) => optionControlKey(item.value) === similarKey.slice(SIMILAR_PREFIX.length)
+    );
+    if (option) choose(option);
     return;
   }
   if (props.multiple) {
@@ -171,6 +255,14 @@ const onSearchTab = async (event: KeyboardEvent): Promise<void> => {
  */
 const onSearchSubmit = (event: KeyboardEvent): void => {
   if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.isComposing) return;
+  const creates = fieldCreate.allowed.value && createShortcut({
+    key: event.key, metaKey: event.metaKey, ctrlKey: event.ctrlKey, matches: shown.value.shown.length, text: query.value.trim(),
+  });
+  if (creates) {
+    event.preventDefault();
+    void createFromSearch();
+    return;
+  }
   const trigger = document.getElementById(props.id);
   if (!trigger) return;
   event.preventDefault();
@@ -241,7 +333,7 @@ const onSearchSubmit = (event: KeyboardEvent): void => {
               <button type="button" class="yayaw-button yayaw-button-outline" @click="retry">{{ translate("retry", locale.startsWith("fr") ? "Réessayer" : "Retry") }}</button>
             </div>
             <div v-else-if="pending" class="yayaw-inline-empty" role="status">{{ translate("loading", formLabel("loading", locale)) }}</div>
-            <div v-else-if="!shown.shown.length && !canCreate" class="yayaw-inline-empty" role="status">{{ text("noMatchingOption") }}</div>
+            <div v-else-if="!shown.shown.length && !canCreate && !fieldCreate.allowed.value && !fieldCreate.denied.value" class="yayaw-inline-empty" role="status">{{ text("noMatchingOption") }}</div>
             <ComboboxItem
               v-for="option in shown.shown"
               :key="optionControlKey(option.value)"
@@ -254,7 +346,33 @@ const onSearchSubmit = (event: KeyboardEvent): void => {
               {{ option.label }}
               <ComboboxItemIndicator class="yayaw-inline-check"><Check :size="16" aria-hidden="true" /></ComboboxItemIndicator>
             </ComboboxItem>
-            <ComboboxItem v-if="canCreate" :value="CREATE_KEY" :text-value="createLabel" :disabled="creating" class="yayaw-inline-option" @select.prevent="chooseCreated">
+            <template v-if="similarShown.length">
+              <div class="yayaw-fx-similar">{{ ux("formUx.similar") }}</div>
+              <ComboboxItem
+                v-for="option in similarShown"
+                :key="`similar-${optionControlKey(option.value)}`"
+                :value="`${SIMILAR_PREFIX}${optionControlKey(option.value)}`"
+                :text-value="option.label"
+                class="yayaw-inline-option"
+              >
+                <OptionIcon :option="option" />
+                {{ option.label }}
+              </ComboboxItem>
+            </template>
+            <ComboboxItem
+              v-if="fieldCreate.allowed.value"
+              :value="CREATE_FROM_SEARCH"
+              :text-value="ux('formUx.createOption', { label: query.trim() })"
+              :disabled="creatingFromSearch"
+              class="yayaw-inline-option yayaw-fx-create-row"
+              data-create-option=""
+              @select.prevent="createFromSearch"
+            >
+              {{ creatingFromSearch ? translate("loading", formLabel("loading", locale)) : ux("formUx.createOption", { label: query.trim() }) }}
+            </ComboboxItem>
+            <output v-if="fieldCreate.denied.value" class="yayaw-fx-denied">{{ ux("formUx.createDenied") }}</output>
+            <output v-if="searchHint" class="yayaw-fx-similar">{{ searchHint }}</output>
+            <ComboboxItem v-if="canCreate && fieldCreate.permission.value === 'none'" :value="CREATE_KEY" :text-value="createLabel" :disabled="creating" class="yayaw-inline-option" @select.prevent="chooseCreated">
               {{ creating ? translate("loading", formLabel("loading", locale)) : createLabel }}
             </ComboboxItem>
             <p v-if="shown.hidden" class="yayaw-inline-empty" role="status">{{ moreText }}</p>
@@ -272,6 +390,13 @@ const onSearchSubmit = (event: KeyboardEvent): void => {
         <X :size="16" aria-hidden="true" />
       </button>
     </div>
+    <p v-if="createFailure" class="yayaw-field-error" role="alert">{{ createFailure }}</p>
+    <p v-if="lastCreated" class="yayaw-fx-hint" data-created-option="">
+      <output>{{ ux("formUx.created", { label: lastCreated.label }) }}</output>
+      <button v-if="fieldCreate && props.fieldCreate?.create.onUndo" type="button" class="yayaw-fx-revert" @click="undoCreated">
+        {{ ux("formUx.undo") }}
+      </button>
+    </p>
     <ul v-if="multiple && selected.length" class="yayaw-inline-chips yayaw-field-combobox-chips">
       <li v-for="value in selected" :key="optionControlKey(value)" class="yayaw-inline-chip">
         <OptionIcon :option="optionOf(value)" />
