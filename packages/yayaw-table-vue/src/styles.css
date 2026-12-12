@@ -1043,6 +1043,15 @@
   align-items: center;
   gap: 6px;
 }
+/* The read-only lock sits in the header's leading padding: it never widens the column. */
+.yayaw-header-lock {
+  position: absolute;
+  inset-inline-start: -14px;
+  top: 50%;
+  display: inline-flex;
+  color: var(--yayaw-muted-foreground);
+  transform: translateY(-50%);
+}
 .yayaw-column-resize-handle {
   position: absolute;
   z-index: 4;
