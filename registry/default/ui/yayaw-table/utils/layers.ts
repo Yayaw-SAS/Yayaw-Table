@@ -101,6 +101,11 @@ export interface LayerEntry {
   contains?: (node: Node) => boolean;
   /** Give the focus back to the element focused when the layer opened. Default true. */
   restoreFocus?: boolean;
+  /**
+   * Whether the layer is still open. A list closing (its exit animation, the
+   * focus given back) answers false and no longer covers the layers below.
+   */
+  isOpen?: () => boolean;
 }
 
 interface StackedLayer extends LayerEntry {
@@ -137,7 +142,15 @@ const focusedElement = (doc: Document | undefined): HTMLElement | null => {
  */
 export function createLayerStack(doc?: Document): LayerStack {
   const stack: StackedLayer[] = [];
-  const top = () => stack.at(-1);
+  const top = () => {
+    for (let index = stack.length - 1; index >= 0; index -= 1) {
+      const layer = stack[index];
+      if (layer && layer.isOpen?.() !== false) {
+        return layer;
+      }
+    }
+    return;
+  };
   const remove = (id: string) => {
     const index = stack.findIndex((layer) => layer.id === id);
     if (index < 0) {

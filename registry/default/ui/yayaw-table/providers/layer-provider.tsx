@@ -71,9 +71,11 @@ export function useLayerEntry({
   active = true,
   dismiss,
   contains,
+  isOpen,
   kind = "popover",
 }: {
   active?: boolean;
+  isOpen?: () => boolean;
   dismiss?: (reason: LayerDismissReason) => void;
   contains?: (node: Node) => boolean;
   kind?: "popover" | "surface";
@@ -84,6 +86,8 @@ export function useLayerEntry({
   dismissRef.current = dismiss;
   const containsRef = useRef(contains);
   containsRef.current = contains;
+  const isOpenRef = useRef(isOpen);
+  isOpenRef.current = isOpen;
   const managed = Boolean(dismiss);
   useEffect(() => {
     if (!active || typeof document === "undefined") {
@@ -95,6 +99,7 @@ export function useLayerEntry({
       depth: Math.max(depth, 0),
       dismiss: managed ? (reason) => dismissRef.current?.(reason) : undefined,
       contains: (node) => containsRef.current?.(node) ?? false,
+      isOpen: () => isOpenRef.current?.() ?? true,
     });
   }, [active, depth, id, kind, managed]);
   return id;
@@ -151,7 +156,14 @@ export function LayerMarker({
       observer.disconnect();
     };
   }, [node]);
-  useLayerEntry({ active: open, dismiss });
+  useLayerEntry({
+    active: open,
+    dismiss,
+    isOpen: () => {
+      const popup = node?.parentElement;
+      return popup ? popupIsOpen(popup) : true;
+    },
+  });
   return <span data-yayaw-layer-marker="" hidden ref={setNode} />;
 }
 

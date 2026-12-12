@@ -596,6 +596,16 @@ function getHeaderAriaLabel(headerId: string): string | undefined {
   return headerId === "actions" ? "Actions" : undefined;
 }
 
+/** Whether a column edits in place (its runtime inline config is on and not read-only). */
+function columnEditsInline(column: { columnDef: { meta?: unknown } }): boolean {
+  const inline = (
+    column.columnDef.meta as
+      | { inlineEdit?: { enabled?: boolean; readonly?: boolean } }
+      | undefined
+  )?.inlineEdit;
+  return Boolean(inline?.enabled && !inline.readonly);
+}
+
 function renderHeaderContent<TData>(
   header: Header<TData, unknown>,
   table: { getAllColumns: () => unknown[] },
@@ -618,28 +628,33 @@ function renderHeaderContent<TData>(
     />
   );
   // In a table that edits in place, a lock tells which columns do not.
-  const inline = (
-    header.column.columnDef.meta as
-      | { inlineEdit?: { enabled?: boolean; readonly?: boolean } }
-      | undefined
-  )?.inlineEdit;
   const locked =
     readOnlyLabel !== undefined &&
     header.id !== "actions" &&
-    !(inline?.enabled && !inline.readonly);
+    !columnEditsInline(header.column) &&
+    header
+      .getContext()
+      .table.getAllLeafColumns()
+      .some(
+        (column) =>
+          column.id !== "select" &&
+          column.id !== "actions" &&
+          columnEditsInline(column)
+      );
   if (!locked) {
     return content;
   }
   return (
     <div className="flex min-w-0 items-center gap-1" data-inline-locked="">
       <div className="min-w-0 flex-1">{content}</div>
-      <Lock
+      <span
         aria-label={readOnlyLabel}
-        className="size-3 shrink-0 text-muted-foreground"
+        className="inline-flex shrink-0 text-muted-foreground"
         role="img"
+        title={readOnlyLabel}
       >
-        <title>{readOnlyLabel}</title>
-      </Lock>
+        <Lock aria-hidden="true" className="size-3" />
+      </span>
     </div>
   );
 }
