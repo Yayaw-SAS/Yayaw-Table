@@ -5,6 +5,7 @@ import {
   resolveDisplayModes,
 } from "../utils/display-modes";
 import type { RecordPresentationConfig } from "../utils/record-presentation";
+import type { FieldCreateConfig } from "../utils/form-experience";
 import type { FieldChoiceOrder } from "../utils/table-contracts";
 import type { ActionAppearanceConfig } from "../utils/table-contracts";
 /**
@@ -128,6 +129,12 @@ export interface InlineEditColumnConfig {
     label: string,
     context: { row: Record<string, unknown>; signal: AbortSignal }
   ) => InlineEditOption | Promise<InlineEditOption>;
+  /**
+   * Creation from the cell with the same config as a form field's `create`
+   * (`onCreate`, `canCreate`, `prefill`), the row as context. Used when
+   * `onCreateOption` is absent, with or without a server search.
+   */
+  create?: FieldCreateConfig<Record<string, unknown>>;
   /** Multi-select: the first value is the main one; a star on each chip makes it first. */
   primary?: boolean;
 }

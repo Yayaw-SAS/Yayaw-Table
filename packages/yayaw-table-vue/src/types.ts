@@ -134,6 +134,12 @@ export interface InlineEditColumnConfig {
     label: string,
     context: { row: TableRecord; signal: AbortSignal }
   ) => SelectOption | Promise<SelectOption>;
+  /**
+   * Creation from the cell with the same config as a form field's `create`
+   * (`onCreate`, `canCreate`, `prefill`), the row as context. Used when
+   * `onCreateOption` is absent, with or without a server search.
+   */
+  create?: import("./form-experience").FieldCreateConfig<TableRecord>;
   /** Multi-select: the first value is the main one; a star on each chip makes it first. */
   primary?: boolean;
 }
@@ -798,8 +804,11 @@ export interface FormFieldDefinition<TData extends TableRecord = TableRecord>
    * offered (see `bulk-operations.ts`), `{ irreversible: true }` always confirms.
    */
   bulk?: import("./bulk-operations").BulkFieldSetting;
-  /** Values unique per row (codes, e-mails…) are never bulk edited. */
-  unique?: boolean;
+  /**
+   * `true`: values unique per row (codes, e-mails…) are never bulk edited.
+   * On a collection, the item fields that must not repeat.
+   */
+  unique?: boolean | string[];
   /** Shown but never edited, bulk included. */
   readOnly?: boolean;
   name: string;

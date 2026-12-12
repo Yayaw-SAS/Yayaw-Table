@@ -87,6 +87,7 @@ import {
   type InlineEditSurface,
   type InlineLabelKey,
   inlineCellKeyAction,
+  inlineCreateOption,
   inlineEditorIsMultiline,
   inlineEditorKeyAction,
   inlineEditorUsesPanel,
@@ -172,6 +173,8 @@ interface InlineEditableCellProps<TData extends Record<string, unknown>> {
   formFieldDefinition?: AnyFieldDefinition;
   schema?: InlineEditValidationSchema;
   optionSearch?: InlineOptionSearch;
+  /** Creation from the form field's `create` config (catalogue cells). */
+  fieldCreate?: InlineOptionSearch["create"];
   onCommit: (value: unknown) => Promise<InlineEditCommitResult>;
 }
 
@@ -555,6 +558,7 @@ function InlineEditableCellBase<TData extends Record<string, unknown>>({
   formFieldDefinition,
   schema,
   optionSearch,
+  fieldCreate,
   onCommit,
 }: InlineEditableCellProps<TData>) {
   const { t, locale } = useTranslations();
@@ -896,14 +900,22 @@ function InlineEditableCellBase<TData extends Record<string, unknown>>({
     return typed.ok ? typed.value : undefined;
   }, [draftValue, fieldSpec, typesFormattedText]);
 
-  // A column creating options without a server search searches its own options.
+  // Creation from the cell: the column's `onCreateOption`, or the same
+  // `create` config a form field takes (rights, prefill, `onCreate`).
   const onCreateOption = inlineConfig.onCreateOption;
+  const createConfig = inlineConfig.create;
+  const createFromCell = useMemo<InlineOptionSearch["create"]>(() => {
+    if (!(resolvedEditor === "select" || resolvedEditor === "multiSelect")) {
+      return;
+    }
+    if (onCreateOption) {
+      return (text, signal) => onCreateOption(text, { row: rowData, signal });
+    }
+    return inlineCreateOption(createConfig, rowData) ?? fieldCreate;
+  }, [createConfig, fieldCreate, onCreateOption, resolvedEditor, rowData]);
+  // Without a server search, creation searches the column's own options.
   const localCreateSearch = useMemo<InlineOptionSearch | undefined>(() => {
-    if (
-      optionSearch ||
-      !onCreateOption ||
-      !(resolvedEditor === "select" || resolvedEditor === "multiSelect")
-    ) {
+    if (optionSearch || !createFromCell) {
       return;
     }
     return {
@@ -911,12 +923,17 @@ function InlineEditableCellBase<TData extends Record<string, unknown>>({
         resolvedOptions.filter((option) =>
           foldText(option.label).includes(foldText(query))
         ),
-      create: (text, signal) => onCreateOption(text, { row: rowData, signal }),
+      create: createFromCell,
       minLength: 1,
       debounceMs: 0,
     };
-  }, [onCreateOption, optionSearch, resolvedEditor, resolvedOptions, rowData]);
-  const effectiveSearch = optionSearch ?? localCreateSearch;
+  }, [createFromCell, optionSearch, resolvedOptions]);
+  const effectiveSearch = useMemo<InlineOptionSearch | undefined>(() => {
+    if (optionSearch && createFromCell && !optionSearch.create) {
+      return { ...optionSearch, create: createFromCell };
+    }
+    return optionSearch ?? localCreateSearch;
+  }, [createFromCell, localCreateSearch, optionSearch]);
 
   const searchesOptions = isOptionEditor(resolvedEditor, effectiveSearch);
   const [searchQuery, setSearchQuery] = useState("");

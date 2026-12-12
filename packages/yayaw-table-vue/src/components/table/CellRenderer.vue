@@ -33,6 +33,7 @@ import {
   type InlineBatchItem,
   type InlineLabelKey,
   inlineCellKeyAction,
+  inlineCreateOption,
   inlineEditorIsMultiline,
   inlineEditorKeyAction,
   inlineEditorUsesPanel,
@@ -189,15 +190,26 @@ const searchable = computed(() =>
   Boolean(formField.value?.searchOptions) &&
   ["select", "multiSelect"].includes(formField.value!.type)
 );
+// Creation from the cell: the column's `onCreateOption`, its `create` config,
+// or the form field's `create` config (rights, prefill, `onCreate`).
+const createFromCell = computed<InlineOptionSearch["create"]>(() => {
+  if (!["select", "multiSelect"].includes(editor.value)) return undefined;
+  const createColumnOption = inlineConfig.value.onCreateOption;
+  if (createColumnOption) return (label, signal) => createColumnOption(label, { row: props.row, signal });
+  return (
+    inlineCreateOption(inlineConfig.value.create, props.row) ??
+    inlineCreateOption(formField.value?.create, formContext.value)
+  );
+});
 const optionSearch = computed<InlineOptionSearch | undefined>(() => {
   const field = formField.value;
-  const createColumnOption = inlineConfig.value.onCreateOption;
-  // A column creating options without a server search searches its own options.
+  const create = createFromCell.value;
+  // Without a server search, creation searches the column's own options.
   if (!(searchable.value && field?.searchOptions)) {
-    if (!createColumnOption || !["select", "multiSelect"].includes(editor.value)) return undefined;
+    if (!create) return undefined;
     return {
       search: (query) => options.value.filter((option) => foldText(option.label).includes(foldText(query))),
-      create: (label, signal) => createColumnOption(label, { row: props.row, signal }),
+      create,
       minLength: 1,
       debounceMs: 0,
     };
@@ -206,7 +218,7 @@ const optionSearch = computed<InlineOptionSearch | undefined>(() => {
   return {
     search: (query, signal) => searchOptions(query, formContext.value, signal),
     resolve: resolveOptions ? (values, signal) => resolveOptions(values, formContext.value, signal) : undefined,
-    create: createOption ? (label, signal) => createOption(label, formContext.value, signal) : undefined,
+    create: createOption ? (label, signal) => createOption(label, formContext.value, signal) : create,
     minLength: field.searchMinLength ?? 3,
     debounceMs: field.searchDebounceMs ?? 300,
   };

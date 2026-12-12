@@ -50,8 +50,8 @@ export interface BulkOperationField {
   bulk?: BulkFieldSetting;
   /** Legacy switch, same as `bulk: false`. */
   bulkEdit?: boolean;
-  /** Values that must stay unique per row are never bulk edited. */
-  unique?: boolean;
+  /** Values that must stay unique per row (`true`) are never bulk edited. */
+  unique?: boolean | readonly string[];
   readOnly?: boolean;
   /** A relation or choice holding several values. */
   multiple?: boolean;

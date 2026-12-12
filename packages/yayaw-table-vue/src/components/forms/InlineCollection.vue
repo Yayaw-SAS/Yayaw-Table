@@ -191,7 +191,7 @@ const columnOptions = (column: FormFieldDefinition) =>
                 :value="cellText(item[column.name])"
                 @input="update(index, column.name, column.type === 'number' ? numberFrom(($event.target as HTMLInputElement).value) : ($event.target as HTMLInputElement).value)"
               />
-              <p v-if="duplicates.has(index) && field.unique?.includes(column.name)" class="yayaw-fx-error">
+              <p v-if="duplicates.has(index) && Array.isArray(field.unique) && field.unique.includes(column.name)" class="yayaw-fx-error">
                 {{ ux("formUx.duplicate") }}
               </p>
             </td>

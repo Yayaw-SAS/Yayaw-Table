@@ -1471,10 +1471,11 @@ const uniqueKey = (item: Record<string, unknown>, keys: readonly string[]) =>
 /** Indexes of items repeating another's `unique` keys (case and accents ignored). */
 export function collectionDuplicates(
   items: readonly Record<string, unknown>[],
-  keys: readonly string[] | undefined
+  unique: readonly string[] | boolean | undefined
 ): Set<number> {
   const duplicates = new Set<number>();
-  if (!keys?.length) {
+  const keys = Array.isArray(unique) ? unique : [];
+  if (!keys.length) {
     return duplicates;
   }
   const seen = new Map<string, number>();
@@ -1557,7 +1558,7 @@ export function applyCollectionTemplate(
 export function collectionIssues(
   items: readonly Record<string, unknown>[],
   input: {
-    unique?: readonly string[];
+    unique?: readonly string[] | boolean;
     primaryKey?: string;
     duplicateMessage: string;
   }
@@ -1763,8 +1764,11 @@ export interface FormFieldExperience<TContext, TField> {
   dateShortcuts?: boolean;
   /** Collection: totals of item fields in a footer row. */
   totals?: Record<string, CollectionTotal>;
-  /** Collection: item fields that must not repeat. */
-  unique?: string[];
+  /**
+   * `true`: the value is unique per row (never bulk edited). On a
+   * collection, the item fields that must not repeat.
+   */
+  unique?: boolean | string[];
   /** Collection: rows to fill from a template. */
   templates?: CollectionTemplate[];
   /** Collection: boolean item field marking the one primary item. */

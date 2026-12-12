@@ -13,17 +13,17 @@ export type {
   BulkActionVariant,
   CustomBulkActionsInput,
 } from "./components/bulk-actions";
+export {
+  ActionRunDialog,
+  type ActionRunDialogProps,
+  type ActionRunOutcome,
+} from "./components/bulk-actions/action-run-dialog";
 // Inline editing: the panel editor outside a table, its contract and grid helpers.
 export {
   InlineEditField,
   type InlineEditFieldProps,
   type InlineEditFieldSaveResult,
 } from "./components/cells/inline-edit-field";
-export {
-  ActionRunDialog,
-  type ActionRunDialogProps,
-  type ActionRunOutcome,
-} from "./components/bulk-actions/action-run-dialog";
 export type {
   ActionItem,
   ActionItem as RowActionItem,
@@ -379,7 +379,6 @@ export {
   fieldTypeLabels,
   isFieldTypeLabelKey,
 } from "./utils/field-types/labels";
-
 // Field types: one declaration per type (money, ranges, files, rich text…).
 export {
   colorCss,

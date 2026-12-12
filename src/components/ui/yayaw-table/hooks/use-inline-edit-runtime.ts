@@ -84,6 +84,8 @@ export interface InlineEditColumnRuntimeConfig {
   validate?: InlineEditColumnConfig["validate"];
   /** Options created from the editor (`inlineEdit.onCreateOption`). */
   onCreateOption?: InlineEditColumnConfig["onCreateOption"];
+  /** Creation with a form field's config (`inlineEdit.create`). */
+  create?: InlineEditColumnConfig["create"];
   /** Multi-select whose first value is the main one (`inlineEdit.primary`). */
   primary?: boolean;
   /** The column's field type options (money, ranges, files…). */
@@ -280,6 +282,11 @@ export function resolveInlineEditColumnConfig(
     columnType: column.type,
     typeKey: column.typeKey,
     ...inlineExtras(column, format),
+    behavior: resolveInlineEditBehavior(
+      tableInlineConfig,
+      inlineColumnConfig
+    ),
+    ...inlineColumnExtras(column, inlineColumnConfig),
   };
 }
 
@@ -292,11 +299,6 @@ function inlineExtras(
     ...(column.withTime ? { withTime: true } : {}),
     ...(column.timeZone ? { timeZone: column.timeZone } : {}),
     ...(format ? { format } : {}),
-    behavior: resolveInlineEditBehavior(
-      tableInlineConfig,
-      inlineColumnConfig
-    ),
-    ...inlineColumnExtras(column, inlineColumnConfig),
     ...(column.typeOptions ? { typeOptions: column.typeOptions } : {}),
   };
 }
@@ -311,6 +313,7 @@ function inlineColumnExtras(
     component: config.component,
     validate: config.validate,
     onCreateOption: config.onCreateOption,
+    create: config.create,
   };
   const extras = Object.fromEntries(
     Object.entries(given).filter(([, value]) => value !== undefined)

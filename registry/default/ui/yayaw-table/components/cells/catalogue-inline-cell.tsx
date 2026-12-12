@@ -7,6 +7,7 @@ import type {
 } from "../../hooks/use-inline-edit-runtime";
 import type { Cell } from "../../tanstack";
 import { fieldKitEditor } from "../../utils/field-types/registry";
+import { inlineCreateOption } from "../../utils/inline-edit";
 import type { RichChoice } from "../field-kit/types/choice-editors";
 import { FieldTypeInlineCell } from "../field-kit/types/field-type-inline-cell";
 import {
@@ -99,6 +100,7 @@ export function CatalogueInlineCell<TData extends Record<string, unknown>>({
     <InlineEditableCell
       cell={cell}
       displayValue={displayValue}
+      fieldCreate={inlineCreateOption(field?.create, context)}
       formFieldDefinition={field}
       inlineConfig={inlineConfig}
       onCommit={async (value) => {

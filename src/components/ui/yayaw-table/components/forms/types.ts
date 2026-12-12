@@ -167,8 +167,11 @@ export interface BaseFieldDefinition<
    * confirms.
    */
   bulk?: import("../../utils/bulk-operations").BulkFieldSetting;
-  /** Values unique per row (codes, e-mails…) are never bulk edited. */
-  unique?: boolean;
+  /**
+   * `true`: values unique per row (codes, e-mails…) are never bulk edited.
+   * On a collection, the item fields that must not repeat.
+   */
+  unique?: boolean | string[];
   /** Shown but never edited, bulk included. */
   readOnly?: boolean;
   defaultValue?: unknown;

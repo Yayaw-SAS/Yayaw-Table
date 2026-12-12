@@ -6,6 +6,13 @@
  * Vue or DOM dependency: the DOM side lives in `inline-grid.ts`.
  */
 
+import {
+  createPermission,
+  createPrefill,
+  type FieldCreateConfig,
+  type FieldCreateOption,
+} from "./form-experience";
+
 /** Where a cell's editor opens: an anchored panel (default) or in the cell. */
 export type InlineEditSurface = "popover" | "cell";
 /** When editable cells show their outline: on hover and focus, or always. */
@@ -757,4 +764,32 @@ export function inlineBatchHeadline(
     : inlineLabel("inline.batch_many", locale, translate, {
         count: summary.changing,
       });
+}
+
+/**
+ * The cell's "Create “text”" entry from the same `create` config a form field
+ * takes (`field.create`): its rights, prefill and `onCreate`, with the row
+ * (`inlineEdit.create`) or the form context (`field.create`) as context. A
+ * column's own `onCreateOption` wins; a refused or absent creation offers
+ * nothing in the cell.
+ */
+export function inlineCreateOption<TContext>(
+  create: FieldCreateConfig<TContext> | undefined,
+  context: TContext
+):
+  | ((label: string, signal: AbortSignal) => Promise<FieldCreateOption>)
+  | undefined {
+  const onCreate = create?.onCreate;
+  if (
+    !(create && onCreate) ||
+    createPermission(create, context) !== "allowed"
+  ) {
+    return;
+  }
+  return async (label, signal) =>
+    await onCreate(
+      { label: label.trim(), values: createPrefill(create, label, context) },
+      context,
+      signal
+    );
 }

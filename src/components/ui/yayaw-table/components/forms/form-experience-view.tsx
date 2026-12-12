@@ -858,7 +858,7 @@ export function InlineCollectionField({
                       onChange={(value) => update(index, column.name, value)}
                       value={item[column.name]}
                     />
-                    {duplicates.has(index) && field.unique?.includes(column.name) ? (
+                    {duplicates.has(index) && Array.isArray(field.unique) && field.unique.includes(column.name) ? (
                       <p className="yayaw-fx-error">{ux("formUx.duplicate")}</p>
                     ) : null}
                   </td>
