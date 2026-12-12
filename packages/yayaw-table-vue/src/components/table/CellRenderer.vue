@@ -832,7 +832,9 @@ const onKeydown = async (event: KeyboardEvent): Promise<void> => {
     return;
   }
   if (!canEdit.value || event.target !== event.currentTarget) return;
-  const action = inlineCellKeyAction(keyInput(event), customEditor.value ? "custom" : editor.value, {
+  // A field type's panel opens on typing too, with the value as it is.
+  const keyEditor = kitEditor.value ? "text" : editor.value;
+  const action = inlineCellKeyAction(keyInput(event), customEditor.value ? "custom" : keyEditor, {
     fill: behavior.value.fill,
     filling: fillTargets.value.length > 0,
   });
@@ -874,7 +876,7 @@ const onKeydown = async (event: KeyboardEvent): Promise<void> => {
       event.preventDefault();
       const typed = action === "type" ? event.key : "";
       await begin();
-      if (editing.value) draft.value = typed;
+      if (editing.value && !kitEditor.value) draft.value = typed;
       return;
     }
     default:

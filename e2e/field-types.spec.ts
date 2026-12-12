@@ -14,7 +14,7 @@ const MINIMUM_ERROR = /minimum/i;
 const TWO_ITEMS = /2 items/;
 const ONE_DUPLICATE = /1 duplicate/;
 const NAME_LABEL = /^Name( \*)?$/;
-const APPLY = /^Apply/;
+const CHANGE_ROWS = /^Change 2 rows$/;
 const ADD_ITEM = /^(Add item|Ajouter.*)$/;
 
 const savedRows = async (page: Page) =>
@@ -22,19 +22,9 @@ const savedRows = async (page: Page) =>
     (await page.locator("[data-field-types-rows]").textContent()) ?? "[]"
   ) as Record<string, unknown>[];
 
-/** Opens a cell's panel: its edit button (React) or the cell itself (Vue). */
+/** Opens a cell's panel by clicking the cell's value, in both editions. */
 const openCell = async (page: Page, value: Locator) => {
-  await value.hover();
-  const cell = page
-    .locator("td, [role='gridcell']")
-    .filter({ has: value })
-    .first();
-  const edit = cell.locator("[data-field-type-edit]");
-  if (await edit.count()) {
-    await edit.click();
-  } else {
-    await value.click();
-  }
+  await value.click();
   const panel = page.locator("[data-field-type-panel]");
   await expect(panel).toBeVisible();
   return panel;
@@ -91,6 +81,28 @@ test("keeps an inverted range in the panel with its message, Escape keeps the va
   expect((await savedRows(page))[0]?.budget).toEqual({ min: 5000, max: 8000 });
 });
 
+test("opens a field type's panel from the keyboard and returns to its cell", async ({
+  page,
+}) => {
+  await page.goto(PAGE);
+  const trigger = page
+    .locator('[data-field-type-value="money"]')
+    .first()
+    .locator("xpath=ancestor-or-self::*[@data-inline-trigger][1]");
+  await trigger.focus();
+  await page.keyboard.press("F2");
+  const panel = page.locator("[data-field-type-panel]");
+  await expect(panel).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(trigger).toBeFocused();
+  // Typing opens it too, with the value as it is.
+  await page.keyboard.press("5");
+  await expect(panel).toBeVisible();
+  await expect(panel.getByLabel("Fee – Amount")).not.toHaveValue("5");
+  await page.keyboard.press("Escape");
+});
+
 test("creates a record with the new types from the form", async ({ page }) => {
   const dialog = await openCreateForm(page);
   await dialog.getByLabel(NAME_LABEL).fill("Press day");
@@ -108,7 +120,7 @@ test("creates a record with the new types from the form", async ({ page }) => {
   await dialog.locator('[data-add-choice="FR"]').click();
   await dialog.locator('[data-add-choice="JP"]').click();
   await dialog.locator("[data-make-primary]").nth(1).click();
-  await dialog.getByRole("button", { name: "Save" }).click();
+  await dialog.getByRole("button", { name: "Create" }).click();
   await expect(dialog).toBeHidden();
   const created = (await savedRows(page)).find(
     (row) => row.name === "Press day"
@@ -193,7 +205,7 @@ test("pastes rich text without its scripts", async ({ page }) => {
   });
   await expect(editor.locator("strong")).toHaveText("bold");
   await expect(editor.locator("script, img")).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Save" }).click();
+  await dialog.getByRole("button", { name: "Create" }).click();
   await expect(dialog).toBeHidden();
   const brief = String(
     (await savedRows(page)).find((row) => row.name === "Rich")?.brief ?? ""
@@ -210,10 +222,15 @@ test("edits a range on several records at once", async ({ page }) => {
   await page.getByRole("button", { name: BULK_EDIT }).click();
   await page.getByRole("button", { name: "Add a field" }).click();
   await page.locator('[data-bulk-option="budget"]').click();
+  // An added field starts on "Keep": "Replace with" shows its editor.
+  await page
+    .locator('[data-bulk-field="budget"] [data-bulk-op="replace"]')
+    .click();
   const editor = page.locator('[data-field-type="range"]').last();
   await editor.getByLabel("Budget – Minimum").fill("10");
   await editor.getByLabel("Budget – Maximum").fill("20");
-  await page.getByRole("button", { name: APPLY }).click();
+  await page.getByRole("button", { name: "Preview changes" }).click();
+  await page.getByRole("button", { name: CHANGE_ROWS }).click();
   await expect
     .poll(async () => (await savedRows(page)).map((row) => row.budget))
     .toEqual([

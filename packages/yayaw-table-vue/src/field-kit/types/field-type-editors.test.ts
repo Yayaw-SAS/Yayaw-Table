@@ -357,4 +357,50 @@ describe("field types in forms and cells", () => {
     await flushPromises();
     expect(update).toHaveBeenCalledWith("1", { fee: 25 }, expect.anything());
   });
+  it.each([
+    "F2",
+    "7",
+  ])("opens a money cell's panel with %s, keeping the value", async (pressed) => {
+    const row = reactive<TableRecord>({ id: "1", fee: 10 });
+    const column: ColumnDefinition = {
+      id: "fee",
+      header: "Fee",
+      type: "money",
+      typeOptions: { currency: "EUR" },
+    };
+    const context = {
+      config: defineTableConfig({
+        id: "instance",
+        columns: { definitions: [column], mandatory: [], visible: [], order: [] },
+        translations: { namespace: "items", keys: {} },
+        table: { allowInlineEdit: true, inlineEdit: { enabled: true } },
+      }),
+      tableType: "items",
+      locale: "en",
+      actions: computed(() => ({ update: vi.fn(async () => ({ success: true })) })),
+      translations: computed(() => createTranslations("en")),
+      getFormConfig: vi.fn(() => undefined),
+      getRowId: () => "1",
+      refresh: vi.fn(async () => undefined),
+    } as unknown as TableContextValue;
+    const wrapper = mount(CellRenderer, {
+      props: { row, column, value: row.fee },
+      attachTo: document.body,
+      global: {
+        provide: { [tableContextKey as symbol]: context },
+        stubs: {
+          PopperArrow: true,
+          PopperContent: { template: "<div><slot /></div>" },
+        },
+      },
+    });
+    mounted.push(wrapper);
+    await wrapper.trigger("keydown", { key: pressed });
+    await flushPromises();
+    const amount = document.querySelector<HTMLInputElement>(
+      '[data-field-type-panel] input[aria-label="Fee – Amount"]'
+    );
+    expect(amount).not.toBeNull();
+    expect(amount?.value).toContain("10");
+  });
 });

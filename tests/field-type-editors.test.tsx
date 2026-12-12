@@ -388,7 +388,10 @@ it("edits a field type in a cell panel and keeps errors there", async () => {
       value={{ min: 10, max: 20 }}
     />
   );
-  await click(view.querySelector("[data-field-type-edit]"));
+  const trigger = view.querySelector("[data-inline-trigger]");
+  expect(trigger?.textContent).toContain("10 – 20");
+  expect(trigger?.getAttribute("aria-haspopup")).toBe("dialog");
+  await click(trigger);
   const panel = document.querySelector("[data-field-type-panel]");
   expect(panel).not.toBeNull();
   const max = document.querySelector(
@@ -404,4 +407,29 @@ it("edits a field type in a cell panel and keeps errors there", async () => {
   await type(max, "30");
   await click(document.querySelector("[data-field-type-save]"));
   expect(commits).toEqual([{ min: 10, max: 30 }]);
+});
+
+it.each([
+  "F2",
+  "7",
+])("opens a field type's cell panel with %s, keeping the value", async (pressed) => {
+  const view = await render(
+    <FieldTypeInlineCell
+      columnId="budget"
+      displayValue={<span>10 – 20</span>}
+      editor="range"
+      label="Budget"
+      onCommit={() => Promise.resolve({ success: true })}
+      value={{ min: 10, max: 20 }}
+    />
+  );
+  expect(
+    view.querySelector('[data-inline-cell="budget"] [data-inline-trigger]')
+  ).not.toBeNull();
+  await key(view.querySelector("[data-inline-trigger]"), { key: pressed });
+  expect(document.querySelector("[data-field-type-panel]")).not.toBeNull();
+  const max = document.querySelector<HTMLInputElement>(
+    'input[data-range-bound="max"], [data-range-bound="max"] input'
+  );
+  expect(max?.value).toBe("20");
 });
