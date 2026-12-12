@@ -28,6 +28,7 @@ import { TableTooltip } from "../../utils/table-tooltip";
 
 import type { ActionItem } from "../columns/actions-column";
 import { TypedDeleteDialog } from "../details/delete-confirm-dialog";
+import { ActionRunDialog } from "../bulk-actions/action-run-dialog";
 import {
   type CatalogueFormState,
   catalogueFormAtom,
@@ -93,6 +94,8 @@ function ActionsCellBase<TData>({
   const rowData = row.original;
   const [pendingDelete, setPendingDelete] = useState<ActionItem<TData>>();
   const [deleting, setDeleting] = useState(false);
+  // A row action with `confirm` or `params` asks first.
+  const [pendingRun, setPendingRun] = useState<ActionItem<TData>>();
   const detailText = detailLabels(locale);
   const deleteTitle =
     recordTitle?.(rowData) ??
@@ -115,11 +118,17 @@ function ActionsCellBase<TData>({
 
   // Create a mutation for handling actions with automatic invalidation
   const actionMutation = useMutation({
-    mutationFn: async (action: ActionItem<TData>) => {
+    mutationFn: async ({
+      action,
+      params,
+    }: {
+      action: ActionItem<TData>;
+      params?: Record<string, unknown>;
+    }) => {
       if (!action.onClick) {
         throw new Error("Action does not have an onClick handler");
       }
-      return await action.onClick(rowData);
+      return await action.onClick(rowData, params);
     },
     onSuccess: () => {
       // Target ["tableData", tableId] when tableId is set (YaYaw Table contract)
@@ -156,8 +165,11 @@ function ActionsCellBase<TData>({
 
   // Helper function to handle action execution
   const executeAction = useCallback(
-    async (action: ActionItem<TData>): Promise<void> => {
-      await actionMutation.mutateAsync(action);
+    async (
+      action: ActionItem<TData>,
+      params?: Record<string, unknown>
+    ): Promise<void> => {
+      await actionMutation.mutateAsync({ action, params });
     },
     [actionMutation]
   );
@@ -208,6 +220,10 @@ function ActionsCellBase<TData>({
     async (action: ActionItem<TData>) => {
       if (action === confirmedDelete && deleteExpected !== undefined) {
         setPendingDelete(action);
+        return;
+      }
+      if (action.confirm || action.params) {
+        setPendingRun(action);
         return;
       }
       await runAction(action);
@@ -418,6 +434,61 @@ function ActionsCellBase<TData>({
           {destructiveActionsGroup}
         </DropdownMenuContent>
       </DropdownMenu>
+      {pendingRun ? (
+        <ActionRunDialog
+          cancelLabel={
+            typeof pendingRun.confirm === "object"
+              ? pendingRun.confirm.cancelLabel
+              : undefined
+          }
+          confirmLabel={
+            typeof pendingRun.confirm === "object"
+              ? pendingRun.confirm.confirmLabel
+              : undefined
+          }
+          description={
+            typeof pendingRun.confirm === "object"
+              ? pendingRun.confirm.description
+              : undefined
+          }
+          destructive={pendingRun.variant === "destructive"}
+          onOpenChange={(open) => {
+            if (!open) {
+              setPendingRun(undefined);
+            }
+          }}
+          onRun={async (params) => {
+            try {
+              await executeAction(pendingRun, params);
+              toast.success(getSuccessMessage(pendingRun));
+              return;
+            } catch (error) {
+              return {
+                error: error instanceof Error ? error.message : t("common.error"),
+              };
+            }
+          }}
+          open
+          params={
+            pendingRun.params
+              ? {
+                  ...pendingRun.params,
+                  defaultValues:
+                    typeof pendingRun.params.defaultValues === "function"
+                      ? pendingRun.params.defaultValues(rowData)
+                      : pendingRun.params.defaultValues,
+                }
+              : undefined
+          }
+          title={
+            (typeof pendingRun.confirm === "object"
+              ? pendingRun.confirm.title
+              : undefined) ??
+            pendingRun.params?.title ??
+            `${pendingRun.label}?`
+          }
+        />
+      ) : null}
       {deleteExpected === undefined ? null : (
         <TypedDeleteDialog
           appearance={deleteAppearance}

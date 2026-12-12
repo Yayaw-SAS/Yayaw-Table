@@ -408,6 +408,13 @@ export function normalizeBulkActionResult(
     closeMenu,
     message,
     success,
+    // Per-row answers survive normalisation (named refused rows, retry).
+    ...(Array.isArray(result.failedIds)
+      ? { failedIds: result.failedIds as string[] }
+      : {}),
+    ...(Array.isArray(result.results)
+      ? { results: result.results as BulkActionResult["results"] }
+      : {}),
   };
 }
 

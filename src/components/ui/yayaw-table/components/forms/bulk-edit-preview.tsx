@@ -61,9 +61,7 @@ export function BulkEditPreview({
         </p>
       </div>
       {plan.changed === 0 ? (
-        <p className="text-sm" role="status">
-          {words.nothingChanges}
-        </p>
+        <output className="block text-sm">{words.nothingChanges}</output>
       ) : null}
       {visible.length ? (
         <div className="max-h-[min(24rem,50dvh)] overflow-auto rounded-md border">

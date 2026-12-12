@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useTableConfig } from "../../hooks/use-table-config";
 import {
+  type TableActions,
   useFormConfig,
   useTableActions,
   useTranslations,
@@ -90,13 +91,13 @@ const UNDO_DURATION_MS = 10_000;
 const usesEditor = (op: BulkOperationId) =>
   op === "replace" || op === "add" || op === "remove" || op === "append";
 
-type ColumnLike = {
+interface ColumnLike {
   id?: string;
   accessorKey?: unknown;
   bulk?: AnyFieldDefinition["bulk"];
   unique?: boolean;
   options?: unknown;
-};
+}
 
 /** Column-level `bulk` and `unique` reach generated or host fields of the same name. */
 function withColumnBulk(
@@ -193,6 +194,133 @@ function showUndoToast({
     },
     id: `bulk-undo-${plan.rows.map((row) => row.id).join("|")}`,
   });
+}
+
+/** The host's bulk update path: one request, shared patches, or row by row. */
+function bulkAdapterOf(
+  actions:
+    | Pick<TableActions, "bulkUpdate" | "onBulkUpdate" | "update">
+    | undefined
+): BulkUpdateAdapter | undefined {
+  if (!(actions?.onBulkUpdate || actions?.bulkUpdate || actions?.update)) {
+    return;
+  }
+  return {
+    onBulkUpdate: actions.onBulkUpdate,
+    bulkUpdate: actions.bulkUpdate,
+    update: actions.update,
+  };
+}
+
+/** The form's `transform`, applied to each row's own patch. */
+function transformBulkChanges(
+  changes: BulkRowChange[],
+  transform: FormConfig["transform"],
+  context: FormConfigContext
+): Promise<BulkRowChange[]> {
+  if (!transform) {
+    return Promise.resolve(changes);
+  }
+  return Promise.all(
+    changes.map(async (change) => ({
+      ...change,
+      patch: await transform(change.patch, {
+        ...context,
+        row: change.row,
+      } as FormConfigContext),
+    }))
+  );
+}
+
+/** A retry replaces the retried rows' results and keeps the others. */
+function mergeBulkResults(
+  previous: BulkRowResult[],
+  outcome: BulkRowResult[],
+  only?: readonly string[]
+): BulkRowResult[] {
+  return only
+    ? [...previous.filter((result) => !only.includes(result.id)), ...outcome]
+    : outcome;
+}
+
+function BulkEditorFooter({
+  step,
+  plan,
+  count,
+  ready,
+  working,
+  reasons,
+  confirmed,
+  directApply,
+  words,
+  onClose,
+  onBack,
+  onApply,
+}: {
+  step: BulkStep;
+  plan?: BulkEditPlan;
+  count: number;
+  ready: boolean;
+  working: boolean;
+  reasons: string[];
+  confirmed: boolean;
+  directApply: boolean;
+  words: BulkWords;
+  onClose: () => void;
+  onBack: () => void;
+  onApply: (plan: BulkEditPlan) => void;
+}) {
+  const applyLabel = (count === 1 ? words.applyOne : words.applyMany).replace(
+    "{count}",
+    String(count)
+  );
+  return (
+    <footer className="yayaw-record-footer">
+      {step === "edit" ? (
+        <>
+          <Button
+            disabled={working}
+            onClick={onClose}
+            type="button"
+            variant="outline"
+          >
+            {words.cancel}
+          </Button>
+          <Button disabled={working || !ready} type="submit">
+            {directApply ? applyLabel : words.preview}
+          </Button>
+        </>
+      ) : null}
+      {step === "preview" && plan ? (
+        <>
+          <Button onClick={onBack} type="button" variant="outline">
+            {words.back}
+          </Button>
+          <Button
+            data-bulk-apply=""
+            disabled={!plan.changed || (reasons.length > 0 && !confirmed)}
+            onClick={() => onApply(plan)}
+            type="button"
+            variant={reasons.includes("clear") ? "destructive" : "default"}
+          >
+            {plan.changed === 1
+              ? words.applyChangesOne
+              : fillBulkWords(words.applyChanges, { count: plan.changed })}
+          </Button>
+        </>
+      ) : null}
+      {step === "running" ? (
+        <Button disabled type="button">
+          {words.saving}
+        </Button>
+      ) : null}
+      {step === "result" ? (
+        <Button onClick={onClose} type="button">
+          {words.done}
+        </Button>
+      ) : null}
+    </footer>
+  );
 }
 
 /** A bulk draft owns its targets. Changes to the live table selection never add targets. */
@@ -426,32 +554,9 @@ function BulkEditorForm({
       options: { locale },
     });
 
-  const adapter = (): BulkUpdateAdapter | undefined => {
-    const actions = getActions?.(tableType);
-    if (!(actions?.onBulkUpdate || actions?.bulkUpdate || actions?.update)) {
-      return;
-    }
-    return {
-      onBulkUpdate: actions.onBulkUpdate,
-      bulkUpdate: actions.bulkUpdate,
-      update: actions.update,
-    };
-  };
-
-  const transformed = (changes: BulkRowChange[]) => {
-    const transform = config.transform;
-    return transform
-      ? Promise.all(
-          changes.map(async (change) => ({
-            ...change,
-            patch: await transform(change.patch, {
-              ...context,
-              row: change.row,
-            } as FormConfigContext),
-          }))
-        )
-      : Promise.resolve(changes);
-  };
+  const adapter = () => bulkAdapterOf(getActions?.(tableType));
+  const transformed = (changes: BulkRowChange[]) =>
+    transformBulkChanges(changes, config.transform, context);
 
   const undoFor = (target: BulkEditPlan, succeeded: string[]) => {
     const undoEnabled = bulkSettings?.undo !== false;
@@ -492,9 +597,7 @@ function BulkEditorForm({
         send,
         (done, total) => setProgress({ done, total })
       );
-      const merged = only
-        ? [...results.filter((result) => !only.includes(result.id)), ...outcome]
-        : outcome;
+      const merged = mergeBulkResults(results, outcome, only);
       setResults(merged);
       const succeeded = outcome
         .filter((result) => result.success)
@@ -666,62 +769,22 @@ function BulkEditorForm({
             />
           ) : null}
         </div>
-        <footer className="yayaw-record-footer">
-          {step === "edit" ? (
-            <>
-              <Button
-                disabled={working}
-                onClick={onClose}
-                type="button"
-                variant="outline"
-              >
-                {words.cancel}
-              </Button>
-              <Button disabled={working || !ready} type="submit">
-                {bulkSettings?.preview === false
-                  ? (count === 1 ? words.applyOne : words.applyMany).replace(
-                      "{count}",
-                      String(count)
-                    )
-                  : words.preview}
-              </Button>
-            </>
-          ) : null}
-          {step === "preview" && plan ? (
-            <>
-              <Button
-                onClick={() => setStep("edit")}
-                type="button"
-                variant="outline"
-              >
-                {words.back}
-              </Button>
-              <Button
-                data-bulk-apply=""
-                disabled={!plan.changed || (reasons.length > 0 && !confirmed)}
-                onClick={() => {
-                  run(plan).catch(() => undefined);
-                }}
-                type="button"
-                variant={reasons.includes("clear") ? "destructive" : "default"}
-              >
-                {plan.changed === 1
-                  ? words.applyChangesOne
-                  : fillBulkWords(words.applyChanges, { count: plan.changed })}
-              </Button>
-            </>
-          ) : null}
-          {step === "running" ? (
-            <Button disabled type="button">
-              {words.saving}
-            </Button>
-          ) : null}
-          {step === "result" ? (
-            <Button onClick={onClose} type="button">
-              {words.done}
-            </Button>
-          ) : null}
-        </footer>
+        <BulkEditorFooter
+          confirmed={confirmed}
+          count={count}
+          directApply={bulkSettings?.preview === false}
+          onApply={(target) => {
+            run(target).catch(() => undefined);
+          }}
+          onBack={() => setStep("edit")}
+          onClose={onClose}
+          plan={plan}
+          ready={ready}
+          reasons={reasons}
+          step={step}
+          words={words}
+          working={working}
+        />
       </form>
     </BulkEditorSurface>
   );

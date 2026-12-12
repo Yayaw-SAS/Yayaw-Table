@@ -3284,6 +3284,7 @@ function ModernDataTable<
                 tableConfig.table.bulkActionsPosition
               )}
               selectAllCount={rowCount}
+              selectAllFiltered={hasActiveSearchOrFilters}
               selectAllLimit={
                 bulkActions.selectAllLimited
                   ? tableConfig.table.selectAllMaxRows
