@@ -315,23 +315,24 @@ function renderChoiceControl(
   );
 }
 
-function FormBuilderFieldControl<TFieldValues extends FieldValues>({
+/** Tag catalog fields and field types (money, ranges, files…, rich choices): the kit's editors. */
+function specialFieldControl<TFieldValues extends FieldValues>({
   context,
   field,
   form,
+  tagCatalog,
+  tagColumn,
   visibility,
 }: {
   context?: FormConfigContext;
   field: AnyFieldDefinition<TFieldValues>;
   form: FormBuilderFormInstance<TFieldValues>;
+  tagCatalog: ReturnType<typeof useTagCatalog>;
+  tagColumn: ReturnType<
+    NonNullable<ReturnType<typeof useTagCatalog>>["columnForField"]
+  >;
   visibility: ErrorVisibility;
 }) {
-  // A field of a tags column picks from the host's catalog.
-  const tagCatalog = useTagCatalog();
-  const tagColumn =
-    field.type === "multiSelect" || field.type === "select"
-      ? tagCatalog?.columnForField(String(field.name))
-      : undefined;
   if (tagCatalog && tagColumn && !field.searchOptions) {
     return (
       <form.Field key={field.name} name={field.name as Path<TFieldValues>}>
@@ -361,11 +362,47 @@ function FormBuilderFieldControl<TFieldValues extends FieldValues>({
             context={context}
             editor={kitEditor}
             field={field as AnyFieldDefinition}
-            fieldApi={normalizeFieldApi(f) as unknown as FormFieldApi<unknown>}
+            fieldApi={
+              normalizeFieldApi(
+                f,
+                visibility
+              ) as unknown as FormFieldApi<unknown>
+            }
           />
         )}
       </form.Field>
     );
+  }
+  return null;
+}
+
+function FormBuilderFieldControl<TFieldValues extends FieldValues>({
+  context,
+  field,
+  form,
+  visibility,
+}: {
+  context?: FormConfigContext;
+  field: AnyFieldDefinition<TFieldValues>;
+  form: FormBuilderFormInstance<TFieldValues>;
+  visibility: ErrorVisibility;
+}) {
+  // A field of a tags column picks from the host's catalog.
+  const tagCatalog = useTagCatalog();
+  const tagColumn =
+    field.type === "multiSelect" || field.type === "select"
+      ? tagCatalog?.columnForField(String(field.name))
+      : undefined;
+  const special = specialFieldControl({
+    context,
+    field,
+    form,
+    tagCatalog,
+    tagColumn,
+    visibility,
+  });
+  if (special) {
+    return special;
   }
   switch (field.type) {
     case "checkbox":
