@@ -74,7 +74,9 @@ test("keeps an inverted range in the panel with its message, Escape keeps the va
   // The focused, refused input keeps the error colour, not the focus one.
   await maximum.focus();
   await expect(maximum).toHaveAttribute("aria-invalid", "true");
-  const errorColor = await alert.evaluate((node) => getComputedStyle(node).color);
+  const errorColor = await alert.evaluate(
+    (node) => getComputedStyle(node).color
+  );
   await expect(maximum).toHaveCSS("border-top-color", errorColor);
   await page.keyboard.press("Escape");
   await expect(panel).toBeHidden();

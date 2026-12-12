@@ -650,6 +650,10 @@ const INLINE_LABELS = {
     fr: "Ctrl/⌘+Entrée pour valider · Échap pour annuler",
   },
   "inline.read_only": { en: "Read-only", fr: "Lecture seule" },
+  "inline.not_editable": {
+    en: "This field cannot be edited inline.",
+    fr: "Ce champ ne peut pas être modifié dans le tableau.",
+  },
   "inline.changed": { en: "{label} updated", fr: "{label} modifié" },
   "inline.changed_many": {
     en: "{count} values updated",

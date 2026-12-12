@@ -58,6 +58,7 @@ export function CatalogueInlineCell<TData extends Record<string, unknown>>({
     return (
       <FieldTypeInlineCell
         choices={kitOptions as RichChoice[]}
+        columnId={cell.column.id}
         displayValue={displayValue}
         editor={kitEditor}
         label={

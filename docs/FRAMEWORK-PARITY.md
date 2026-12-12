@@ -44,7 +44,10 @@ This measurement covers timeline preparation only.
 
 Bulk action buttons keep their positions and hit targets on hover in React and
 Vue. Tooltips show after 150 ms of pointer hover and immediately on keyboard
-focus. Activation remains immediate by pointer or keyboard.
+focus. Activation remains immediate by pointer or keyboard. Vue's table
+tooltips open on keyboard focus only (`ignoreNonKeyboardFocus`): a focus
+returned by a closing dialog or menu leaves the row menu's tooltip closed, so
+it never covers the row above.
 
 ## Visibility choices for technical columns
 
@@ -392,7 +395,7 @@ Saving: `actions.onBulkUpdate(changes)` receives every changed row with its own 
 
 ## Action bar labels, actions with parameters and precheck
 
-The bulk bar shows each action's label next to its icon from 768px (icons only below, with 44px targets) and keeps the tooltip. Under a search or filter, select-all reads "Select the N matching the filter" (`selectFiltered`). A bulk action with `params` (`{ title?, description?, submitLabel?, fields, defaultValues? }`, rendered by the form engine) or `check(row)` (a reason or `false` blocks the row) opens the run dialog (`ActionRunDialog` in both editions): ready and blocked rows with their reason, the parameters, then "Run on N rows". The handler receives `params`, `readyRows` and `readyIds`; an answer with `failedIds` or `results` lists refused rows with "Retry the refused rows", which runs again on those rows with the same parameters. Row actions accept `confirm: true | { title, description, confirmLabel, cancelLabel }` and `params`; `onClick(row, params)` receives the validated values, and an error stays in the dialog. In Vue, host `rowActions` alone now add the row menu column. Coverage: React `tests/action-run.test.tsx`, Vue `action-run.test.ts`.
+The bulk bar shows each action's label next to its icon from 768px (icons only below, with 44px targets) and keeps the tooltip. Under a search or filter, select-all reads "Select the N matching the filter" (`selectFiltered`). A bulk action with `params` (`{ title?, description?, submitLabel?, fields, defaultValues? }`, rendered by the form engine) or `check(row)` (a reason or `false` blocks the row) opens the run dialog (`ActionRunDialog` in both editions): ready and blocked rows with their reason, the parameters, then "Run on N rows". The handler receives `params`, `readyRows` and `readyIds`; an answer with `failedIds` or `results` lists refused rows with "Retry the refused rows", which runs again on those rows with the same parameters. Vue's `ActionRunDialog` sits on the shared `FormDialog` (reka focus trap, layer stack, Escape, focus returned to the row menu or the opener), as React's dialog does. Row actions accept `confirm: true | { title, description, confirmLabel, cancelLabel }` and `params`; `onClick(row, params)` receives the validated values, and an error stays in the dialog. In Vue, host `rowActions` alone now add the row menu column. Coverage: React `tests/action-run.test.tsx`, Vue `action-run.test.ts`.
 
 ## Bulk actions position
 
@@ -404,7 +407,7 @@ Bulk delete, copy, edit, export and select-all feedback follows the table locale
 
 ## Bulk editing
 
-When `onBulkEdit` is absent, `actions.bulkUpdate(ids, patch)` opens the catalogue bulk editor in both frameworks. A supplied callback keeps precedence. The editor captures the selected IDs, starts with values common to all targets, and applies only added fields. It uses each row's edit permission and conditional field rules. Reserved identity/timestamp fields and fields with `bulkEdit: false` are excluded. Rows resolving to different form types cannot share an editor.
+When `onBulkEdit` is absent, `actions.bulkUpdate(ids, patch)` opens the catalogue bulk editor in both frameworks (Vue `BulkEditor.vue`, React `CatalogueBulkEditor`); the record form (`CatalogueForm`) never edits a bulk draft, and in Vue a bulk draft closes an open record view first. A supplied callback keeps precedence. The editor captures the selected IDs, starts with values common to all targets, and applies only added fields. It uses each row's edit permission and conditional field rules. Reserved identity/timestamp fields and fields with `bulkEdit: false` are excluded. Rows resolving to different form types cannot share an editor.
 
 `context.bulkEdit` exposes `ids`, `rows`, and added `fields`. Field and collection validation still applies, while the full-row schema is omitted because untouched required fields need not exist in a patch. A form transform receives the patch containing those added fields.
 
@@ -684,7 +687,7 @@ Both editions edit a cell in a panel anchored over it (`inlineEdit.surface: "pop
 
 Spreadsheet keyboard (shared `inlineCellKeyAction` and `inlineEditorKeyAction`): arrows move between editable cells (`adjacentInlineCell`); Enter or F2 open the editor; a printable key opens a typed editor with that key and Backspace/Delete open it empty; Enter saves (Ctrl/⌘+Enter in multi-line text and JSON); Tab and Shift+Tab save and move to the next or previous editable cell; Escape cancels. Focus goes back to the cell each time.
 
-Errors: a precise, translated message (`inline.invalid_json`, `inline.invalid_url`, `inline.unknown_option`, the field kit's parse messages, the column's `inlineEdit.validate(value, row)`) blocks Enter and keeps the input. A refusal from the host's `update` (`success: false` with `fieldErrors[field]` or `error`, such as a 422) shows in the same place: React calls the provider's `update` directly when there is one, Vue already did.
+Errors: a precise, translated message (`inline.invalid_json`, `inline.invalid_url`, `inline.unknown_option`, the field kit's parse messages, the column's `inlineEdit.validate(value, row)`) blocks Enter and keeps the input. A catalogue field that a rule hides or locks while its editor is open is refused with `inline.not_editable` ("This field cannot be edited inline." / « Ce champ ne peut pas être modifié dans le tableau. »): React's `validateInlineFormValue`, Vue's inline save, paste and fill. A refusal from the host's `update` (`success: false` with `fieldErrors[field]` or `error`, such as a 422) shows in the same place: React calls the provider's `update` directly when there is one, Vue already did.
 
 "Editable is visible": the outline and the icon show on hover and focus only on editable cells (`inlineEdit.hint: "always"` draws the outline at rest); in a table that edits in place, the header of each read-only column shows a lock (`data-inline-locked`, "Read-only" / « Lecture seule »). `inlineEdit.canEdit(row)` refuses a cell per row, on top of `canEditRow`.
 
@@ -4271,7 +4274,18 @@ with `FieldTypeEditor`, `FieldTypeField` and `FieldTypeInlineCell`; Vue
 with `FieldTypeEditor.vue` and `FieldTypeInlinePanel.vue`, registered in
 `DynamicField.vue` and `CellRenderer.vue`. Cells show `FieldTypeValue`
 in both editions. Images keep their cell, link editor and import; their
-form uses the kit's image editor. A cell panel saves with Enter (⌘/Ctrl +
-Enter in multi-line editors), Done or a click outside, and stays open
-while a part holds text that does not read as a value.
+form uses the kit's image editor. A field-type cell opens its panel as
+the other inline editors do: the cell is the trigger (`data-inline-cell`,
+`data-inline-trigger`, `aria-haspopup="dialog"`), a click, Enter, F2 or a
+printable key opens the panel with the value as it is (a key never seeds a
+field-type value), the arrows move between editable cells, and the pencil
+(`data-inline-icon="pencil"`) only hints it on hover and focus; React no
+longer draws a separate edit button. A cell panel saves with Enter
+(⌘/Ctrl + Enter in multi-line editors), Done or a click outside, and stays
+open while a part holds text that does not read as a value. A refused value
+keeps the danger border on its focused input in both editions (Vue's shared
+`aria-invalid` rule on `.yayaw-input`, `.yayaw-select` and
+`.yayaw-textarea`, theme tokens only). Coverage: React
+`field-type-editors.test.tsx`, Vue `field-type-editors.test.ts` (click,
+F2 and typing) and `e2e/field-types.spec.ts` (keyboard path, error colour).
 

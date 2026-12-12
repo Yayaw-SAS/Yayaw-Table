@@ -4,12 +4,18 @@ import { PencilLine } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
 import {
   type FieldKitEditorId,
   type FieldTypeOptions,
   isFieldType,
   validateFieldType,
 } from "../../../utils/field-types/registry";
+import { inlineCellKeyAction } from "../../../utils/inline-edit";
+import {
+  adjacentInlineCell,
+  focusInlineCell,
+} from "../../../utils/inline-grid";
 import { PopoverContent } from "../../layers/layered-content";
 import { useFieldTranslate } from "../use-field-editor";
 import type { RichChoice } from "./choice-editors";
@@ -31,12 +37,14 @@ const MULTILINE_EDITORS = new Set<FieldKitEditorId>([
 
 /**
  * Inline editing of a field type: the cell keeps its size and shows its
- * value; a click or the edit button opens the kit's editor in a panel
- * anchored to the cell. Enter (⌘/Ctrl + Enter in multi-line editors) or
- * Done saves, Escape or Cancel keeps the value; errors stay in the panel
- * with what was typed.
+ * value; a click, Enter, F2 or typing opens the kit's editor in a panel
+ * anchored to the cell, as the other inline editors do (the pencil only
+ * hints it on hover). Enter (⌘/Ctrl + Enter in multi-line editors) or Done
+ * saves, Escape or Cancel keeps the value; errors stay in the panel with
+ * what was typed.
  */
 export function FieldTypeInlineCell({
+  columnId,
   editor,
   value,
   displayValue,
@@ -47,6 +55,8 @@ export function FieldTypeInlineCell({
   row,
   onCommit,
 }: {
+  /** The column, for the arrow keys between editable cells. */
+  columnId?: string;
   editor: FieldKitEditorId;
   value: unknown;
   displayValue: ReactNode;
@@ -112,6 +122,42 @@ export function FieldTypeInlineCell({
       setSaving(false);
     }
   };
+  // The spreadsheet keys of the cell: arrows move, F2 or typing opens the
+  // panel with the value as it is (Enter and Space click the trigger).
+  const onTriggerKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (open || event.key === "Enter" || event.key === " ") {
+      return;
+    }
+    const action = inlineCellKeyAction(
+      {
+        key: event.key,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+        altKey: event.altKey,
+        shiftKey: event.shiftKey,
+        isComposing: event.nativeEvent.isComposing,
+      },
+      "text"
+    );
+    if (
+      action === "up" ||
+      action === "down" ||
+      action === "left" ||
+      action === "right"
+    ) {
+      const target = adjacentInlineCell(event.currentTarget, action);
+      if (focusInlineCell(target)) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      return;
+    }
+    if (action === "edit" || action === "type" || action === "clear") {
+      event.preventDefault();
+      event.stopPropagation();
+      start();
+    }
+  };
   const onKeyDown = async (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "Enter" || event.defaultPrevented) {
       return;
@@ -132,10 +178,10 @@ export function FieldTypeInlineCell({
   };
   return (
     <div
-      className="group/kit-cell relative flex min-w-0 items-center gap-1"
+      className="relative w-full min-w-0"
       data-field-type-cell={editor}
+      data-inline-cell={columnId}
     >
-      <div className="min-w-0 flex-1">{displayValue}</div>
       <Popover
         onOpenChange={(next, details) => {
           if (next) {
@@ -150,18 +196,31 @@ export function FieldTypeInlineCell({
       >
         <PopoverTrigger
           render={
-            <Button
-              aria-label={typeLabel("types.editField", { field: label })}
-              className="size-7 shrink-0 text-muted-foreground opacity-0 focus-visible:opacity-100 group-hover/kit-cell:opacity-100 max-sm:size-11 max-sm:opacity-100"
-              data-field-type-edit=""
+            <button
+              aria-haspopup="dialog"
+              className={cn(
+                "group/inline relative flex min-h-8 w-full min-w-0 cursor-pointer items-center rounded-sm px-0.5 py-1 text-left outline-none",
+                "hover:bg-background hover:shadow-[inset_0_0_0_1px_var(--border)]",
+                open && "shadow-[inset_0_0_0_2px_var(--ring)]",
+                "focus-visible:ring-2 focus-visible:ring-primary/30"
+              )}
+              data-density-control=""
+              data-field-type-trigger=""
+              data-inline-trigger=""
+              onKeyDown={onTriggerKeyDown}
               ref={trigger}
-              size="icon"
               type="button"
-              variant="ghost"
             />
           }
         >
-          <PencilLine aria-hidden="true" />
+          <span className="min-w-0 flex-1">{displayValue}</span>
+          <span
+            aria-hidden
+            className="pointer-events-none absolute end-1 top-1/2 flex -translate-y-1/2 items-center justify-center rounded-[5px] border bg-background p-[0.25em] text-muted-foreground opacity-0 shadow-sm group-hover/inline:opacity-100 group-focus-visible/inline:opacity-100 max-sm:opacity-100"
+            data-inline-icon="pencil"
+          >
+            <PencilLine className="size-[0.85em]" />
+          </span>
         </PopoverTrigger>
         <PopoverContent
           align="start"

@@ -371,13 +371,20 @@ describe("field types in forms and cells", () => {
     const context = {
       config: defineTableConfig({
         id: "instance",
-        columns: { definitions: [column], mandatory: [], visible: [], order: [] },
+        columns: {
+          definitions: [column],
+          mandatory: [],
+          visible: [],
+          order: [],
+        },
         translations: { namespace: "items", keys: {} },
         table: { allowInlineEdit: true, inlineEdit: { enabled: true } },
       }),
       tableType: "items",
       locale: "en",
-      actions: computed(() => ({ update: vi.fn(async () => ({ success: true })) })),
+      actions: computed(() => ({
+        update: vi.fn(async () => ({ success: true })),
+      })),
       translations: computed(() => createTranslations("en")),
       getFormConfig: vi.fn(() => undefined),
       getRowId: () => "1",
