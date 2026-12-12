@@ -116,7 +116,10 @@ export const detailExampleRow: DetailRecord = {
   kickoff: { at: "2026-09-22T08:00:00.000Z", timeZone: "Europe/Paris" },
   zone: "Europe/Paris",
   brandColor: "chart-2",
-  brief: { name: "Brief de campagne.pdf", url: "https://example.com/brief.pdf" },
+  brief: {
+    name: "Brief de campagne.pdf",
+    url: "https://example.com/brief.pdf",
+  },
   pitch: "<p>Une collection <strong>chaleureuse</strong> et durable.</p>",
   mailTemplate: "Bonjour {{firstName}}, découvrez la collection {{campaign}}.",
   outlets: ["maison-style.example", "studio-magazine.example"],

@@ -7,6 +7,7 @@ import { AssetsExample } from "../assets-react";
 import { DashboardExample } from "../dashboard-react";
 import { DefaultSortExample } from "../default-sort-react";
 import { FeedExample } from "../feed-react";
+import { FieldTypesExample } from "../field-types-react";
 import { FormExample } from "../form-react";
 import { LayersExample } from "../layers-react";
 import { ProductsExample } from "../products-react";
@@ -57,6 +58,9 @@ const renderExample = () => {
   }
   if (example === "layers") {
     return <LayersExample />;
+  }
+  if (example === "field-types") {
+    return <FieldTypesExample />;
   }
   if (example === "formats-dashboard") {
     return <ValueFormatsDashboardExample />;
