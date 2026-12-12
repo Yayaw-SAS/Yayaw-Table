@@ -1,7 +1,8 @@
 "use client";
 
 import { Plus, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
 import { Button } from "@/src/components/ui/button";
 import {
   Command,
@@ -10,55 +11,180 @@ import {
   CommandItem,
   CommandList,
 } from "@/src/components/ui/command";
-import {
-  Popover,
-  PopoverTrigger,
-} from "@/src/components/ui/popover";
+import { Input } from "@/src/components/ui/input";
+import { Popover, PopoverTrigger } from "@/src/components/ui/popover";
 import { useTranslations } from "../../providers/table-provider";
+import { bulkConditionMessages } from "../../utils/bulk-editor";
 import {
-  type BulkEditorMessages,
-  bulkConditionMessages,
-} from "../../utils/bulk-editor";
+  type BulkOperationField,
+  type BulkOperationId,
+  bulkAmountLabel,
+  bulkOperationIsAmount,
+  bulkOperationLabel,
+  fillBulkWords,
+} from "../../utils/bulk-operations";
+import { PopoverContent } from "../layers/layered-content";
 import { FormBuilder } from "./form-builder";
-import { formValuesEqual } from "./form-runtime";
 import type { FormBuilderFormInstance } from "./hooks/use-form-builder";
 import type {
   AnyFieldDefinition,
   FieldValues,
   FormConfigContext,
 } from "./types";
-import {
-  PopoverContent,
-} from "../layers/layered-content";
+import type { BulkWords } from "./use-bulk-words";
 
 const listFields = (names: string[]) => names.join(", ");
 
-export function BulkEditorFields({
-  fields,
-  available,
-  blocked = [],
-  clearValues,
+/** One field of the draft: what it holds now, the operation, and its value. */
+export interface BulkDraftField {
+  field: AnyFieldDefinition;
+  shape: BulkOperationField;
+  operations: BulkOperationId[];
+  op: BulkOperationId;
+  amount: string;
+  summary: string;
+  missing: boolean;
+  /** Mixed fields the field's rules read, with their ids for "Choose … first". */
+  mixed: { id: string; label: string }[];
+}
+
+/** Operations as a row of radio pills: arrows move between them. */
+function BulkOperationPicker({
+  draft,
+  words,
+  disabled,
+  onChange,
+}: {
+  draft: BulkDraftField;
+  words: BulkWords;
+  disabled: boolean;
+  onChange: (op: BulkOperationId) => void;
+}) {
+  const name = useId();
+  return (
+    <fieldset className="min-w-0" data-bulk-ops={draft.field.name}>
+      <legend className="sr-only">
+        {fillBulkWords(words.operationLabel, { field: draft.field.label })}
+      </legend>
+      <div className="flex flex-wrap gap-1.5">
+        {draft.operations.map((op) => (
+          <label
+            className={cn(
+              "inline-flex min-h-11 cursor-pointer items-center rounded-md border px-3 text-sm transition-colors md:min-h-8",
+              "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
+              "has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50",
+              draft.op === op
+                ? "border-primary bg-primary text-primary-foreground"
+                : "bg-background text-foreground hover:bg-muted",
+              op === "clear" && draft.op === op && "border-destructive bg-destructive text-destructive-foreground"
+            )}
+            data-bulk-op={op}
+            key={op}
+          >
+            <input
+              checked={draft.op === op}
+              className="sr-only"
+              disabled={disabled}
+              name={name}
+              onChange={() => onChange(op)}
+              type="radio"
+              value={op}
+            />
+            {bulkOperationLabel(draft.shape, op, words)}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+function BulkFieldValue({
+  draft,
+  builderField,
   context,
   form,
-  messages,
-  mixedOf,
+  disabled,
+  words,
+  onAmountChange,
+}: {
+  draft: BulkDraftField;
+  builderField?: AnyFieldDefinition;
+  context: FormConfigContext;
+  form: FormBuilderFormInstance<FieldValues>;
+  disabled: boolean;
+  words: BulkWords;
+  onAmountChange: (value: string) => void;
+}) {
+  const amountId = useId();
+  if (draft.op === "keep") {
+    return <p className="text-muted-foreground text-xs">{words.keepHint}</p>;
+  }
+  if (draft.op === "clear") {
+    return <p className="text-destructive text-xs">{words.clearHint}</p>;
+  }
+  if (bulkOperationIsAmount(draft.op)) {
+    return (
+      <div className="grid gap-1.5">
+        <label className="font-medium text-sm" htmlFor={amountId}>
+          {bulkAmountLabel(draft.op, words)}
+        </label>
+        <Input
+          aria-invalid={draft.missing || undefined}
+          className="max-w-48"
+          data-bulk-amount={draft.field.name}
+          disabled={disabled}
+          id={amountId}
+          inputMode="decimal"
+          onChange={(event) => onAmountChange(event.target.value)}
+          value={draft.amount}
+        />
+      </div>
+    );
+  }
+  return builderField ? (
+    <FormBuilder
+      asFieldset
+      context={context}
+      disabled={disabled}
+      fields={[builderField]}
+      form={form}
+      showFormErrors={false}
+    />
+  ) : null;
+}
+
+export function BulkEditorFields({
+  drafts,
+  builderFields,
+  available,
+  blocked = [],
+  context,
+  form,
+  words,
   disabled,
   onAdd,
   onRemove,
+  onOperationChange,
+  onAmountChange,
 }: {
-  fields: AnyFieldDefinition[];
+  drafts: BulkDraftField[];
+  /** The form engine's fields, for operations that use the field's editor. */
+  builderFields: AnyFieldDefinition[];
   available: AnyFieldDefinition[];
   /** Fields held back by a rule that reads values differing across the selection. */
-  blocked?: { field: AnyFieldDefinition; mixed: string[] }[];
-  /** Labels of the mixed values a field's rules read. */
-  mixedOf?: (field: AnyFieldDefinition) => string[];
-  clearValues: FieldValues;
+  blocked?: {
+    field: AnyFieldDefinition;
+    mixed: string[];
+    mixedIds: string[];
+  }[];
   context: FormConfigContext;
   form: FormBuilderFormInstance<FieldValues>;
-  messages: BulkEditorMessages;
+  words: BulkWords;
   disabled: boolean;
   onAdd: (name: string) => void;
   onRemove: (name: string) => void;
+  onOperationChange: (name: string, op: BulkOperationId) => void;
+  onAmountChange: (name: string, value: string) => void;
 }) {
   const { locale } = useTranslations();
   const conditionWords = bulkConditionMessages(locale);
@@ -72,68 +198,101 @@ export function BulkEditorFields({
       trigger.current?.focus();
     }
   }, [available.length, disabled]);
+  const canAdd = (id: string) =>
+    available.some((field) => field.name === id);
   return (
-    <fieldset className="space-y-5" disabled={disabled}>
-      {!fields.length && (
-        <p className="py-3 text-muted-foreground text-sm">{messages.empty}</p>
+    <div className="space-y-4">
+      {drafts.length ? null : (
+        <p className="py-3 text-muted-foreground text-sm">{words.empty}</p>
       )}
-      {fields.map((field) => (
-        <div
-          className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1"
-          data-bulk-field={field.name}
-          key={field.name}
-        >
-          <FormBuilder
-            asFieldset
-            context={context}
-            disabled={disabled}
-            fields={[field]}
-            form={form}
-            showFormErrors={false}
-          />
-          <Button
-            aria-label={messages.removeField.replace("{field}", field.label)}
-            className="mt-6"
-            onClick={() => {
-              restoreFocus.current = true;
-              onRemove(field.name);
-            }}
-            size="icon-sm"
-            type="button"
-            variant="ghost"
+      {drafts.map((draft) => {
+        const titleId = `bulk-field-${draft.field.name}`;
+        return (
+          <section
+            aria-labelledby={titleId}
+            className="space-y-2.5 rounded-lg border p-3"
+            data-bulk-field={draft.field.name}
+            key={draft.field.name}
           >
-            <X aria-hidden="true" />
-          </Button>
-          {mixedOf?.(field).length ? (
-            <p
-              className="col-start-1 text-muted-foreground text-xs"
-              data-bulk-mixed={field.name}
-            >
-              {conditionWords.mixedNote.replaceAll(
-                "{fields}",
-                listFields(mixedOf(field))
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <h3 className="font-medium text-sm" id={titleId}>
+                  {draft.field.label}
+                </h3>
+                <p
+                  className="text-muted-foreground text-xs"
+                  data-bulk-summary={draft.field.name}
+                >
+                  {draft.summary}
+                </p>
+              </div>
+              <Button
+                aria-label={words.removeField.replace(
+                  "{field}",
+                  draft.field.label
+                )}
+                className="size-11 md:size-8"
+                disabled={disabled}
+                onClick={() => {
+                  restoreFocus.current = true;
+                  onRemove(draft.field.name);
+                }}
+                size="icon-sm"
+                type="button"
+                variant="ghost"
+              >
+                <X aria-hidden="true" />
+              </Button>
+            </div>
+            <BulkOperationPicker
+              disabled={disabled}
+              draft={draft}
+              onChange={(op) => onOperationChange(draft.field.name, op)}
+              words={words}
+            />
+            <BulkFieldValue
+              builderField={builderFields.find(
+                (field) => field.name === draft.field.name
               )}
-            </p>
-          ) : null}
-          {Object.hasOwn(clearValues, field.name) && (
-            <Button
-              className="col-start-1 w-fit px-0 text-muted-foreground"
-              disabled={formValuesEqual(
-                context.values?.[field.name],
-                clearValues[field.name]
-              )}
-              onClick={() =>
-                form.setFieldValue(field.name, clearValues[field.name])
+              context={context}
+              disabled={disabled}
+              draft={draft}
+              form={form}
+              onAmountChange={(value) =>
+                onAmountChange(draft.field.name, value)
               }
-              size="sm"
-              type="button"
-              variant="link"
-            >
-              {messages.clearValue}
-            </Button>
-          )}
-        </div>
-      ))}
+              words={words}
+            />
+            {draft.missing ? (
+              <p
+                className="text-destructive text-xs"
+                data-bulk-missing={draft.field.name}
+              >
+                {words.valueRequired}
+              </p>
+            ) : null}
+            {draft.mixed.length ? (
+              <div
+                className="space-y-1 text-muted-foreground text-xs"
+                data-bulk-mixed={draft.field.name}
+              >
+                <p>
+                  {conditionWords.mixedNote.replaceAll(
+                    "{fields}",
+                    listFields(draft.mixed.map((item) => item.label))
+                  )}
+                </p>
+                <MixedLinks
+                  canAdd={canAdd}
+                  items={draft.mixed}
+                  onAdd={onAdd}
+                  words={words}
+                />
+              </div>
+            ) : null}
+          </section>
+        );
+      })}
       <Popover onOpenChange={setPickerOpen} open={pickerOpen && !disabled}>
         <PopoverTrigger
           render={
@@ -144,7 +303,7 @@ export function BulkEditorFields({
               variant="outline"
             >
               <Plus aria-hidden="true" />
-              {messages.addField}
+              {words.addField}
             </Button>
           }
         />
@@ -154,11 +313,11 @@ export function BulkEditorFields({
         >
           <Command>
             <CommandInput
-              aria-label={messages.searchFields}
-              placeholder={messages.searchFields}
+              aria-label={words.searchFields}
+              placeholder={words.searchFields}
             />
             <CommandList className="max-h-[min(16rem,40dvh)]">
-              <CommandEmpty>{messages.noFields}</CommandEmpty>
+              <CommandEmpty>{words.noFields}</CommandEmpty>
               {available.map((field) => (
                 <CommandItem
                   className="min-h-11 md:min-h-8"
@@ -174,16 +333,23 @@ export function BulkEditorFields({
                   {field.label}
                 </CommandItem>
               ))}
-              {blocked.map(({ field, mixed }) => (
+              {blocked.map(({ field, mixed, mixedIds }) => (
                 <CommandItem
                   className="min-h-11 flex-col items-start gap-0.5 md:min-h-8"
                   data-bulk-blocked={field.name}
-                  disabled
                   key={field.name}
                   keywords={[field.label]}
+                  onSelect={() => {
+                    // "Choose Category first": the dependency joins the draft.
+                    const first = mixedIds.find(canAdd);
+                    if (first) {
+                      onAdd(first);
+                      setPickerOpen(false);
+                    }
+                  }}
                   value={field.name}
                 >
-                  <span>{field.label}</span>
+                  <span className="text-muted-foreground">{field.label}</span>
                   <span className="text-muted-foreground text-xs">
                     {conditionWords.mixedBlocked.replaceAll(
                       "{fields}",
@@ -196,6 +362,39 @@ export function BulkEditorFields({
           </Command>
         </PopoverContent>
       </Popover>
-    </fieldset>
+    </div>
+  );
+}
+
+function MixedLinks({
+  items,
+  canAdd,
+  onAdd,
+  words,
+}: {
+  items: { id: string; label: string }[];
+  canAdd: (id: string) => boolean;
+  onAdd: (id: string) => void;
+  words: BulkWords;
+}) {
+  const links = items.filter((item) => canAdd(item.id));
+  if (!links.length) {
+    return null;
+  }
+  return (
+    <p className="flex flex-wrap gap-2">
+      {links.map((item) => (
+        <Button
+          className="h-auto min-h-11 px-0 text-xs md:min-h-6"
+          data-bulk-choose={item.id}
+          key={item.id}
+          onClick={() => onAdd(item.id)}
+          type="button"
+          variant="link"
+        >
+          {fillBulkWords(words.chooseFirst, { field: item.label })}
+        </Button>
+      ))}
+    </p>
   );
 }

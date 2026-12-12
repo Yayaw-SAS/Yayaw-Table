@@ -90,7 +90,7 @@ export interface TableCatalogueTableConfig
   extends GenericModeTableConfigs,
     Pick<
       TableBehaviorConfig,
-      "rowActionAppearance" | "bulkActionAppearance" | "notice"
+      "rowActionAppearance" | "bulkActionAppearance" | "notice" | "bulkEdit"
     > {
   coloredTags?: boolean;
   /** Offer "Manage tags" on tags columns when `actions.tags` can; default true. */

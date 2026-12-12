@@ -65,6 +65,10 @@ export interface BulkActionResult {
   closeMenu: boolean;
   message?: string;
   success: boolean;
+  /** Ids the action refused: the dialog names them and offers a retry. */
+  failedIds?: string[];
+  /** One result per row, for the same purpose. */
+  results?: import("../utils/bulk-operations").BulkRowResult[];
 }
 
 // biome-ignore lint/suspicious/noConfusingVoidType: Keep void for backward compatibility with existing handlers returning Promise<void>.

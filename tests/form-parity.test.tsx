@@ -277,7 +277,9 @@ it("reloads option dependencies, ignores stale responses, and does not reload fo
   expect(view.container.textContent).not.toContain("Stale French");
 });
 
-it("retries only failed bulk targets and sends added fields including false", async () => {
+// The bulk editor starts every added field on "Keep" and applies through a
+// preview (lot 4): these tests choose an operation, then preview and apply.
+it("retries only failed bulk targets and sends set fields including false", async () => {
   const view = mount();
   const calls: unknown[] = [];
   const completed: string[][] = [];
@@ -312,36 +314,31 @@ it("retries only failed bulk targets and sends added fields including false", as
         tableId="items"
         tableType="items"
         targets={[
-          { id: "one", row: { active: false, name: "One" } },
-          { id: "two", row: { active: false, name: "Two" } },
+          { id: "one", row: { active: true, name: "One" } },
+          { id: "two", row: { active: true, name: "Two" } },
         ]}
       />,
       config,
       actions
     )
   );
-  await act(() =>
-    [...document.querySelectorAll("button")]
-      .find((button) => button.textContent === "Add a field")
-      ?.click()
-  );
+  await addBulkProperty("active");
+  await chooseBulkOp("active", "replace");
   await act(async () => {
-    document.querySelector<HTMLElement>('[data-bulk-option="active"]')?.click();
+    document
+      .querySelector<HTMLElement>('[data-bulk-field="active"] [role="switch"]')
+      ?.click();
     await settle();
   });
-  const save = () =>
-    [...document.querySelectorAll("button")].find((button) =>
-      button.textContent?.startsWith("Apply to ")
-    );
-  await act(async () => {
-    save()?.click();
-    await settle();
-  });
+  await previewAndApply("Change 2 rows");
   expect(calls).toEqual([{ ids: ["one", "two"], values: { active: false } }]);
   expect(completed).toEqual([["one"]]);
   expect(closed).toBe(false);
+  expect(
+    document.querySelector('[data-bulk-failed="two"]')?.textContent
+  ).toContain("Retry me");
   await act(async () => {
-    save()?.click();
+    bulkButton("Retry the refused rows").click();
     await settle();
   });
   expect(calls[1]).toEqual({ ids: ["two"], values: { active: false } });
@@ -598,9 +595,29 @@ const addBulkProperty = async (name: string) => {
     await settle();
   });
 };
+const chooseBulkOp = async (name: string, op: string) => {
+  await act(async () => {
+    document
+      .querySelector<HTMLInputElement>(
+        `[data-bulk-field="${name}"] [data-bulk-op="${op}"] input`
+      )
+      ?.click();
+    await settle();
+  });
+};
+const previewAndApply = async (apply: string) => {
+  await act(async () => {
+    bulkButton("Preview changes").click();
+    await settle();
+  });
+  await act(async () => {
+    bulkButton(apply).click();
+    await settle();
+  });
+};
 const fillBulkInput = async (name: string, value: string) => {
   const input = document.querySelector<HTMLInputElement>(
-    `[data-bulk-field="${name}"] input`
+    `[data-bulk-field="${name}"] input:not([type="radio"])`
   );
   if (!input) {
     throw new Error(`Missing field: ${name}`);
@@ -638,6 +655,39 @@ async function mountBulkProperties(
   return view;
 }
 
+it("added fields keep their values until an operation is chosen: nothing is cleared", async () => {
+  const calls: FieldValues[] = [];
+  await mountBulkProperties(
+    {
+      id: "items",
+      fields: [
+        { name: "note", type: "text", label: "Note" },
+        { name: "amount", type: "number", label: "Amount" },
+      ],
+    },
+    (_ids, values) => {
+      calls.push(values);
+      return Promise.resolve({ success: true });
+    }
+  );
+  await addBulkProperty("note");
+  await addBulkProperty("amount");
+  expect(
+    document.querySelector('[data-bulk-summary="note"]')?.textContent
+  ).toBe("Same value everywhere: Same");
+  expect(
+    document.querySelector('[data-bulk-summary="amount"]')?.textContent
+  ).toBe("2 values: 1 ×1, 2 ×1");
+  expect(
+    document.querySelector<HTMLInputElement>(
+      '[data-bulk-field="note"] [data-bulk-op="keep"] input'
+    )?.checked
+  ).toBe(true);
+  // Nothing to apply: every field keeps its value.
+  expect(bulkButton("Preview changes").disabled).toBe(true);
+  expect(calls).toEqual([]);
+});
+
 it("starts empty, searches properties, retains insertion order and excludes removed drafts", async () => {
   const calls: FieldValues[] = [];
   await mountBulkProperties(
@@ -654,8 +704,9 @@ it("starts empty, searches properties, retains insertion order and excludes remo
     }
   );
   expect(document.querySelectorAll("[data-bulk-field]")).toHaveLength(0);
-  expect(bulkButton("Apply to 2 rows").disabled).toBe(true);
+  expect(bulkButton("Preview changes").disabled).toBe(true);
   await addBulkProperty("amount");
+  await chooseBulkOp("amount", "replace");
   await fillBulkInput("amount", "24");
   await addBulkProperty("name");
   expect(
@@ -663,6 +714,7 @@ it("starts empty, searches properties, retains insertion order and excludes remo
       field.getAttribute("data-bulk-field")
     )
   ).toEqual(["amount", "name"]);
+  await chooseBulkOp("name", "replace");
   await fillBulkInput("name", "Do not persist");
   expect(bulkButton("Add a field").disabled).toBe(true);
   await act(async () => {
@@ -672,14 +724,11 @@ it("starts empty, searches properties, retains insertion order and excludes remo
     await settle();
   });
   expect(document.activeElement).toBe(bulkButton("Add a field"));
-  await act(async () => {
-    bulkButton("Apply to 2 rows").click();
-    await settle();
-  });
+  await previewAndApply("Change 2 rows");
   expect(calls).toEqual([{ amount: 24 }]);
 });
 
-it("disables invalid drafts, preserves zero and only offers schema-approved clears", async () => {
+it("disables invalid drafts, preserves zero and confirms clears", async () => {
   const calls: FieldValues[] = [];
   await mountBulkProperties(
     {
@@ -692,6 +741,7 @@ it("disables invalid drafts, preserves zero and only offers schema-approved clea
           schema: z.number().min(0),
         },
         { name: "note", type: "text", label: "Note", schema: z.string() },
+        { name: "name", type: "text", label: "Name", required: true },
       ],
     },
     (_ids, values) => {
@@ -700,29 +750,48 @@ it("disables invalid drafts, preserves zero and only offers schema-approved clea
     }
   );
   await addBulkProperty("amount");
+  await chooseBulkOp("amount", "replace");
   await fillBulkInput("amount", "-1");
-  expect(bulkButton("Apply to 2 rows").disabled).toBe(true);
-  expect(
-    document.querySelector('[data-bulk-field="amount"]')?.textContent
-  ).not.toContain("Clear value");
+  expect(bulkButton("Preview changes").disabled).toBe(true);
   await fillBulkInput("amount", "0");
-  await addBulkProperty("note");
+  await addBulkProperty("name");
+  // Required fields never offer "Clear".
+  expect(
+    document.querySelector('[data-bulk-field="name"] [data-bulk-op="clear"]')
+  ).toBeNull();
   await act(async () => {
-    bulkButton("Clear value").click();
+    document
+      .querySelector<HTMLButtonElement>('[aria-label="Remove Name"]')
+      ?.click();
+    await settle();
+  });
+  await addBulkProperty("note");
+  await chooseBulkOp("note", "clear");
+  await act(async () => {
+    bulkButton("Preview changes").click();
     await settle();
   });
   expect(
-    document.querySelector<HTMLInputElement>('[data-bulk-field="note"] input')
-      ?.value
-  ).toBe("");
+    document.querySelector("[data-bulk-preview-count]")?.textContent
+  ).toBe("2 of 2 rows change");
+  expect(document.querySelector("[data-bulk-confirm]")?.textContent).toContain(
+    "Note will be cleared"
+  );
+  expect(bulkButton("Change 2 rows").disabled).toBe(true);
   await act(async () => {
-    bulkButton("Apply to 2 rows").click();
+    document
+      .querySelector<HTMLElement>('[data-bulk-confirm] [role="checkbox"]')
+      ?.click();
+    await settle();
+  });
+  await act(async () => {
+    bulkButton("Change 2 rows").click();
     await settle();
   });
   expect(calls).toEqual([{ amount: 0, note: "" }]);
 });
 
-it("keeps a rejected bulk draft and allows removal of an invalid required property", async () => {
+it("keeps a rejected bulk draft, names refused rows and allows removal of an invalid required property", async () => {
   const calls: FieldValues[] = [];
   await mountBulkProperties(
     {
@@ -738,8 +807,10 @@ it("keeps a rejected bulk draft and allows removal of an invalid required proper
     }
   );
   await addBulkProperty("name");
-  expect(bulkButton("Apply to 2 rows").disabled).toBe(true);
+  await chooseBulkOp("name", "replace");
+  expect(bulkButton("Preview changes").disabled).toBe(true);
   await addBulkProperty("note");
+  await chooseBulkOp("note", "replace");
   await fillBulkInput("note", "Retain this draft");
   await act(async () => {
     document
@@ -747,17 +818,20 @@ it("keeps a rejected bulk draft and allows removal of an invalid required proper
       ?.click();
     await settle();
   });
-  await act(async () => {
-    bulkButton("Apply to 2 rows").click();
-    await settle();
-  });
+  await previewAndApply("Change 2 rows");
   expect(calls).toEqual([{ note: "Retain this draft" }]);
-  expect(document.querySelector('[role="alert"]')?.textContent).toBe("Offline");
   expect(
-    document.querySelector<HTMLInputElement>('[data-bulk-field="note"] input')
-      ?.value
+    document.querySelector('[data-bulk-failed="one"]')?.textContent
+  ).toContain("Offline");
+  expect(
+    document.querySelector('[data-bulk-failed="two"]')?.textContent
+  ).toContain("Second");
+  expect(
+    document.querySelector<HTMLInputElement>(
+      '[data-bulk-field="note"] input:not([type="radio"])'
+    )?.value
   ).toBe("Retain this draft");
-  expect(bulkButton("Apply to 2 rows").disabled).toBe(false);
+  expect(bulkButton("Retry the refused rows").disabled).toBe(false);
 });
 
 it("passes original row versions separately from inline patches and row deletion IDs", async () => {

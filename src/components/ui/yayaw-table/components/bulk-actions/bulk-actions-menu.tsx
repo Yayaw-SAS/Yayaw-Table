@@ -63,6 +63,11 @@ export interface BulkActionContext<TData> {
   selectedRows: Row<TData>[];
   selectedOriginalRows: TData[];
   selectedCount: number;
+  /** The validated values of the action's `params` form. */
+  params?: Record<string, unknown>;
+  /** The rows `check` let through (all selected rows without `check`). */
+  readyRows?: TData[];
+  readyIds?: string[];
 }
 
 export interface BulkActionConfirmConfig<TData> {
@@ -90,6 +95,13 @@ export interface BulkAction<TData> {
   label: string;
   onClick: BulkActionHandler<TData>;
   variant?: BulkActionVariant;
+  /** Ask for parameters before running, in the confirmation (the form engine). */
+  params?: import("../columns/actions-column").ActionParamsConfig<TData[]>;
+  /**
+   * Precheck: a reason (or `false`) for a row the action cannot run on. The
+   * dialog lists ready and blocked rows; `onClick` gets `readyRows`.
+   */
+  check?: (row: TData) => boolean | null | string | undefined;
 }
 
 export type CustomBulkActionsInput<TData> =

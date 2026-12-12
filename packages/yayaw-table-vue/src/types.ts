@@ -120,6 +120,10 @@ export type CalculationType =
 export type ColumnNumberFormat = import("./value-format").ColumnNumberFormat;
 
 export interface ColumnDefinition<TData extends TableRecord = TableRecord> {
+  /** Bulk editing of the generated field: `false`, or `{ ops, irreversible }`. */
+  bulk?: import("./bulk-operations").BulkFieldSetting;
+  /** Values unique per row are never bulk edited. */
+  unique?: boolean;
   /** Application filter control; writes the same state as saved views and reset. */
   /** Operators supported by this column's server contract; omitted offers every operator for its type. */
   filterOperators?: string[];
@@ -380,6 +384,8 @@ export interface TableBehaviorConfig<TData extends TableRecord = TableRecord>
   allowDuplicate: boolean;
   allowDelete: boolean;
   allowBulkEdit: boolean;
+  /** Bulk edit preview, confirmation threshold and undo. */
+  bulkEdit?: TableBulkEditConfig;
   allowBulkDelete: boolean;
   allowInlineEdit: boolean;
   allowViewSave?: boolean;
@@ -704,6 +710,15 @@ export interface TablePickerFieldConfig<
 export interface FormFieldDefinition<TData extends TableRecord = TableRecord> {
   /** Exclude unique or otherwise unsafe fields from the generated bulk editor. */
   bulkEdit?: boolean;
+  /**
+   * Bulk editing: `false` keeps the field out; `{ ops }` lists the operations
+   * offered (see `bulk-operations.ts`), `{ irreversible: true }` always confirms.
+   */
+  bulk?: import("./bulk-operations").BulkFieldSetting;
+  /** Values unique per row (codes, e-mails…) are never bulk edited. */
+  unique?: boolean;
+  /** Shown but never edited, bulk included. */
+  readOnly?: boolean;
   name: string;
   label: string;
   type: FormFieldType;
@@ -1129,6 +1144,22 @@ export interface TableListResult<TData extends TableRecord = TableRecord> {
   };
 }
 
+/** Table-wide bulk edit behavior (`table.bulkEdit`). */
+export interface TableBulkEditConfig {
+  /**
+   * Ask for a strong confirmation (a checkbox to tick) when more rows than
+   * this change at once. Clearing a value or an irreversible field always
+   * asks. Default 50.
+   */
+  confirmAbove?: number;
+  /** Offer "Undo" for 10 seconds after a bulk edit (default true). */
+  undo?: boolean | { durationMs?: number };
+  /** Show the preview step before applying (default true). */
+  preview?: boolean;
+  /** "Show row" in the result list; without it, the row is scrolled into view. */
+  onShowRow?: (id: string) => void;
+}
+
 export interface TableActionResult<T = unknown> {
   success: boolean;
   data?: T;
@@ -1139,6 +1170,8 @@ export interface TableActionResult<T = unknown> {
 }
 
 export interface BulkActionResult extends TableActionResult {
+  /** One result per row: the dialog names refused rows and offers a retry. */
+  results?: import("./bulk-operations").BulkRowResult[];
   /** Clear the rows targeted when the action started without affecting later selections. */
   clearSelection?: boolean;
   /** Dismiss the bulk menu independently from row selection. */
@@ -1212,6 +1245,15 @@ export interface TableActions<TData extends TableRecord = TableRecord> {
   duplicate?: (id: string) => MaybePromise<TableActionResult<TData>>;
   bulkDelete?: (ids: string[]) => MaybePromise<TableActionResult>;
   bulkCopy?: (ids: string[]) => MaybePromise<TableActionResult<TData[]>>;
+  /**
+   * Bulk edit in one request: every changed row with its own patch (rows of
+   * one edit may get different values, e.g. "+10 %"). Answer per row with
+   * `results`, or with `failedIds`. Without it, rows sharing a patch go
+   * through `bulkUpdate(ids, patch)`, else `update` row by row.
+   */
+  onBulkUpdate?: (
+    changes: import("./bulk-operations").BulkRowChange[]
+  ) => Promise<import("./bulk-operations").BulkUpdateResponse>;
   bulkUpdate?: (
     ids: string[],
     data: TableRecord
@@ -1272,6 +1314,28 @@ export interface BulkActionContext<TData extends TableRecord = TableRecord> {
   count: number;
   clearSelection: () => void;
   refresh: () => Promise<void>;
+  /** The validated values of the action's `params` form. */
+  params?: TableRecord;
+  /** The rows `check` let through (all selected rows without `check`). */
+  readyRows?: TData[];
+  readyIds?: string[];
+}
+
+/** A row or bulk action's parameters form, on the form engine. */
+export interface ActionParamsConfig<TRows> {
+  title?: string;
+  description?: string;
+  submitLabel?: string;
+  fields: FormFieldDefinition[];
+  defaultValues?: TableRecord | ((rows: TRows) => TableRecord);
+}
+
+/** Words of a row action's confirmation. */
+export interface RowActionConfirm {
+  title?: string;
+  description?: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
 }
 
 export interface BulkAction<TData extends TableRecord = TableRecord> {
@@ -1282,6 +1346,13 @@ export interface BulkAction<TData extends TableRecord = TableRecord> {
   disabled?: boolean | ((context: BulkActionContext<TData>) => boolean);
   color?: string;
   confirm?: { title: string; description?: string; confirmLabel?: string };
+  /** Ask for parameters before running, in the confirmation (the form engine). */
+  params?: ActionParamsConfig<TData[]>;
+  /**
+   * Precheck: a reason (or `false`) for a row the action cannot run on. The
+   * dialog lists ready and blocked rows; the handler gets `readyRows`.
+   */
+  check?: (row: TData) => boolean | null | string | undefined;
   handler: (
     context: BulkActionContext<TData>
   ) => MaybePromise<BulkActionHandlerResult>;
@@ -1467,7 +1538,15 @@ export interface RowActionItem<TData extends TableRecord = TableRecord> {
   className?: string;
   disabled?: boolean | ((row: TData) => boolean);
   color?: string;
-  onClick?: (row: TData) => MaybePromise<boolean | undefined>;
+  variant?: "default" | "destructive";
+  onClick?: (
+    row: TData,
+    params?: TableRecord
+  ) => MaybePromise<boolean | undefined>;
+  /** Ask before running (`true` uses the default words). */
+  confirm?: boolean | RowActionConfirm;
+  /** Ask for parameters first; `onClick(row, params)` gets the validated values. */
+  params?: ActionParamsConfig<TData>;
 }
 
 /** Framework-neutral alias for custom record actions. */

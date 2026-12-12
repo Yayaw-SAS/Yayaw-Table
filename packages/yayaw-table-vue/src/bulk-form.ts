@@ -2,7 +2,9 @@ import {
   bulkClearCandidate,
   bulkConditionState,
   bulkMixedDependencies,
+  bulkMixedDependencyIds,
 } from "./bulk-editor";
+import { bulkFieldExclusion } from "./bulk-operations";
 import {
   cloneFormValue,
   fieldIsDisabled,
@@ -69,6 +71,25 @@ export const bulkMixedFieldsOf = (
     : [];
 };
 
+/** Mixed fields a field's rules read, with ids for "Choose … first" links. */
+export const bulkMixedDependenciesOf = (
+  field: FormFieldDefinition,
+  context: FormFieldContext
+): { id: string; label: string }[] => {
+  const state = bulkRuleState(context);
+  if (!(state && context.formRules)) {
+    return [];
+  }
+  const ids = bulkMixedDependencyIds(context.formRules, field.name, state.mixed);
+  const labels = bulkMixedDependencies(context.formRules, field.name, state.mixed);
+  return ids.map((id, index) => ({ id, label: labels[index] ?? id }));
+};
+
+/** Unique, read-only and `bulk: false` fields are never bulk edited. */
+const bulkExcluded = (field: FormFieldDefinition): boolean =>
+  reservedFields.has(field.name) ||
+  bulkFieldExclusion(field as Parameters<typeof bulkFieldExclusion>[0]) !== undefined;
+
 /** Legacy predicates run per row, with the draft's changed dependencies. */
 const editableInEveryRow = (
   field: FormFieldDefinition,
@@ -99,7 +120,7 @@ export const bulkFieldEditable = (
   field: FormFieldDefinition,
   context: FormFieldContext
 ): boolean => {
-  if (reservedFields.has(field.name) || field.bulkEdit === false) {
+  if (bulkExcluded(field)) {
     return false;
   }
   if (!editableInEveryRow(field, context)) {
@@ -112,18 +133,25 @@ export const bulkFieldEditable = (
 export const bulkBlockedFields = (
   fields: readonly FormFieldDefinition[],
   context: FormFieldContext
-): { field: FormFieldDefinition; mixed: string[] }[] =>
+): { field: FormFieldDefinition; mixed: string[]; mixedIds: string[] }[] =>
   fields.flatMap((field) => {
     if (
-      reservedFields.has(field.name) ||
-      field.bulkEdit === false ||
+      bulkExcluded(field) ||
       bulkFieldEditable(field, context) ||
       !editableInEveryRow(field, context)
     ) {
       return [];
     }
-    const mixed = bulkMixedFieldsOf(field, context);
-    return mixed.length ? [{ field, mixed }] : [];
+    const dependencies = bulkMixedDependenciesOf(field, context);
+    return dependencies.length
+      ? [
+          {
+            field,
+            mixed: dependencies.map((item) => item.label),
+            mixedIds: dependencies.map((item) => item.id),
+          },
+        ]
+      : [];
   });
 
 /** Keep field validation, but not a full-row schema that requires untouched fields. */

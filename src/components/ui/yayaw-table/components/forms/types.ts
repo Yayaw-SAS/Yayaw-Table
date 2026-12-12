@@ -146,6 +146,16 @@ export interface BaseFieldDefinition<
   disabled?: boolean | ((context: FormConfigContext) => boolean);
   hidden?: boolean | ((context: FormConfigContext) => boolean);
   bulkEdit?: boolean;
+  /**
+   * Bulk editing: `false` keeps the field out; `{ ops }` lists the operations
+   * offered (see `utils/bulk-operations.ts`), `{ irreversible: true }` always
+   * confirms.
+   */
+  bulk?: import("../../utils/bulk-operations").BulkFieldSetting;
+  /** Values unique per row (codes, e-mails…) are never bulk edited. */
+  unique?: boolean;
+  /** Shown but never edited, bulk included. */
+  readOnly?: boolean;
   defaultValue?: unknown;
   schema?: z.ZodType;
   options?: FormOptions;

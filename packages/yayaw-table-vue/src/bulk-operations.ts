@@ -698,7 +698,7 @@ export interface BulkUpdateAdapter {
   update?: (
     id: string,
     patch: Record<string, unknown>,
-    context?: { row?: Record<string, unknown> }
+    context: { row: Record<string, unknown> }
   ) => Promise<{
     success: boolean;
     error?: string;
@@ -844,7 +844,7 @@ export async function runBulkChanges(
   await changes.reduce(async (previous, change) => {
     await previous;
     const answer = await safely(() =>
-      update(change.id, change.patch, { row: change.row })
+      update(change.id, change.patch, { row: change.row ?? {} })
     );
     results.push(
       answer instanceof Error
