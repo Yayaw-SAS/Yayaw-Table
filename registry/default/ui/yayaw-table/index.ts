@@ -46,6 +46,51 @@ export {
   type FormattedInputProps,
 } from "./components/field-kit/formatted-input";
 export {
+  ChoicesEditor,
+  InferUrlEditor,
+  type RichChoice,
+  RichOptionLabel,
+} from "./components/field-kit/types/choice-editors";
+export {
+  DateRangeEditor,
+  TimeZoneEditor,
+  TimeZonePicker,
+  ZonedDateTimeEditor,
+} from "./components/field-kit/types/date-editors";
+export {
+  FieldTypeEditor,
+  type FieldTypeEditorProps,
+} from "./components/field-kit/types/field-type-editor";
+export {
+  FieldTypeField,
+  formFieldKitEditor,
+} from "./components/field-kit/types/field-type-field";
+export { FieldTypeInlineCell } from "./components/field-kit/types/field-type-inline-cell";
+export { FieldTypeValue } from "./components/field-kit/types/field-type-value";
+export {
+  FileEditor,
+  ImagePreview,
+} from "./components/field-kit/types/file-editors";
+export {
+  MeasureEditor,
+  MoneyEditor,
+  PriceOrPercentEditor,
+  RangeEditor,
+  TimeEditor,
+} from "./components/field-kit/types/number-editors";
+export {
+  ColorEditor,
+  KeyValueEditor,
+  PastedListEditor,
+  RichTextEditor,
+  TemplateTextEditor,
+} from "./components/field-kit/types/text-editors";
+export {
+  type FieldTypeEditorBaseProps,
+  useFieldTypeLabel,
+  usePartSpec,
+} from "./components/field-kit/types/use-field-type";
+export {
   useFieldEditor,
   useFieldLabel,
 } from "./components/field-kit/use-field-editor";
@@ -291,6 +336,123 @@ export {
   resolveFieldEditor,
   translationLookup,
 } from "./utils/field-kit";
+export {
+  type FileLibraryLoader,
+  type FileUploadAction,
+  type FileValue,
+  fileAccepted,
+  fileNameOf,
+  fileProblem,
+  fileValues,
+  flagEmoji,
+  formatFileSize,
+  insertAtCursor,
+  isImageFile,
+  KEY_VALUE_KINDS,
+  type KeyValueEntry,
+  type KeyValueKind,
+  keyValueCoerce,
+  keyValueEntries,
+  keyValueKind,
+  keyValueRecord,
+  makePrimary,
+  moveItem,
+  newKeyValueEntry,
+  type PastedItemCheck,
+  type PastedListOptions,
+  type PastedListResult,
+  parsePastedList,
+  pastedItemValid,
+  type RichOptionParts,
+  renderTemplate,
+  richOptionParts,
+  type TemplatePart,
+  type TemplateVariable,
+  templateToken,
+  templateVariablesIn,
+  unknownTemplateVariables,
+} from "./utils/field-types/collections";
+export {
+  type FieldTypeLabelFn,
+  type FieldTypeLabelKey,
+  fieldTypeLabel,
+  fieldTypeLabels,
+  isFieldTypeLabelKey,
+} from "./utils/field-types/labels";
+
+// Field types: one declaration per type (money, ranges, files, rich text…).
+export {
+  colorCss,
+  colorName,
+  colorSwatches,
+  dateRangeParts,
+  exportFieldTypeValue,
+  FIELD_TYPE_IDS,
+  type FieldKitDefinitionLike,
+  type FieldKitEditorId,
+  type FieldTypeChoice,
+  type FieldTypeContext,
+  type FieldTypeDefinition,
+  type FieldTypeFilter,
+  type FieldTypeFormFieldLike,
+  type FieldTypeId,
+  type FieldTypeImportResult,
+  type FieldTypeOptions,
+  fieldKitEditor,
+  fieldTypeDefinition,
+  fieldTypeFilter,
+  fieldTypeFilterValue,
+  fieldTypeFormCheck,
+  fieldTypeIsEmpty,
+  fieldTypeText,
+  filterScalar,
+  formatDayRange,
+  formatMoney,
+  formatZonedDateTime,
+  hasRichOptions,
+  imageUrlOf,
+  importFieldTypeValue,
+  isFieldType,
+  measureParts,
+  measureStoresUnit,
+  moneyParts,
+  moneyStoresCurrency,
+  normalizeHexColor,
+  parseMoneyText,
+  parseTypedNumber,
+  priceOrPercentParts,
+  rangeParts,
+  safeFileUrl,
+  THEME_COLOR_SWATCHES,
+  typeChoices,
+  type UrlInferAction,
+  unitLabel,
+  validateFieldType,
+  zonedDateTimeParts,
+} from "./utils/field-types/registry";
+export {
+  decodeEntities,
+  escapeHtml,
+  markdownToRichText,
+  type RichTextFormat,
+  richTextHtml,
+  richTextPlain,
+  richTextToMarkdown,
+  richTextValue,
+  safeLinkHref,
+  sanitizeRichText,
+} from "./utils/field-types/rich-text";
+export {
+  formatOffset,
+  isTimeZone,
+  resolveZonedTime,
+  searchTimeZones,
+  timeZoneIds,
+  timeZoneLabel,
+  type ZonedTimeResolution,
+  zonedParts,
+  zoneOffsetMinutes,
+} from "./utils/field-types/zoned-time";
 export type {
   FileTreeActions,
   FileTreeHooks,

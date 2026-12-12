@@ -4,6 +4,7 @@ import AssetsExample from "./AssetsExample.vue";
 import DashboardExample from "./DashboardExample.vue";
 import DefaultSortExample from "./DefaultSortExample.vue";
 import FeedExample from "./FeedExample.vue";
+import FieldTypesExample from "./FieldTypesExample.vue";
 import FormExample from "./FormExample.vue";
 import LayersExample from "./LayersExample.vue";
 import ProductsExample from "./ProductsExample.vue";
@@ -25,6 +26,7 @@ const examples = {
   "default-sort": DefaultSortExample,
   assets: AssetsExample,
   feed: FeedExample,
+  "field-types": FieldTypesExample,
   form: FormExample,
   formats: ValueFormatsExample,
   layers: LayersExample,

@@ -1,5 +1,7 @@
 "use client";
 
+import type { FieldTypeOptions } from "../utils/field-types/registry";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AnyFieldDefinition } from "../components/forms/types";
 import type {
@@ -84,6 +86,8 @@ export interface InlineEditColumnRuntimeConfig {
   onCreateOption?: InlineEditColumnConfig["onCreateOption"];
   /** Multi-select whose first value is the main one (`inlineEdit.primary`). */
   primary?: boolean;
+  /** The column's field type options (money, ranges, files…). */
+  typeOptions?: FieldTypeOptions;
 }
 
 interface InlineEditColumnLike {
@@ -102,6 +106,7 @@ interface InlineEditColumnLike {
   dateDisplayPreset?: ColumnValueFormat["dateDisplayPreset"];
   hour12?: boolean;
   valueFormat?: ColumnValueFormat["valueFormat"];
+  typeOptions?: FieldTypeOptions;
 }
 
 /** The format fields of a column, kept for its inline editor. */
@@ -274,6 +279,16 @@ export function resolveInlineEditColumnConfig(
     readonly: isReadonly,
     columnType: column.type,
     typeKey: column.typeKey,
+    ...inlineExtras(column, format),
+  };
+}
+
+/** The optional date, format and field type settings an inline editor reads. */
+function inlineExtras(
+  column: InlineEditColumnLike,
+  format: ColumnValueFormat | undefined
+): Partial<InlineEditColumnRuntimeConfig> {
+  return {
     ...(column.withTime ? { withTime: true } : {}),
     ...(column.timeZone ? { timeZone: column.timeZone } : {}),
     ...(format ? { format } : {}),
@@ -282,6 +297,7 @@ export function resolveInlineEditColumnConfig(
       inlineColumnConfig
     ),
     ...inlineColumnExtras(column, inlineColumnConfig),
+    ...(column.typeOptions ? { typeOptions: column.typeOptions } : {}),
   };
 }
 

@@ -50,7 +50,7 @@
   },
   {
     "type": "image",
-    "form": "url",
+    "form": "image",
     "inline": "url",
     "filter": "text",
     "value": "https://example.com/image.png"
@@ -117,5 +117,124 @@
     "inline": null,
     "filter": "text",
     "value": 10
+  },
+  {
+    "type": "money",
+    "form": "money",
+    "inline": "money",
+    "filter": "number",
+    "value": {
+      "amount": 1250.5,
+      "currency": "EUR"
+    }
+  },
+  {
+    "type": "range",
+    "form": "range",
+    "inline": "range",
+    "filter": "number",
+    "value": {
+      "min": 10,
+      "max": 20
+    }
+  },
+  {
+    "type": "priceOrPercent",
+    "form": "priceOrPercent",
+    "inline": "priceOrPercent",
+    "filter": "number",
+    "value": {
+      "kind": "percent",
+      "value": 15
+    }
+  },
+  {
+    "type": "measure",
+    "form": "measure",
+    "inline": "measure",
+    "filter": "number",
+    "value": 42
+  },
+  {
+    "type": "time",
+    "form": "time",
+    "inline": "time",
+    "filter": "text",
+    "value": "14:30"
+  },
+  {
+    "type": "dateRange",
+    "form": "dateRange",
+    "inline": "dateRange",
+    "filter": "date",
+    "value": {
+      "start": "2027-03-12",
+      "end": "2027-03-15"
+    }
+  },
+  {
+    "type": "zonedDateTime",
+    "form": "zonedDateTime",
+    "inline": "zonedDateTime",
+    "filter": "date",
+    "value": {
+      "at": "2026-03-29T01:30:00.000Z",
+      "timeZone": "Europe/Paris"
+    }
+  },
+  {
+    "type": "timeZone",
+    "form": "timeZone",
+    "inline": "timeZone",
+    "filter": "text",
+    "value": "Europe/Paris"
+  },
+  {
+    "type": "color",
+    "form": "color",
+    "inline": "color",
+    "filter": "text",
+    "value": "chart-2"
+  },
+  {
+    "type": "file",
+    "form": "file",
+    "inline": "file",
+    "filter": "text",
+    "value": {
+      "url": "https://example.com/brief.pdf",
+      "name": "brief.pdf"
+    }
+  },
+  {
+    "type": "richText",
+    "form": "richText",
+    "inline": "richText",
+    "filter": "text",
+    "value": "<p><strong>Hello</strong></p>"
+  },
+  {
+    "type": "templateText",
+    "form": "templateText",
+    "inline": "templateText",
+    "filter": "text",
+    "value": "Hello {{firstName}}"
+  },
+  {
+    "type": "pastedList",
+    "form": "pastedList",
+    "inline": "pastedList",
+    "filter": "text",
+    "value": ["a", "b"]
+  },
+  {
+    "type": "keyValue",
+    "form": "keyValue",
+    "inline": "keyValue",
+    "filter": "text",
+    "value": {
+      "size": "M",
+      "stock": 3
+    }
   }
 ]

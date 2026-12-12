@@ -58,6 +58,10 @@ import {
   useFormUx,
 } from "./form-experience-view";
 import { TagField } from "../tags/tag-field";
+import {
+  FieldTypeField,
+  formFieldKitEditor,
+} from "../field-kit/types/field-type-field";
 import { RuntimeField } from "./field-runtime";
 import {
   CheckboxField,
@@ -337,6 +341,22 @@ function FormBuilderFieldControl<TFieldValues extends FieldValues>({
             column={tagColumn}
             field={field}
             fieldApi={normalizeFieldApi(f, visibility) as unknown as FormFieldApi<unknown>}
+          />
+        )}
+      </form.Field>
+    );
+  }
+  // Field types (money, ranges, files…) and rich choices: the kit's editor.
+  const kitEditor = formFieldKitEditor(field as AnyFieldDefinition);
+  if (kitEditor && !(tagCatalog && tagColumn)) {
+    return (
+      <form.Field key={field.name} name={field.name as Path<TFieldValues>}>
+        {(f) => (
+          <FieldTypeField
+            context={context}
+            editor={kitEditor}
+            field={field as AnyFieldDefinition}
+            fieldApi={normalizeFieldApi(f) as unknown as FormFieldApi<unknown>}
           />
         )}
       </form.Field>

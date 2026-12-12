@@ -12,6 +12,11 @@ import {
   matchFieldsByName,
   normalizeFieldName,
 } from "./field-matching";
+import {
+  type FieldTypeOptions,
+  importFieldTypeValue,
+  isFieldType,
+} from "./field-types/registry";
 import { type LocationValue, parseLocationImport } from "./location-model";
 import type { DateDisplayPreset } from "./value-format";
 
@@ -408,6 +413,8 @@ export interface ImportColumn {
   required?: boolean;
   /** Unknown choices are kept as new options instead of failing. */
   allowNewOptions?: boolean;
+  /** Options of a field type (money, ranges, files…). */
+  typeOptions?: FieldTypeOptions;
 }
 
 /** A source field: a CSV header, a Notion property… with sample values. */
@@ -449,6 +456,7 @@ export type ImportErrorCode =
   | "invalid_email"
   | "invalid_json"
   | "invalid_location"
+  | "invalid_value"
   | "duplicate_key";
 
 export type ImportValueResult = { value: unknown } | { error: ImportErrorCode };
@@ -837,6 +845,13 @@ export function coerceImportValue(
   const text = (raw ?? "").trim();
   if (!text) {
     return column.required ? { error: "required" } : { value: null };
+  }
+  // Field types read their own cells (images keep the link parser).
+  if (isFieldType(column.type) && column.type !== "image") {
+    const result = importFieldTypeValue(column.type, text, column.typeOptions, {
+      locale: options.locale,
+    });
+    return result.ok ? { value: result.value } : { error: "invalid_value" };
   }
   const allowNew = Boolean(options.allowNewOptions || column.allowNewOptions);
   switch (parserFor(column)) {

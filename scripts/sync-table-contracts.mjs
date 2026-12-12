@@ -118,6 +118,32 @@ for (const file of [
   );
 }
 
+// Field types (money, ranges, files, rich text…): one declaration per type.
+await mkdir(
+  new URL("../packages/yayaw-table-vue/src/field-types/", import.meta.url),
+  {
+    recursive: true,
+  }
+);
+for (const file of [
+  "collections.ts",
+  "labels.ts",
+  "registry.ts",
+  "rich-text.ts",
+  "zoned-time.ts",
+]) {
+  await copyFile(
+    new URL(
+      `../src/components/ui/yayaw-table/utils/field-types/${file}`,
+      import.meta.url
+    ),
+    new URL(
+      `../packages/yayaw-table-vue/src/field-types/${file}`,
+      import.meta.url
+    )
+  );
+}
+
 // Keep each copied registry standalone while maintaining one contract implementation.
 await copyFile(
   new URL(

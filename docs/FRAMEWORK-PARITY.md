@@ -632,6 +632,7 @@ The parity contract covers user-visible behavior and serializable catalogue/acti
 | URL state | Compatible query keys when enabled; a link's page kept on arrival and on back/forward; a new search, filter or sort on the first page, a repeated one on its page; a page past the last one moved to the last; back/forward sets only what changed, so the same query loads nothing again; isolated in-memory state when disabled | React `url-sync-parity.test.tsx` and `url-page-parity.test.tsx`; Vue `use-table-state.test.ts`, `yayaw-data-table.test.ts`, `table-actions-parity.test.ts` and state/catalogue-control suites; `queries` fixtures of `parity.json` in both contract suites; Playwright `e2e/views.spec.ts` and `e2e/filetree.spec.ts` |
 | Layers | `--z-*` levels, surface depth (`surface + 10 × depth`), popovers portalled into their surface, Escape and outside click close one layer at a time with focus return | Shared `tests/layers-suite.ts`; React `layers.test.ts`; Vue `layers.test.ts`, `inline-options-layer.test.ts`, `tag-items.test.ts`; Playwright `e2e/layers.spec.ts` (`?example=layers`) |
 | Value formats and field kit | `defineValueFormat` contract, cascade library < table < column < row, per-usage overrides, tolerant locale parsing, export/import round trip; one editor spec per type for forms and inline cells (formatted number input, one date input for date and date-time, week start per language), EN/FR labels | Shared `tests/value-format-contract-suite.ts`; React `value-format-contract.test.ts`, `data-type-editors.test.tsx`, `relative-dates-ui.test.tsx`; Vue `value-format-contract.test.ts`, `inline-edit.test.ts`, `relative-dates-ui.test.ts`; Playwright `e2e/layers.spec.ts`, `e2e/value-formats.spec.ts` |
+| Field types | `money`, `range`, `priceOrPercent`, `measure`, `time`, `dateRange`, `zonedDateTime` (skipped and repeated times), `timeZone`, `color`, `file`, `image` (form), `richText` (sanitized HTML or Markdown), `templateText`, `pastedList`, `keyValue`, ordered and primary `choices`, rich options (flag, avatar, color, icon, detail), link inference: one declaration (`typeOptions`) for text, checks, export, import and filters; the same kit editor in forms, inline cell panels and bulk editing, EN/FR labels | Shared `tests/field-types-suite.ts`; React `field-types.test.ts`, `field-type-editors.test.tsx`; Vue `field-types.test.ts`, `field-kit/types/field-type-editors.test.ts`; Playwright `e2e/field-types.spec.ts` (`?example=field-types`) |
 | Distribution | TanStack Table 9.2.4 with matched explicit features, generated React and Vue registries, and the repository Vue example | Adapter compatibility tests, type checks, full tests, Vue builds, registry sync/pages build |
 
 ## Verification and distribution
@@ -4254,3 +4255,23 @@ and Vue `src/form-experience.test.ts`); React
 `components/forms/record-form.test.ts` run the same scenarios;
 `e2e/forms-experience.spec.ts` drives `?example=record-form` in both editions
 (`&steps=1`, `&mode=edit`, `&create=denied`, `&lang=fr`).
+
+## Field types
+
+Each field type is declared once in `utils/field-types/registry.ts`
+(copied into the Vue package by `contracts:sync`): its text in the reader's
+language, its checks, its raw export and import (`12.5 EUR`, `10..20`,
+`15%`, `12 kg`, `2027-03-01/2027-03-10`,
+`2026-03-29T03:30:00+02:00[Europe/Paris]`, JSON for files and free keys)
+and the value its filter reads. Columns and form fields take
+`typeOptions` (currency fixed, per row or picked; unit per row; bounds;
+accepted files and size; the host's `upload`, `library` and `infer`
+hooks; template variables; list checks). React renders the kit's editors
+with `FieldTypeEditor`, `FieldTypeField` and `FieldTypeInlineCell`; Vue
+with `FieldTypeEditor.vue` and `FieldTypeInlinePanel.vue`, registered in
+`DynamicField.vue` and `CellRenderer.vue`. Cells show `FieldTypeValue`
+in both editions. Images keep their cell, link editor and import; their
+form uses the kit's image editor. A cell panel saves with Enter (⌘/Ctrl +
+Enter in multi-line editors), Done or a click outside, and stays open
+while a part holds text that does not read as a value.
+

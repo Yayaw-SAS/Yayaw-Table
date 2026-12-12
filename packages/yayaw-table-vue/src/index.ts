@@ -132,6 +132,145 @@ export {
 } from "./field-kit";
 export { default as DateInput } from "./field-kit/DateInput.vue";
 export { default as FormattedInput } from "./field-kit/FormattedInput.vue";
+export { default as ChoicesEditor } from "./field-kit/types/ChoicesEditor.vue";
+export { default as DateTypeEditor } from "./field-kit/types/DateTypeEditor.vue";
+export { default as FieldTypeEditor } from "./field-kit/types/FieldTypeEditor.vue";
+export { default as FieldTypeInlinePanel } from "./field-kit/types/FieldTypeInlinePanel.vue";
+export { default as FieldTypeValue } from "./field-kit/types/FieldTypeValue.vue";
+export { default as FileEditor } from "./field-kit/types/FileEditor.vue";
+export { default as ImagePreview } from "./field-kit/types/ImagePreview.vue";
+export { default as InferUrlEditor } from "./field-kit/types/InferUrlEditor.vue";
+export { default as NumberTypeEditor } from "./field-kit/types/NumberTypeEditor.vue";
+export { default as RichOptionLabel } from "./field-kit/types/RichOptionLabel.vue";
+export { default as RichTextEditor } from "./field-kit/types/RichTextEditor.vue";
+export { default as TextTypeEditor } from "./field-kit/types/TextTypeEditor.vue";
+export { default as TimeZonePicker } from "./field-kit/types/TimeZonePicker.vue";
+export {
+  describedByIds,
+  type FieldTypeEditorBaseProps,
+  type FieldTypeEditorProps,
+  type FieldTypeLanguage,
+  provideFieldTypeLanguage,
+  useFieldTypeLabel,
+  useFieldTypeLanguage,
+  usePartSpec,
+} from "./field-kit/types/use-field-type";
+export {
+  type FileLibraryLoader,
+  type FileUploadAction,
+  type FileValue,
+  fileAccepted,
+  fileNameOf,
+  fileProblem,
+  fileValues,
+  flagEmoji,
+  formatFileSize,
+  insertAtCursor,
+  isImageFile,
+  KEY_VALUE_KINDS,
+  type KeyValueEntry,
+  type KeyValueKind,
+  keyValueCoerce,
+  keyValueEntries,
+  keyValueKind,
+  keyValueRecord,
+  makePrimary,
+  moveItem,
+  newKeyValueEntry,
+  type PastedItemCheck,
+  type PastedListOptions,
+  type PastedListResult,
+  parsePastedList,
+  pastedItemValid,
+  type RichOptionParts,
+  renderTemplate,
+  richOptionParts,
+  type TemplatePart,
+  type TemplateVariable,
+  templateToken,
+  templateVariablesIn,
+  unknownTemplateVariables,
+} from "./field-types/collections";
+export {
+  type FieldTypeLabelFn,
+  type FieldTypeLabelKey,
+  fieldTypeLabel,
+  fieldTypeLabels,
+  isFieldTypeLabelKey,
+} from "./field-types/labels";
+// Field types: one declaration per type (money, ranges, files, rich text…).
+export {
+  colorCss,
+  colorName,
+  colorSwatches,
+  dateRangeParts,
+  exportFieldTypeValue,
+  FIELD_TYPE_IDS,
+  type FieldKitDefinitionLike,
+  type FieldKitEditorId,
+  type FieldTypeChoice,
+  type FieldTypeContext,
+  type FieldTypeDefinition,
+  type FieldTypeFilter,
+  type FieldTypeFormFieldLike,
+  type FieldTypeId,
+  type FieldTypeImportResult,
+  type FieldTypeOptions,
+  fieldKitEditor,
+  fieldTypeDefinition,
+  fieldTypeFilter,
+  fieldTypeFilterValue,
+  fieldTypeFormCheck,
+  fieldTypeIsEmpty,
+  fieldTypeText,
+  filterScalar,
+  formatDayRange,
+  formatMoney,
+  formatZonedDateTime,
+  hasRichOptions,
+  imageUrlOf,
+  importFieldTypeValue,
+  isFieldType,
+  measureParts,
+  measureStoresUnit,
+  moneyParts,
+  moneyStoresCurrency,
+  normalizeHexColor,
+  parseMoneyText,
+  parseTypedNumber,
+  priceOrPercentParts,
+  rangeParts,
+  safeFileUrl,
+  THEME_COLOR_SWATCHES,
+  typeChoices,
+  type UrlInferAction,
+  unitLabel,
+  validateFieldType,
+  zonedDateTimeParts,
+} from "./field-types/registry";
+export {
+  decodeEntities,
+  escapeHtml,
+  markdownToRichText,
+  type RichTextFormat,
+  richTextHtml,
+  richTextPlain,
+  richTextToMarkdown,
+  richTextValue,
+  safeLinkHref,
+  sanitizeRichText,
+} from "./field-types/rich-text";
+export {
+  formatOffset,
+  isTimeZone,
+  resolveZonedTime,
+  searchTimeZones,
+  timeZoneIds,
+  timeZoneLabel,
+  type ZonedTimeResolution,
+  zonedParts,
+  zoneOffsetMinutes,
+} from "./field-types/zoned-time";
 export { fileTreeRenderer } from "./filetree/filetree-renderer";
 export type {
   FileTreeActions,

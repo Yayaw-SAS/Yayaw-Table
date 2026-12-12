@@ -1,6 +1,7 @@
 import { toRaw } from "vue";
 import { bulkConditionState } from "./bulk-editor";
 import { type FieldLabelKey, fieldLabel, translationLookup } from "./field-kit";
+import { fieldTypeFormCheck } from "./field-types/registry";
 import {
   type ConditionField,
   conditionFieldType,
@@ -386,6 +387,19 @@ const validateScalar = (
   value: unknown,
   context: FormFieldContext
 ): string | undefined => {
+  // Field types (money, ranges, files…) check their own values.
+  const kit = fieldTypeFormCheck(field, value, {
+    locale: context.locale,
+    translate: translationLookup(context.translations),
+    row: context.values,
+    required: fieldIsRequired(field, context),
+    requiredMessage: validationMessage(context, "form.required", {
+      label: field.label,
+    }),
+  });
+  if (kit.handled) {
+    return kit.error;
+  }
   if (fieldIsRequired(field, context) && missing(value)) {
     return validationMessage(context, "form.required", {
       label: field.label,

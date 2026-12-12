@@ -50,7 +50,9 @@ export type InlineEditEditor =
   | "select"
   | "text"
   | "textarea"
-  | "url";
+  | "url"
+  /** A field type's kit editor (money, dateRange, color, file…). */
+  | import("../utils/field-types/registry").FieldKitEditorId;
 
 /**
  * Option used by inline edit select editors.
@@ -567,6 +569,13 @@ export interface ColumnDefinition {
    * and per-usage overrides (display, edit, export, sync, filter).
    */
   valueFormat?: import("../utils/value-format").ColumnFormatSpec;
+
+  /**
+   * Options of a field type (`money`, `range`, `file`, `richText`…), or of
+   * the `choices` editor of a select (`ordered`, `primary`). Forms, inline
+   * cells, bulk editing, exports and imports read them.
+   */
+  typeOptions?: import("../utils/field-types/registry").FieldTypeOptions;
 
   /**
    * Inline edit configuration for this column.

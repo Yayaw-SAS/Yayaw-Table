@@ -25,6 +25,7 @@
         "field",
         "input",
         "label",
+        "native-select",
         "popover",
         "questionnaire",
         "radio-group",
@@ -462,6 +463,56 @@
           "path": "registry/default/ui/yayaw-table/components/field-kit/formatted-input.tsx",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/components/field-kit/formatted-input.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/field-kit/types/choice-editors.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/field-kit/types/choice-editors.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/field-kit/types/date-editors.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/field-kit/types/date-editors.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/field-kit/types/field-type-editor.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/field-kit/types/field-type-editor.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/field-kit/types/field-type-field.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/field-kit/types/field-type-field.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/field-kit/types/field-type-inline-cell.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/field-kit/types/field-type-inline-cell.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/field-kit/types/field-type-value.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/field-kit/types/field-type-value.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/field-kit/types/file-editors.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/field-kit/types/file-editors.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/field-kit/types/number-editors.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/field-kit/types/number-editors.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/field-kit/types/text-editors.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/field-kit/types/text-editors.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/field-kit/types/use-field-type.ts",
+          "type": "registry:lib",
+          "target": "components/ui/yayaw-table/components/field-kit/types/use-field-type.ts"
         },
         {
           "path": "registry/default/ui/yayaw-table/components/field-kit/use-field-editor.ts",
@@ -1772,6 +1823,31 @@
           "path": "registry/default/ui/yayaw-table/utils/field-matching.ts",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/utils/field-matching.ts"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/utils/field-types/collections.ts",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/utils/field-types/collections.ts"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/utils/field-types/labels.ts",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/utils/field-types/labels.ts"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/utils/field-types/registry.ts",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/utils/field-types/registry.ts"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/utils/field-types/rich-text.ts",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/utils/field-types/rich-text.ts"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/utils/field-types/zoned-time.ts",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/utils/field-types/zoned-time.ts"
         },
         {
           "path": "registry/default/ui/yayaw-table/utils/filetree-controller.ts",

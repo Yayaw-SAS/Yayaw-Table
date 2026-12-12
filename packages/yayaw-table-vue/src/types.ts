@@ -81,11 +81,19 @@ export type InlineEditEditor =
   | "select"
   | "text"
   | "textarea"
-  | "url";
+  | "url"
+  /** A field type's kit editor (money, dateRange, color, file…). */
+  | import("./field-types/registry").FieldKitEditorId;
 
 export interface SelectOption {
   /** URL of a monochrome icon that follows the option label color. */
   iconUrl?: string;
+  /** Country or region code (ISO 3166-1 alpha-2) shown as a flag. */
+  flag?: string;
+  /** Picture of the option; `image` is kept as an alias. */
+  avatar?: string;
+  /** A second, quieter line under the label. */
+  description?: string;
   label: string;
   value: PrimitiveValue;
   color?: string;
@@ -294,6 +302,11 @@ export interface ColumnDefinition<TData extends TableRecord = TableRecord> {
    * and per-usage overrides (display, edit, export, sync, filter).
    */
   valueFormat?: import("./value-format").ColumnFormatSpec;
+  /**
+   * Options of a field type (`money`, `range`, `file`, `richText`…), or of
+   * the `choices` editor of a select (`ordered`, `primary`).
+   */
+  typeOptions?: import("./field-types/registry").FieldTypeOptions;
   defaultCalculation?: CalculationType;
   inlineEdit?: boolean | InlineEditColumnConfig;
   tagColorMap?: Record<string, string>;
@@ -674,7 +687,9 @@ export type FormFieldType =
   | "json"
   | "textarea"
   | "url"
-  | "value-type";
+  | "value-type"
+  /** A field type of the kit (money, dateRange, color, file…). */
+  | import("./field-types/registry").FieldTypeId;
 
 /**
  * The rules a form evaluates (`FormConfig.rules`, plus the legacy `hidden`
@@ -790,6 +805,8 @@ export interface FormFieldDefinition<TData extends TableRecord = TableRecord>
   name: string;
   label: string;
   type: FormFieldType;
+  /** Options of a field type (money, ranges, files, rich text…) or of the `choices` editor. */
+  typeOptions?: import("./field-types/registry").FieldTypeOptions;
   description?: string;
   labelKey?: string;
   descriptionKey?: string;
