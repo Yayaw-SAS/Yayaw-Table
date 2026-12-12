@@ -3,10 +3,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useTableContext } from "../../context";
 import { resolveFormBlocks } from "../../form-layout";
 import {
-  bulkBlockedFields,
   bulkCompletion,
   bulkFieldEditable,
-  bulkMixedFieldsOf,
   bulkRuleContext,
   bulkFormConfig,
   bulkFormValues,
@@ -32,7 +30,6 @@ import { generateDataTypeFields } from "../../table-contracts";
 import DynamicField from "./DynamicField.vue";
 import FormDialog from "./FormDialog.vue";
 import FormBlocks from "./FormBlocks.vue";
-import BulkEditorFields from "./BulkEditorFields.vue";
 import FormActivityTabs from "./FormActivityTabs.vue";
 import { bulkEditorMessages } from "../../bulk-editor";
 import { type FieldLabelKey, fieldLabel, translationLookup } from "../../field-kit";
@@ -170,9 +167,6 @@ const fieldFor = (name: string): FormFieldDefinition =>
 const submissionConfig = (): FormConfig =>
   isBulk.value ? bulkFormConfig(config.value, ruledContext.value) : config.value;
 const bulkConfig = computed(() => bulkFormConfig(config.value, ruledContext.value));
-const availableBulkFields = computed(() => config.value.fields.filter(field => !applied.value.includes(field.name) && bulkFieldEditable(field, ruledContext.value)));
-const blockedBulkFields = computed(() => bulkBlockedFields(config.value.fields.filter(field => !applied.value.includes(field.name)), ruledContext.value));
-const bulkMixedOf = (field: FormFieldDefinition): string[] => bulkMixedFieldsOf(field, ruledContext.value);
 const bulkDraft = ref<{ valid: boolean; clearValues: TableRecord }>({ valid: false, clearValues: {} });
 watch([bulkConfig, ruledContext], async (_next, _previous, onCleanup) => {
   if (!isBulk.value) return;
@@ -186,11 +180,6 @@ watch([bulkConfig, ruledContext], async (_next, _previous, onCleanup) => {
     if (!cancelled) bulkDraft.value = { valid: false, clearValues: {} };
   }
 }, { immediate: true });
-const removeBulkField = (name: string): void => {
-  applied.value = applied.value.filter(field => field !== name);
-  for (const key of Object.keys(errors.value)) if (key === name || key.startsWith(`${name}.`)) delete errors.value[key];
-  delete touched.value[name];
-};
 const submissionValues = (current: FormConfig): TableRecord =>
   isBulk.value
     ? bulkFormValues(current, values.value)
@@ -459,13 +448,8 @@ const blockContext = computed<FormBlockContext>(() => ({
         class="yayaw-form-fields"
         :disabled="submitting || loading || Boolean(loadError)"
       >
-        <BulkEditorFields v-if="isBulk" :fields="bulkConfig.fields" :available="availableBulkFields" :blocked="blockedBulkFields" :mixed-of="bulkMixedOf" :clear-values="bulkDraft.clearValues" :values="values" :messages="messages" :disabled="submitting || loading || !bulkCanSave(bulkConfig.fields)"
-          @add="applied = [...applied, $event]" @remove="removeBulkField" @clear="setFieldValue">
-          <template #field="{ field }">
-            <DynamicField :field="field" :model-value="values[field.name]" :context="ruledContext" :error="errors[field.name]" :errors="errors" :touched="touched[field.name]" @update:model-value="setFieldValue(field.name, $event)" />
-          </template>
-        </BulkEditorFields>
-        <FormBlocks v-else-if="blocks" :blocks="blocks" :context="blockContext" :custom-slots="$slots">
+        <!-- Bulk drafts open in BulkEditor.vue. -->
+        <FormBlocks v-if="blocks" :blocks="blocks" :context="blockContext" :custom-slots="$slots">
           <template #field="{ fieldName }">
             <DynamicField
               :field="fieldFor(fieldName)"

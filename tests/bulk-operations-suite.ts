@@ -43,7 +43,7 @@ const meeting = {
   withTime: true,
   timeZone: "Europe/Paris",
 };
-const targets = [
+const targets: { id: string; row: Record<string, unknown> }[] = [
   {
     id: "a",
     row: {

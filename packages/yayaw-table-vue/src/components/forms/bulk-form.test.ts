@@ -126,10 +126,32 @@ const apply = async (wrapper: Wrapper, name: string) => {
   await wrapper.get(`[data-bulk-option="${name}"]`).trigger("click");
   await flushPromises();
 };
-const submit = async (wrapper: Wrapper) => {
+// Every added field starts on "Keep": tests pick an operation, preview, then apply.
+const choose = async (wrapper: Wrapper, name: string, op = "replace") => {
+  await wrapper
+    .get<HTMLInputElement>(
+      `[data-bulk-field="${name}"] [data-bulk-op="${op}"] input`
+    )
+    .setValue(true);
+  await flushPromises();
+};
+const preview = async (wrapper: Wrapper) => {
+  await flushPromises();
   await wrapper.get("form").trigger("submit");
   await flushPromises();
 };
+const confirm = async (wrapper: Wrapper) => {
+  await wrapper.get("[data-bulk-apply]").trigger("click");
+  await flushPromises();
+};
+const submit = async (wrapper: Wrapper) => {
+  await preview(wrapper);
+  if (wrapper.find("[data-bulk-apply]").exists()) {
+    await confirm(wrapper);
+  }
+};
+const submitDisabled = (wrapper: Wrapper) =>
+  wrapper.get('button[type="submit"]').attributes("disabled") !== undefined;
 const selected = (wrapper: Wrapper) =>
   wrapper
     .findAll<HTMLInputElement>('tbody input[type="checkbox"]')
@@ -148,7 +170,7 @@ beforeEach(() => {
 });
 
 describe("generated bulk catalogue", () => {
-  it("uses each table's catalogue by default and only validates added fields", async () => {
+  it("uses each table's catalogue by default and only validates fields being changed", async () => {
     const bulkUpdate = vi.fn(async () => ({ success: true }));
     const update = vi.fn();
     const wrapper = mountTable({
@@ -160,10 +182,11 @@ describe("generated bulk catalogue", () => {
     );
     expect(wrapper.findAll("[data-bulk-field]")).toHaveLength(0);
     expect(await available(wrapper)).toHaveLength(5);
-    await submit(wrapper);
-    expect(wrapper.text()).toContain("Choose at least one field");
-    expect(bulkUpdate).not.toHaveBeenCalled();
+    expect(submitDisabled(wrapper)).toBe(true);
     await apply(wrapper, "amount");
+    // Added but kept: nothing to apply.
+    expect(submitDisabled(wrapper)).toBe(true);
+    await choose(wrapper, "amount");
     await wrapper.get('[data-field-name="amount"] input').setValue(-1);
     await submit(wrapper);
     expect(bulkUpdate).not.toHaveBeenCalled();
@@ -180,22 +203,61 @@ describe("generated bulk catalogue", () => {
     );
   });
 
-  it("allows false and explicit clears without overwriting unselected fields", async () => {
+  it("added fields without an operation change nothing (no silent clearing)", async () => {
     const bulkUpdate = vi.fn(async () => ({ success: true }));
     const wrapper = mountTable({ getTableActions: () => ({ bulkUpdate }) });
     await open(wrapper);
     for (const name of ["active", "tags", "note"]) {
       await apply(wrapper, name);
     }
-    await submit(wrapper);
-    expect(bulkUpdate).toHaveBeenCalledExactlyOnceWith(["1", "2"], {
-      active: false,
-      tags: [],
-      note: "",
-    });
+    expect(wrapper.get('[data-bulk-summary="note"]').text()).toBe(
+      "2 values: first ×1, second ×1"
+    );
+    expect(wrapper.get('[data-bulk-summary="active"]').text()).toBe(
+      "2 values: Yes ×1, No ×1"
+    );
+    expect(submitDisabled(wrapper)).toBe(true);
+    await preview(wrapper);
+    expect(bulkUpdate).not.toHaveBeenCalled();
   });
 
-  it("reuses transforms on a partial patch and skips single-row initial loaders", async () => {
+  it("allows false and explicit clears, confirmed, without overwriting unselected fields", async () => {
+    const bulkUpdate = vi.fn(async () => ({ success: true }));
+    const wrapper = mountTable({ getTableActions: () => ({ bulkUpdate }) });
+    await open(wrapper);
+    await apply(wrapper, "active");
+    // "Replace" on a mixed switch starts from off: false is a real value to write.
+    await choose(wrapper, "active");
+    expect(
+      wrapper
+        .get('[data-bulk-field="active"] [role="switch"]')
+        .attributes("aria-checked")
+    ).toBe("false");
+    for (const name of ["tags", "note"]) {
+      await apply(wrapper, name);
+      await choose(wrapper, name, "clear");
+    }
+    await preview(wrapper);
+    expect(wrapper.get("[data-bulk-preview-count]").text()).toBe(
+      "2 of 2 rows change"
+    );
+    expect(wrapper.get("[data-bulk-confirm]").text()).toContain(
+      "Tags, Note will be cleared"
+    );
+    expect(
+      wrapper.get("[data-bulk-apply]").attributes("disabled")
+    ).toBeDefined();
+    await wrapper
+      .get('[data-bulk-confirm] input[type="checkbox"]')
+      .setValue(true);
+    await confirm(wrapper);
+    expect(bulkUpdate.mock.calls).toEqual([
+      [["1"], { active: false, tags: [], note: "" }],
+      [["2"], { tags: [], note: "" }],
+    ]);
+  });
+
+  it("reuses transforms on each row's patch and skips single-row initial loaders", async () => {
     const loadInitialValues = vi.fn();
     const transform = vi.fn((values: TableRecord) => ({
       cents: Number(values.amount) * 100,
@@ -212,6 +274,7 @@ describe("generated bulk catalogue", () => {
     });
     await open(wrapper);
     await apply(wrapper, "amount");
+    await choose(wrapper, "amount");
     await wrapper.get('[data-field-name="amount"] input').setValue(2);
     await submit(wrapper);
     expect(loadInitialValues).not.toHaveBeenCalled();
@@ -224,11 +287,27 @@ describe("generated bulk catalogue", () => {
     expect(bulkUpdate).toHaveBeenCalledWith(["1", "2"], { cents: 200 });
   });
 
+  it("computes number operations on each row's stored value", async () => {
+    const onBulkUpdate = vi.fn(async () => ({ success: true }));
+    const wrapper = mountTable({ getTableActions: () => ({ onBulkUpdate }) });
+    await open(wrapper);
+    await apply(wrapper, "amount");
+    await choose(wrapper, "amount", "increasePercent");
+    await wrapper.get('[data-bulk-amount="amount"]').setValue("10");
+    await submit(wrapper);
+    expect(onBulkUpdate).toHaveBeenCalledExactlyOnceWith([
+      expect.objectContaining({ id: "1", patch: { amount: 11 } }),
+      expect.objectContaining({ id: "2", patch: { amount: 22 } }),
+    ]);
+  });
+
   it("checks hidden, disabled, and excluded fields against every selected row", async () => {
     const bulkUpdate = vi.fn(async () => ({ success: true }));
     const fields: FormConfig["fields"] = [
       { name: "id", label: "ID", type: "text" },
       { name: "secret", label: "Secret", type: "text", bulkEdit: false },
+      { name: "code", label: "Code", type: "text", unique: true },
+      { name: "ref", label: "Ref", type: "text", bulk: false },
       {
         name: "locked",
         label: "Locked",
@@ -250,14 +329,16 @@ describe("generated bulk catalogue", () => {
     await open(wrapper);
     expect(await available(wrapper)).toEqual(["kind"]);
     await apply(wrapper, "kind");
+    await choose(wrapper, "kind");
     await wrapper.get('[data-field-name="kind"] input').setValue("a");
     await flushPromises();
     expect(await available(wrapper)).toContain("hidden");
     await apply(wrapper, "hidden");
+    await choose(wrapper, "hidden");
     await wrapper.get('[data-field-name="hidden"] input').setValue("draft");
     await wrapper.get('[data-field-name="kind"] input').setValue("b");
     await submit(wrapper);
-    expect(bulkUpdate).toHaveBeenCalledWith(["1", "2"], { kind: "b" });
+    expect(bulkUpdate).toHaveBeenCalledWith(["1"], { kind: "b" });
   });
 
   it("does not open a catalogue for mixed resolved form types", async () => {
@@ -276,7 +357,7 @@ describe("generated bulk catalogue", () => {
     });
   });
 
-  it("keeps the opened target IDs and retains only failed IDs for retry", async () => {
+  it("keeps the opened target IDs, names refused rows and retries only them", async () => {
     const bulkUpdate = vi
       .fn<
         (
@@ -294,18 +375,26 @@ describe("generated bulk catalogue", () => {
     await open(wrapper);
     await wrapper.findAll('tbody input[type="checkbox"]')[2]?.setValue(true);
     await apply(wrapper, "note");
+    await choose(wrapper, "note");
     await wrapper.get('[data-field-name="note"] input').setValue("draft");
     await submit(wrapper);
     expect(bulkUpdate).toHaveBeenNthCalledWith(1, ["1", "2"], {
       note: "draft",
     });
-    expect(wrapper.text()).toContain("Second row denied");
+    expect(wrapper.get('[data-bulk-failed="2"]').text()).toContain(
+      "Second row denied"
+    );
+    expect(wrapper.get('[data-bulk-failed="2"]').text()).toContain("Beta");
     expect(selected(wrapper)).toBe(2);
     expect(
       wrapper.get<HTMLInputElement>('[data-field-name="note"] input').element
         .value
     ).toBe("draft");
-    await submit(wrapper);
+    await wrapper
+      .findAll("button")
+      .find((button) => button.text() === "Retry the refused rows")
+      ?.trigger("click");
+    await flushPromises();
     expect(bulkUpdate).toHaveBeenNthCalledWith(2, ["2"], { note: "draft" });
     expect(selected(wrapper)).toBe(1);
   });
@@ -321,16 +410,18 @@ describe("generated bulk catalogue", () => {
     const wrapper = mountTable({ getTableActions: () => ({ bulkUpdate }) });
     await open(wrapper);
     await apply(wrapper, "note");
+    await choose(wrapper, "note");
     await wrapper.get('[data-field-name="note"] input').setValue("draft");
     await submit(wrapper);
     await submit(wrapper);
     expect(bulkUpdate).toHaveBeenCalledTimes(1);
+    expect(wrapper.find("[data-bulk-progress]").exists()).toBe(true);
     expect(
       wrapper.get('button[aria-label="Close"]').attributes("disabled")
     ).toBeDefined();
     reject(new Error("Offline"));
     await flushPromises();
-    expect(wrapper.text()).toContain("Offline");
+    expect(wrapper.get("[data-bulk-result]").text()).toContain("Offline");
     expect(selected(wrapper)).toBe(2);
     expect(
       wrapper.get<HTMLInputElement>('[data-field-name="note"] input').element
@@ -374,7 +465,7 @@ describe("generated bulk catalogue", () => {
     expect(await available(second)).toEqual(["address"]);
   });
 
-  it("blocks rows without edit permission and rechecks permission before saving", async () => {
+  it("blocks rows without edit permission: the preview refuses them before saving", async () => {
     const permission = reactive({ allowed: false });
     const bulkUpdate = vi.fn(async () => ({ success: true }));
     const wrapper = mountTable({
@@ -396,10 +487,15 @@ describe("generated bulk catalogue", () => {
     await wrapper.get('[aria-label="Bulk edit"]').trigger("click");
     await flushPromises();
     await apply(wrapper, "note");
+    await choose(wrapper, "note");
+    await wrapper.get('[data-field-name="note"] input').setValue("x");
     permission.allowed = false;
     await submit(wrapper);
     expect(bulkUpdate).not.toHaveBeenCalled();
-    expect(wrapper.text()).toContain("can no longer be edited");
+    expect(wrapper.get("[data-bulk-preview]").text()).toContain("Read-only");
+    expect(
+      wrapper.get("[data-bulk-apply]").attributes("disabled")
+    ).toBeDefined();
   });
 
   it("supports an explicit generated-column catalogue without a form provider", async () => {
@@ -412,6 +508,7 @@ describe("generated bulk catalogue", () => {
     await open(wrapper);
     expect(await available(wrapper)).toEqual(["name"]);
     await apply(wrapper, "name");
+    await choose(wrapper, "name");
     await wrapper.get('[data-field-name="name"] input').setValue("Updated");
     await submit(wrapper);
     expect(bulkUpdate).toHaveBeenCalledWith(["1", "2"], { name: "Updated" });
@@ -449,8 +546,10 @@ it("retains insertion order and removes a prepared property from the update", as
   });
   await open(wrapper);
   await apply(wrapper, "note");
+  await choose(wrapper, "note");
   await wrapper.get('[data-field-name="note"] input').setValue("Keep this");
   await apply(wrapper, "amount");
+  await choose(wrapper, "amount");
   await wrapper.get('[data-field-name="amount"] input').setValue(24);
   expect(
     wrapper
@@ -468,31 +567,24 @@ it("retains insertion order and removes a prepared property from the update", as
   expect(bulkUpdate).toHaveBeenCalledWith(["1", "2"], { note: "Keep this" });
 });
 
-it("disables invalid drafts and only offers clears accepted by the field schema", async () => {
+it("disables invalid drafts and never offers Clear on required fields", async () => {
   const bulkUpdate = vi.fn(async () => ({ success: true }));
   const wrapper = mountTable({ getTableActions: () => ({ bulkUpdate }) });
   await open(wrapper);
-  expect(
-    wrapper.get('button[type="submit"]').attributes("disabled")
-  ).toBeDefined();
+  expect(submitDisabled(wrapper)).toBe(true);
   await apply(wrapper, "amount");
+  await choose(wrapper, "amount");
   await wrapper.get('[data-field-name="amount"] input').setValue(-1);
   await flushPromises();
+  expect(submitDisabled(wrapper)).toBe(true);
+  await apply(wrapper, "name");
   expect(
-    wrapper.get('button[type="submit"]').attributes("disabled")
-  ).toBeDefined();
-  expect(
-    wrapper.find('[data-bulk-field="amount"] .yayaw-bulk-clear').exists()
+    wrapper.find('[data-bulk-field="name"] [data-bulk-op="clear"]').exists()
   ).toBe(false);
+  await wrapper.get('[aria-label="Remove Name"]').trigger("click");
   await wrapper.get('[data-field-name="amount"] input').setValue(0);
-  await apply(wrapper, "note");
-  await wrapper.get('[data-field-name="note"] input').setValue("Draft");
   await flushPromises();
-  await wrapper
-    .get('[data-bulk-field="note"] .yayaw-bulk-clear')
-    .trigger("click");
-  await submit(wrapper);
-  expect(bulkUpdate).toHaveBeenCalledWith(["1", "2"], { amount: 0, note: "" });
+  expect(submitDisabled(wrapper)).toBe(false);
 });
 
 it("searches properties and keeps a required field out of the patch after removal", async () => {
@@ -504,10 +596,9 @@ it("searches properties and keeps a required field out of the patch after remova
   expect(wrapper.findAll("[data-bulk-option]")).toHaveLength(1);
   await wrapper.get('[data-bulk-option="name"]').trigger("click");
   await flushPromises();
-  expect(
-    wrapper.find('[data-bulk-field="name"] .yayaw-bulk-clear').exists()
-  ).toBe(false);
+  await choose(wrapper, "name");
   await apply(wrapper, "note");
+  await choose(wrapper, "note");
   await wrapper.get('[data-field-name="note"] input').setValue("Updated");
   await wrapper.get('[aria-label="Remove Name"]').trigger("click");
   await submit(wrapper);

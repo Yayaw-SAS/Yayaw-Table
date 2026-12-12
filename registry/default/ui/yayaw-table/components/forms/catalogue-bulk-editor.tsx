@@ -1,25 +1,51 @@
 "use client";
 
 import { useStore } from "@tanstack/react-form";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useTableConfig } from "../../hooks/use-table-config";
 import {
-  type TableActions,
   useFormConfig,
   useTableActions,
   useTranslations,
 } from "../../providers/table-provider";
-import { bulkEditorMessages } from "../../utils/bulk-editor";
-import { BulkEditorFields } from "./bulk-editor-fields";
+import {
+  BULK_CONFIRM_ABOVE,
+  type BulkEditPlan,
+  type BulkFieldOperation,
+  type BulkOperationField,
+  type BulkOperationId,
+  type BulkRowChange,
+  type BulkRowResult,
+  type BulkUpdateAdapter,
+  bulkConfirmReasons,
+  bulkEmptyValue,
+  bulkFieldOperations,
+  bulkOperationIsAmount,
+  bulkOperationMissingValue,
+  bulkPlanChanges,
+  bulkSummaryText,
+  bulkUndoChanges,
+  bulkValueLabel,
+  fillBulkWords,
+  planBulkEdit,
+  runBulkChanges,
+  summarizeBulkValues,
+} from "../../utils/bulk-operations";
+import {
+  BulkProgress,
+  BulkResultList,
+  revealBulkRow,
+} from "../bulk-actions/bulk-result-list";
+import { BulkEditPreview } from "./bulk-edit-preview";
+import { type BulkDraftField, BulkEditorFields } from "./bulk-editor-fields";
 import { BulkEditorSurface } from "./bulk-editor-surface";
 import {
   bulkBlockedFields,
-  bulkCompletion,
   bulkFieldEditable,
   bulkFormConfig,
-  bulkFormValues,
-  bulkMixedFieldsOf,
+  bulkMixedDependenciesOf,
   bulkRuleContext,
   commonBulkValues,
   validateBulkDraft,
@@ -27,7 +53,13 @@ import {
 import { formValuesEqual, initialFormValues } from "./form-runtime";
 import { generateFormConfig } from "./generated-form-config";
 import { useFormBuilder } from "./hooks/use-form-builder";
-import type { FieldValues, FormConfigContext } from "./types";
+import type {
+  AnyFieldDefinition,
+  FieldValues,
+  FormConfig,
+  FormConfigContext,
+} from "./types";
+import { type BulkWords, useBulkWords } from "./use-bulk-words";
 
 export interface BulkEditTarget {
   id: string;
@@ -50,6 +82,119 @@ export function CatalogueBulkEditor(
   ) : null;
 }
 
+type BulkStep = "edit" | "preview" | "result" | "running";
+
+const UNDO_DURATION_MS = 10_000;
+
+/** Operations whose value is typed in the field's own editor. */
+const usesEditor = (op: BulkOperationId) =>
+  op === "replace" || op === "add" || op === "remove" || op === "append";
+
+type ColumnLike = {
+  id?: string;
+  accessorKey?: unknown;
+  bulk?: AnyFieldDefinition["bulk"];
+  unique?: boolean;
+  options?: unknown;
+};
+
+/** Column-level `bulk` and `unique` reach generated or host fields of the same name. */
+function withColumnBulk(
+  config: FormConfig,
+  columns: readonly ColumnLike[]
+): FormConfig {
+  const byName = new Map(
+    columns.map((column) => [
+      typeof column.accessorKey === "string" ? column.accessorKey : column.id,
+      column,
+    ])
+  );
+  return {
+    ...config,
+    fields: config.fields.map((field) => {
+      const column = byName.get(field.name);
+      return column
+        ? {
+            ...field,
+            bulk: field.bulk ?? column.bulk,
+            unique: field.unique ?? column.unique,
+          }
+        : field;
+    }),
+  };
+}
+
+function bulkShape(
+  field: AnyFieldDefinition,
+  columnOptions?: unknown
+): BulkOperationField {
+  const extra = field as {
+    multiple?: boolean;
+    withTime?: boolean;
+    timeZone?: string;
+  };
+  return {
+    name: field.name,
+    label: field.label,
+    type: field.type,
+    required: field.required,
+    bulk: field.bulk,
+    bulkEdit: field.bulkEdit,
+    unique: field.unique,
+    readOnly: field.readOnly,
+    multiple: extra.multiple,
+    withTime: extra.withTime,
+    timeZone: extra.timeZone,
+    options: Array.isArray(field.options) ? field.options : columnOptions,
+  };
+}
+
+/** The value an operation starts with in the field's editor. */
+function startValue(
+  op: BulkOperationId,
+  name: string,
+  config: FormConfig,
+  initial: FieldValues
+): unknown {
+  if (op === "add" || op === "remove") {
+    return [];
+  }
+  if (op === "append") {
+    return "";
+  }
+  return initialFormValues(config, initial)[name];
+}
+
+function showUndoToast({
+  plan,
+  succeeded,
+  words,
+  undo,
+}: {
+  plan: BulkEditPlan;
+  succeeded: string[];
+  words: BulkWords;
+  undo?: () => Promise<void>;
+}) {
+  const message = fillBulkWords(words.updatedToast, {
+    count: succeeded.length,
+  });
+  if (!undo) {
+    toast.success(message);
+    return;
+  }
+  toast.success(message, {
+    duration: UNDO_DURATION_MS,
+    action: {
+      label: words.undo,
+      onClick: () => {
+        undo().catch(() => undefined);
+      },
+    },
+    id: `bulk-undo-${plan.rows.map((row) => row.id).join("|")}`,
+  });
+}
+
 /** A bulk draft owns its targets. Changes to the live table selection never add targets. */
 function BulkEditorForm({
   targets,
@@ -57,30 +202,29 @@ function BulkEditorForm({
   tableType,
   onClose,
   onCompleted,
-}: {
-  targets: BulkEditTarget[];
-  tableId: string;
-  tableType: string;
-  onClose: () => void;
-  onCompleted: (ids: string[]) => Promise<void>;
-}) {
+}: BulkEditorProps) {
   const { config: tableConfig } = useTableConfig(tableType);
   const getFormConfig = useFormConfig();
   const getActions = useTableActions();
-  const { locale, translations } = useTranslations();
-  const messages = {
-    ...bulkEditorMessages(locale),
-    ...translations.bulk?.editor,
-  };
-  const [remaining, setRemaining] = useState(targets);
+  const { locale } = useTranslations();
+  const words = useBulkWords();
+  const bulkSettings = tableConfig.table.bulkEdit;
+  const [remaining] = useState(targets);
   const [applied, setApplied] = useState<string[]>([]);
+  const [ops, setOps] = useState<Record<string, BulkOperationId>>({});
+  const [amounts, setAmounts] = useState<Record<string, string>>({});
   const initial = useMemo(
     () => commonBulkValues(targets.map((target) => target.row)),
     [targets]
   );
   const [values, setValues] = useState(initial);
-  const [busy, setBusy] = useState(false);
+  const [step, setStep] = useState<BulkStep>("edit");
+  const [plan, setPlan] = useState<BulkEditPlan>();
+  const [confirmed, setConfirmed] = useState(false);
+  const [progress, setProgress] = useState({ done: 0, total: 0 });
+  const [results, setResults] = useState<BulkRowResult[]>([]);
   const [error, setError] = useState<string>();
+  const opOf = (name: string): BulkOperationId => ops[name] ?? "keep";
   const formTypes = [
     ...new Set(
       remaining.map(
@@ -92,8 +236,14 @@ function BulkEditorForm({
     ),
   ];
   const formType = formTypes[0] ?? tableType;
-  const context = useMemo<FormConfigContext>(
-    () => ({
+  // Kept fields are not part of the draft: their rows' values still apply to rules.
+  const activeNames = applied.filter((name) => opOf(name) !== "keep");
+  const activeKey = activeNames.map((name) => `${name}:${opOf(name)}`).join();
+  const context = useMemo<FormConfigContext>(() => {
+    const active = activeKey
+      ? activeKey.split(",").map((entry) => entry.split(":")[0] ?? "")
+      : [];
+    return {
       formType,
       tableType,
       tableId,
@@ -103,19 +253,21 @@ function BulkEditorForm({
       bulkEdit: {
         ids: remaining.map((target) => target.id),
         rows: remaining.map((target) => target.row),
-        fields: applied,
+        fields: active,
       },
-    }),
-    [formType, tableType, tableId, initial, values, remaining, applied]
-  );
+    };
+  }, [formType, tableType, tableId, initial, values, remaining, activeKey]);
   const config = useMemo(
     () =>
-      getFormConfig?.(formType, context) ??
-      generateFormConfig(
-        formType,
-        tableConfig.columns.definitions,
-        values,
-        remaining.map((target) => target.row)
+      withColumnBulk(
+        getFormConfig?.(formType, context) ??
+          generateFormConfig(
+            formType,
+            tableConfig.columns.definitions,
+            values,
+            remaining.map((target) => target.row)
+          ),
+        tableConfig.columns.definitions as ColumnLike[]
       ),
     [
       getFormConfig,
@@ -126,11 +278,25 @@ function BulkEditorForm({
       remaining,
     ]
   );
+  const columnOptions = useMemo(
+    () =>
+      new Map(
+        (tableConfig.columns.definitions as ColumnLike[]).map((column) => [
+          typeof column.accessorKey === "string"
+            ? column.accessorKey
+            : column.id,
+          column.options,
+        ])
+      ),
+    [tableConfig.columns.definitions]
+  );
   // Declared rules read the draft, or the value every row shares.
   const ruleContext = useMemo(
     () => bulkRuleContext(config, context),
     [config, context]
   );
+  const fieldOf = (name: string) =>
+    config.fields.find((field) => field.name === name);
   const editable = config.fields.filter((field) =>
     bulkFieldEditable(field, ruleContext)
   );
@@ -138,26 +304,37 @@ function BulkEditorForm({
     config.fields.filter((field) => !applied.includes(field.name)),
     ruleContext
   );
-  const validationConfig = useMemo(
-    () => bulkFormConfig(config, ruleContext),
-    [config, ruleContext]
-  );
-  const [draftState, setDraftState] = useState<{
-    valid: boolean;
-    clearValues: FieldValues;
-  }>({ valid: false, clearValues: {} });
+  const validationConfig = useMemo(() => {
+    const base = bulkFormConfig(config, ruleContext);
+    const editors = new Set(
+      activeKey
+        .split(",")
+        .map((entry) => entry.split(":"))
+        .filter(([, op]) => op && usesEditor(op as BulkOperationId))
+        .map(([name]) => name)
+    );
+    return {
+      ...base,
+      fields: base.fields.filter((field) => editors.has(field.name)),
+    };
+  }, [config, ruleContext, activeKey]);
+  const [draftValid, setDraftValid] = useState(true);
   useEffect(() => {
     let cancelled = false;
-    setDraftState((previous) => ({ ...previous, valid: false }));
+    if (!validationConfig.fields.length) {
+      setDraftValid(true);
+      return;
+    }
+    setDraftValid(false);
     validateBulkDraft(validationConfig, ruleContext)
       .then((next) => {
         if (!cancelled) {
-          setDraftState(next);
+          setDraftValid(next.valid);
         }
       })
       .catch(() => {
         if (!cancelled) {
-          setDraftState({ valid: false, clearValues: {} });
+          setDraftValid(false);
         }
       });
     return () => {
@@ -165,99 +342,223 @@ function BulkEditorForm({
     };
   }, [validationConfig, ruleContext]);
   const canSave = () =>
-    tableConfig.table.allowBulkEdit !== false &&
-    formTypes.length === 1 &&
-    remaining.every(
-      (target) => tableConfig.table.canEditRow?.(target.row) !== false
-    );
-  const eligibility = useRef(canSave);
-  eligibility.current = canSave;
+    tableConfig.table.allowBulkEdit !== false && formTypes.length === 1;
+  // A field a rule now hides or locks on some row leaves the draft (and the patch).
+  const shapes = new Map(
+    applied.flatMap((name) => {
+      const field = fieldOf(name);
+      return field && bulkFieldEditable(field, ruleContext)
+        ? [[name, bulkShape(field, columnOptions.get(name))]]
+        : [];
+    })
+  );
+  const operationOf = (name: string): BulkFieldOperation => {
+    const op = opOf(name);
+    return {
+      op,
+      value: bulkOperationIsAmount(op) ? amounts[name] : values[name],
+    };
+  };
+  const label = (shape: BulkOperationField) => (value: unknown) =>
+    bulkValueLabel(shape, value, words);
+  const drafts: BulkDraftField[] = applied.flatMap((name) => {
+    const field = fieldOf(name);
+    const shape = shapes.get(name);
+    if (!(field && shape)) {
+      return [];
+    }
+    const op = opOf(name);
+    return [
+      {
+        field,
+        shape,
+        operations: bulkFieldOperations(shape),
+        op,
+        amount: amounts[name] ?? "",
+        summary: bulkSummaryText(
+          summarizeBulkValues(
+            shape,
+            remaining.map((target) => target.row),
+            label(shape)
+          ),
+          words
+        ),
+        missing: bulkOperationMissingValue(operationOf(name), locale),
+        mixed: bulkMixedDependenciesOf(field, ruleContext),
+      },
+    ];
+  });
   const builder = useFormBuilder({
     config: validationConfig,
     context: ruleContext,
     initialData: initial,
     onValuesChange: (next) =>
       setValues((previous) =>
-        formValuesEqual(previous, next) ? previous : next
+        formValuesEqual(previous, next) ? previous : { ...previous, ...next }
       ),
     formOptions: {
-      onSubmit: async (validated) => {
-        if (busy) {
-          return;
-        }
-        if (!canSave()) {
-          setError(
-            "These rows cannot share a bulk editor or are no longer editable."
-          );
-          return;
-        }
-        if (!validationConfig.fields.length) {
-          setError("Choose at least one field to apply.");
-          return;
-        }
-        setBusy(true);
-        setError(undefined);
-        try {
-          const patch = bulkFormValues(validationConfig, validated);
-          const payload = config.transform
-            ? await config.transform(patch, context)
-            : patch;
-          if (!eligibility.current()) {
-            throw new Error("These rows are no longer editable.");
-          }
-          const result = await getActions?.(tableType)?.bulkUpdate?.(
-            remaining.map((target) => target.id),
-            payload
-          );
-          await completeUpdate(result);
-        } catch (cause) {
-          setError(cause instanceof Error ? cause.message : String(cause));
-        } finally {
-          setBusy(false);
-        }
+      onSubmit: () => {
+        openPreview();
       },
     },
   });
-  async function completeUpdate(
-    result:
-      | Awaited<ReturnType<NonNullable<TableActions["bulkUpdate"]>>>
-      | undefined
-  ) {
-    if (!result) {
-      throw new Error("Bulk update is not configured.");
-    }
-    const progress = bulkCompletion(
-      remaining.map((target) => target.id),
-      result
-    );
-    if (progress.completed.length) {
-      setRemaining((previous) =>
-        previous.filter((target) => progress.remaining.includes(target.id))
-      );
-      await onCompleted(progress.completed);
-    }
-    if (!result.success) {
-      builder.form.setErrorMap({
-        onServer: { fields: result.fieldErrors ?? {} },
-      } as never);
-      throw new Error(
-        result.error ??
-          "Some rows could not be updated. Retry the remaining rows."
-      );
-    }
-    onClose();
-  }
-  const validatingOrSubmitting = useStore(
+  const submitting = useStore(
     builder.form.store,
     (state) => state.isSubmitting
   );
-  const working = busy || validatingOrSubmitting;
+  const working = step === "running" || submitting;
+  const ready =
+    canSave() &&
+    activeNames.length > 0 &&
+    draftValid &&
+    drafts.every((draft) => !draft.missing);
+
+  const computePlan = () =>
+    planBulkEdit({
+      targets: remaining,
+      fields: [...shapes.values()],
+      operations: Object.fromEntries(
+        applied.map((name) => [name, operationOf(name)])
+      ),
+      blockRow: (row) =>
+        tableConfig.table.canEditRow?.(row) === false ? "" : undefined,
+      blockedReason: words.blockedReadOnly,
+      options: { locale },
+    });
+
+  const adapter = (): BulkUpdateAdapter | undefined => {
+    const actions = getActions?.(tableType);
+    if (!(actions?.onBulkUpdate || actions?.bulkUpdate || actions?.update)) {
+      return;
+    }
+    return {
+      onBulkUpdate: actions.onBulkUpdate,
+      bulkUpdate: actions.bulkUpdate,
+      update: actions.update,
+    };
+  };
+
+  const transformed = (changes: BulkRowChange[]) => {
+    const transform = config.transform;
+    return transform
+      ? Promise.all(
+          changes.map(async (change) => ({
+            ...change,
+            patch: await transform(change.patch, {
+              ...context,
+              row: change.row,
+            } as FormConfigContext),
+          }))
+        )
+      : Promise.resolve(changes);
+  };
+
+  const undoFor = (target: BulkEditPlan, succeeded: string[]) => {
+    const undoEnabled = bulkSettings?.undo !== false;
+    const send = adapter();
+    if (!(undoEnabled && send) || target.irreversible) {
+      return;
+    }
+    return async () => {
+      const outcome = await runBulkChanges(
+        await transformed(bulkUndoChanges(target, succeeded)),
+        send
+      );
+      const failed = outcome.filter((result) => !result.success).length;
+      if (failed) {
+        toast.error(fillBulkWords(words.undoFailed, { count: failed }));
+      } else {
+        toast.success(fillBulkWords(words.undone, { count: outcome.length }));
+      }
+      await onCompleted([]);
+    };
+  };
+
+  const run = async (target: BulkEditPlan, only?: readonly string[]) => {
+    const send = adapter();
+    if (!send) {
+      setError(words.notConfigured);
+      return;
+    }
+    setError(undefined);
+    const changes = bulkPlanChanges(target).filter(
+      (change) => !only || only.includes(change.id)
+    );
+    setStep("running");
+    setProgress({ done: 0, total: changes.length });
+    try {
+      const outcome = await runBulkChanges(
+        await transformed(changes),
+        send,
+        (done, total) => setProgress({ done, total })
+      );
+      const merged = only
+        ? [...results.filter((result) => !only.includes(result.id)), ...outcome]
+        : outcome;
+      setResults(merged);
+      const succeeded = outcome
+        .filter((result) => result.success)
+        .map((result) => result.id);
+      if (succeeded.length) {
+        await onCompleted(succeeded);
+      }
+      const allSucceeded = merged
+        .filter((result) => result.success)
+        .map((result) => result.id);
+      if (merged.every((result) => result.success)) {
+        onClose();
+        showUndoToast({
+          plan: target,
+          succeeded: allSucceeded,
+          words,
+          undo: undoFor(target, allSucceeded),
+        });
+        return;
+      }
+      setStep("result");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+      setStep("preview");
+    }
+  };
+
+  function openPreview() {
+    if (!ready) {
+      return;
+    }
+    const next = computePlan();
+    setPlan(next);
+    setConfirmed(false);
+    const reasons = bulkConfirmReasons(
+      next,
+      bulkSettings?.confirmAbove ?? BULK_CONFIRM_ABOVE
+    );
+    if (bulkSettings?.preview === false && !reasons.length && next.changed) {
+      run(next).catch(() => undefined);
+      return;
+    }
+    setStep("preview");
+  }
+
+  const reasons = plan
+    ? bulkConfirmReasons(plan, bulkSettings?.confirmAbove ?? BULK_CONFIRM_ABOVE)
+    : [];
+  const labels = Object.fromEntries(
+    (plan?.rows ?? []).map((row) => [row.id, row.label])
+  );
+  const formatPreview = (name: string, value: unknown) => {
+    const shape = shapes.get(name);
+    return shape ? bulkValueLabel(shape, value, words) : String(value ?? "");
+  };
   const count = remaining.length;
+  const failedIds = results
+    .filter((result) => !result.success)
+    .map((result) => result.id);
   return (
     <BulkEditorSurface
       busy={working}
-      closeLabel={messages.close}
-      description={messages.description}
+      closeLabel={words.close}
+      description={words.description}
       onClose={onClose}
       presentation={
         tableConfig.presentation ??
@@ -265,7 +566,7 @@ function BulkEditorForm({
         tableConfig.form?.presentation ??
         tableConfig.form?.layout?.mode
       }
-      title={(count === 1 ? messages.titleOne : messages.titleMany).replace(
+      title={(count === 1 ? words.titleOne : words.titleMany).replace(
         "{count}",
         String(count)
       )}
@@ -277,72 +578,149 @@ function BulkEditorForm({
     >
       <form
         className="yayaw-record-content"
+        data-bulk-step={step}
         onSubmit={async (event) => {
           event.preventDefault();
-          if (!working && draftState.valid) {
+          if (step === "edit" && !working && ready) {
             await builder.form.handleSubmit();
           }
         }}
       >
-        <div className="yayaw-record-body">
-          {formTypes.length > 1 && (
-            <p role="alert">Select rows using the same form type.</p>
-          )}
+        <div className="yayaw-record-body space-y-4">
+          {formTypes.length > 1 && <p role="alert">{words.mixedForms}</p>}
           {error && (
-            <p className="mb-4 text-destructive text-sm" role="alert">
+            <p className="text-destructive text-sm" role="alert">
               {error}
             </p>
           )}
-          <BulkEditorFields
-            available={editable.filter(
-              (field) => !applied.includes(field.name)
-            )}
-            blocked={blocked}
-            clearValues={draftState.clearValues}
-            context={ruleContext}
-            disabled={working || !canSave()}
-            fields={builder.fields}
-            form={builder.form}
-            messages={messages}
-            mixedOf={(field) => bulkMixedFieldsOf(field, ruleContext)}
-            onAdd={(name) => {
-              if (builder.form.getFieldValue(name) === undefined) {
-                builder.form.setFieldValue(
-                  name,
-                  initialFormValues(config, initial)[name]
-                );
+          <div hidden={step !== "edit"}>
+            <BulkEditorFields
+              available={editable.filter(
+                (field) => !applied.includes(field.name)
+              )}
+              blocked={blocked}
+              builderFields={builder.fields}
+              context={ruleContext}
+              disabled={working || !canSave()}
+              drafts={drafts}
+              form={builder.form}
+              onAdd={(name) =>
+                setApplied((previous) =>
+                  previous.includes(name) ? previous : [...previous, name]
+                )
               }
-              setApplied((previous) =>
-                previous.includes(name) ? previous : [...previous, name]
-              );
-            }}
-            onRemove={(name) =>
-              setApplied((previous) =>
-                previous.filter((field) => field !== name)
-              )
-            }
-          />
+              onAmountChange={(name, value) =>
+                setAmounts((previous) => ({ ...previous, [name]: value }))
+              }
+              onOperationChange={(name, op) => {
+                setOps((previous) => ({ ...previous, [name]: op }));
+                if (usesEditor(op)) {
+                  const value = startValue(op, name, config, initial);
+                  builder.form.setFieldValue(name, value as never);
+                  setValues((previous) => ({ ...previous, [name]: value }));
+                } else if (op === "clear") {
+                  const shape = shapes.get(name);
+                  setValues((previous) => ({
+                    ...previous,
+                    [name]: shape ? bulkEmptyValue(shape) : null,
+                  }));
+                }
+              }}
+              onRemove={(name) => {
+                setApplied((previous) =>
+                  previous.filter((field) => field !== name)
+                );
+                setOps((previous) => ({ ...previous, [name]: "keep" }));
+              }}
+              words={words}
+            />
+          </div>
+          {step === "preview" && plan ? (
+            <BulkEditPreview
+              confirmed={confirmed}
+              format={formatPreview}
+              onConfirmedChange={setConfirmed}
+              plan={plan}
+              reasons={reasons}
+              words={words}
+            />
+          ) : null}
+          {step === "running" ? (
+            <BulkProgress
+              done={progress.done}
+              total={progress.total}
+              words={words}
+            />
+          ) : null}
+          {step === "result" ? (
+            <BulkResultList
+              labels={labels}
+              onRetry={() => {
+                if (plan) {
+                  run(plan, failedIds).catch(() => undefined);
+                }
+              }}
+              onShowRow={bulkSettings?.onShowRow ?? revealBulkRow}
+              results={results}
+              words={words}
+            />
+          ) : null}
         </div>
         <footer className="yayaw-record-footer">
-          <Button
-            disabled={working}
-            onClick={onClose}
-            type="button"
-            variant="outline"
-          >
-            {messages.cancel}
-          </Button>
-          <Button
-            disabled={working || !canSave() || !draftState.valid}
-            type="submit"
-          >
-            {working
-              ? messages.saving
-              : (count === 1 ? messages.applyOne : messages.applyMany).replace(
-                  "{count}",
-                  String(count)
-                )}
-          </Button>
+          {step === "edit" ? (
+            <>
+              <Button
+                disabled={working}
+                onClick={onClose}
+                type="button"
+                variant="outline"
+              >
+                {words.cancel}
+              </Button>
+              <Button disabled={working || !ready} type="submit">
+                {bulkSettings?.preview === false
+                  ? (count === 1 ? words.applyOne : words.applyMany).replace(
+                      "{count}",
+                      String(count)
+                    )
+                  : words.preview}
+              </Button>
+            </>
+          ) : null}
+          {step === "preview" && plan ? (
+            <>
+              <Button
+                onClick={() => setStep("edit")}
+                type="button"
+                variant="outline"
+              >
+                {words.back}
+              </Button>
+              <Button
+                data-bulk-apply=""
+                disabled={!plan.changed || (reasons.length > 0 && !confirmed)}
+                onClick={() => {
+                  run(plan).catch(() => undefined);
+                }}
+                type="button"
+                variant={reasons.includes("clear") ? "destructive" : "default"}
+              >
+                {plan.changed === 1
+                  ? words.applyChangesOne
+                  : fillBulkWords(words.applyChanges, { count: plan.changed })}
+              </Button>
+            </>
+          ) : null}
+          {step === "running" ? (
+            <Button disabled type="button">
+              {words.saving}
+            </Button>
+          ) : null}
+          {step === "result" ? (
+            <Button onClick={onClose} type="button">
+              {words.done}
+            </Button>
+          ) : null}
         </footer>
       </form>
     </BulkEditorSurface>

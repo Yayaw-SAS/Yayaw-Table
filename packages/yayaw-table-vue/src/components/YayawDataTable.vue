@@ -53,6 +53,7 @@ import TableFilterBar from "./filters/TableFilterBar.vue";
 import TableNotice from "./notice/TableNotice.vue";
 import { createFilterMenuStore } from "../composables/use-filter-menu";
 import CatalogueForm from "./forms/CatalogueForm.vue";
+import BulkEditor from "./forms/BulkEditor.vue";
 import RecordDetails from "./details/RecordDetails.vue";
 import type { DetailRevertHandler, RecordDetailsConfig } from "../record-details";
 import GalleryView from "./gallery/GalleryView.vue";
@@ -949,7 +950,8 @@ defineExpose({ refresh, getViewConfig: () => viewConfig.value });
     </div>
 
     <BulkActions v-if="selectedRows.length" />
-    <CatalogueForm v-if="form.open && !currentDetailRow">
+    <BulkEditor v-if="form.open && form.bulk && !currentDetailRow" :key="form.bulk.ids.join('|')" />
+    <CatalogueForm v-else-if="form.open && !currentDetailRow">
       <template v-for="(_, name) in $slots" #[name]="scope"><slot :name="name" v-bind="scope" /></template>
     </CatalogueForm>
     <PlanningSurface v-if="planning" :session="planning" :labels="ganttLabels" :locale="locale" :formatters="planningFormat" :on-open-record="recordDetails || onOpenDetails ? (task) => {if (task.record) openDetails(task.record)} : undefined" />

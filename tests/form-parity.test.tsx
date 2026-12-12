@@ -771,9 +771,9 @@ it("disables invalid drafts, preserves zero and confirms clears", async () => {
     bulkButton("Preview changes").click();
     await settle();
   });
-  expect(
-    document.querySelector("[data-bulk-preview-count]")?.textContent
-  ).toBe("2 of 2 rows change");
+  expect(document.querySelector("[data-bulk-preview-count]")?.textContent).toBe(
+    "2 of 2 rows change"
+  );
   expect(document.querySelector("[data-bulk-confirm]")?.textContent).toContain(
     "Note will be cleared"
   );

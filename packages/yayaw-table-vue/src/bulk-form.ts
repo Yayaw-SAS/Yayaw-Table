@@ -80,15 +80,24 @@ export const bulkMixedDependenciesOf = (
   if (!(state && context.formRules)) {
     return [];
   }
-  const ids = bulkMixedDependencyIds(context.formRules, field.name, state.mixed);
-  const labels = bulkMixedDependencies(context.formRules, field.name, state.mixed);
+  const ids = bulkMixedDependencyIds(
+    context.formRules,
+    field.name,
+    state.mixed
+  );
+  const labels = bulkMixedDependencies(
+    context.formRules,
+    field.name,
+    state.mixed
+  );
   return ids.map((id, index) => ({ id, label: labels[index] ?? id }));
 };
 
 /** Unique, read-only and `bulk: false` fields are never bulk edited. */
 const bulkExcluded = (field: FormFieldDefinition): boolean =>
   reservedFields.has(field.name) ||
-  bulkFieldExclusion(field as Parameters<typeof bulkFieldExclusion>[0]) !== undefined;
+  bulkFieldExclusion(field as Parameters<typeof bulkFieldExclusion>[0]) !==
+    undefined;
 
 /** Legacy predicates run per row, with the draft's changed dependencies. */
 const editableInEveryRow = (

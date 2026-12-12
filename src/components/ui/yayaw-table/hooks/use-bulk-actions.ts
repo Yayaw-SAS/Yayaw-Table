@@ -1574,13 +1574,15 @@ export function useBulkActions<TData>({
       }
     }
 
-    if (provider?.actions.bulkUpdate) {
+    if (provider?.actions.bulkUpdate || provider?.actions.onBulkUpdate) {
       setBulkEditTargets(buildBulkEditTargets(selectedRows));
       return successResult;
     }
 
     const resolution = resolveBulkEditWithoutCustom({
-      hasBulkUpdateAction: Boolean(provider?.actions.bulkUpdate),
+      hasBulkUpdateAction: Boolean(
+        provider?.actions.bulkUpdate || provider?.actions.onBulkUpdate
+      ),
     });
 
     toast.info(resolution.message);
@@ -1594,6 +1596,7 @@ export function useBulkActions<TData>({
     selectedRows,
     onBulkEdit,
     provider?.actions.bulkUpdate,
+    provider?.actions.onBulkUpdate,
   ]);
 
   // Handle bulk delete

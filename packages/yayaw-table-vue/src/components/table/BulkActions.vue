@@ -99,7 +99,11 @@ const canBulkEdit = computed(
     context.selectedRows.value.every(
       (row) => context.config.table.canEditRow?.(row) !== false
     ) &&
-    Boolean(context.onBulkEdit || context.actions.value?.bulkUpdate)
+    Boolean(
+      context.onBulkEdit ||
+        context.actions.value?.bulkUpdate ||
+        context.actions.value?.onBulkUpdate
+    )
 );
 const canBulkDelete = computed(
   () =>

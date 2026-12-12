@@ -37,6 +37,8 @@ interface TableActions {
   bulkDelete?: (ids: string[]) => Promise<ActionResult>;
   bulkCopy?: (ids: string[]) => Promise<ActionResult>;
   bulkUpdate?: (ids: string[], updateData: unknown) => Promise<ActionResult>;
+  /** Bulk edit in one request, each row with its own patch. */
+  onBulkUpdate?: (changes: unknown[]) => Promise<unknown>;
 }
 
 /**

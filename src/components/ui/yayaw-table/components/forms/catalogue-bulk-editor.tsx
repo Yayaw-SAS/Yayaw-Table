@@ -343,10 +343,13 @@ function BulkEditorForm({
   }, [validationConfig, ruleContext]);
   const canSave = () =>
     tableConfig.table.allowBulkEdit !== false && formTypes.length === 1;
+  // A field a rule now hides or locks on some row leaves the draft (and the patch).
   const shapes = new Map(
     applied.flatMap((name) => {
       const field = fieldOf(name);
-      return field ? [[name, bulkShape(field, columnOptions.get(name))]] : [];
+      return field && bulkFieldEditable(field, ruleContext)
+        ? [[name, bulkShape(field, columnOptions.get(name))]]
+        : [];
     })
   );
   const operationOf = (name: string): BulkFieldOperation => {

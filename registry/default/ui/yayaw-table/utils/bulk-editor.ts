@@ -79,15 +79,15 @@ export const bulkConditionMessages = (locale = "en") =>
   locale.startsWith("fr")
     ? {
         mixedBlocked:
-          "Dépend de {fields}, dont les valeurs diffèrent entre les lignes. Modifiez d’abord {fields}.",
+          "Choisissez d’abord {fields} : ses valeurs diffèrent entre les lignes.",
         mixedNote:
-          "Les valeurs de {fields} diffèrent entre les lignes : la condition est considérée comme non remplie.",
+          "{fields} diffère entre les lignes : cette règle ne s’applique pas. Choisissez d’abord {fields}.",
       }
     : {
         mixedBlocked:
-          "Depends on {fields}, whose values differ across the selection. Set {fields} first.",
+          "Choose {fields} first: its values differ across the selection.",
         mixedNote:
-          "Values of {fields} differ across the selection: the condition is treated as not met.",
+          "{fields} differs across the selection, so this rule does not apply. Choose {fields} first.",
       };
 
 const sameValue = (left: unknown, right: unknown) =>
@@ -134,6 +134,15 @@ export function bulkConditionState(input: BulkConditionInput): {
     evaluation: evaluateForm(input.rules, values, input.fields, { mixed }),
     mixed,
   };
+}
+
+/** Ids of the mixed fields the rules of `target` read (for "Choose … first" links). */
+export function bulkMixedDependencyIds(
+  input: Pick<BulkConditionInput, "rules">,
+  target: string,
+  mixed: readonly string[]
+): string[] {
+  return rulesReading(input.rules, target, mixed);
 }
 
 /** Labels of the mixed fields the rules of `target` read. */

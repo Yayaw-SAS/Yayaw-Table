@@ -1,0 +1,1107 @@
+/**
+ * Bulk edit operations, shared by the React and Vue editions (copied by
+ * `contracts:sync`). Every field of a bulk draft starts on "keep": nothing is
+ * sent for it until the user picks an operation. Operations are computed per
+ * row on the stored value, then grouped into as few requests as possible.
+ */
+import {
+  calendarDay,
+  dateTimeFromInput,
+  dateTimeInputValue,
+  parseLocaleNumber,
+} from "./value-format";
+
+export const BULK_OPERATIONS = [
+  "keep",
+  "replace",
+  "clear",
+  "add",
+  "remove",
+  "increaseBy",
+  "increasePercent",
+  "shiftDays",
+  "append",
+] as const;
+
+/** One operation of a bulk draft field. */
+export type BulkOperationId = (typeof BULK_OPERATIONS)[number];
+
+/** `field.bulk` (form fields) and `column.bulk` (generated fields). */
+export interface BulkFieldConfig {
+  /**
+   * Operations offered, in this order, among those the field's type
+   * supports. "keep" always comes first; "clear" is dropped on required
+   * fields.
+   */
+  ops?: readonly BulkOperationId[];
+  /** The change cannot be undone (a send, a sync…): always confirmed, no undo. */
+  irreversible?: boolean;
+}
+
+/** `false` keeps the field out of bulk editing. */
+export type BulkFieldSetting = boolean | BulkFieldConfig;
+
+/** What bulk operations read of a form field or column. */
+export interface BulkOperationField {
+  name: string;
+  label?: string;
+  type: string;
+  required?: boolean;
+  bulk?: BulkFieldSetting;
+  /** Legacy switch, same as `bulk: false`. */
+  bulkEdit?: boolean;
+  /** Values that must stay unique per row are never bulk edited. */
+  unique?: boolean;
+  readOnly?: boolean;
+  /** A relation or choice holding several values. */
+  multiple?: boolean;
+  withTime?: boolean;
+  timeZone?: string;
+  /** Static options give the summary its labels. */
+  options?: unknown;
+  /** Text appended by "append" goes on a new line in long text. */
+  multiline?: boolean;
+}
+
+/** The operation chosen for a field, with its value or amount. */
+export interface BulkFieldOperation {
+  op: BulkOperationId;
+  value?: unknown;
+}
+
+export type BulkFieldKind =
+  | "boolean"
+  | "choice"
+  | "date"
+  | "multi"
+  | "number"
+  | "other"
+  | "text";
+
+const MULTI_TYPES = new Set(["multiSelect", "tags", "multiOption"]);
+const NUMBER_TYPES = new Set([
+  "number",
+  "money",
+  "currency",
+  "percent",
+  "integer",
+  "rating",
+]);
+const DATE_TYPES = new Set(["date", "dateTime", "datetime"]);
+const TEXT_TYPES = new Set([
+  "text",
+  "string",
+  "textarea",
+  "url",
+  "email",
+  "phone",
+  "tel",
+]);
+const BOOLEAN_TYPES = new Set(["checkbox", "switch", "boolean"]);
+const CHOICE_TYPES = new Set([
+  "select",
+  "radio",
+  "select-with-add-new",
+  "option",
+  "status",
+  "tablePicker",
+]);
+
+/** The family of a field's type, which decides its operations. */
+export function bulkFieldKind(field: BulkOperationField): BulkFieldKind {
+  if (MULTI_TYPES.has(field.type) || field.multiple === true) {
+    return "multi";
+  }
+  if (NUMBER_TYPES.has(field.type)) {
+    return "number";
+  }
+  if (DATE_TYPES.has(field.type)) {
+    return "date";
+  }
+  if (TEXT_TYPES.has(field.type)) {
+    return "text";
+  }
+  if (BOOLEAN_TYPES.has(field.type)) {
+    return "boolean";
+  }
+  return CHOICE_TYPES.has(field.type) ? "choice" : "other";
+}
+
+const KIND_OPERATIONS: Record<BulkFieldKind, readonly BulkOperationId[]> = {
+  multi: ["replace", "add", "remove", "clear"],
+  number: ["replace", "increaseBy", "increasePercent", "clear"],
+  date: ["replace", "shiftDays", "clear"],
+  text: ["replace", "append", "clear"],
+  boolean: ["replace"],
+  choice: ["replace", "clear"],
+  other: ["replace", "clear"],
+};
+
+const UNCLEARABLE_TYPES = new Set(["custom"]);
+
+/** Why a field stays out of bulk editing, or `undefined` when it can be edited. */
+export function bulkFieldExclusion(
+  field: BulkOperationField
+): "disabled" | "readOnly" | "unique" | undefined {
+  if (field.bulk === false || field.bulkEdit === false) {
+    return "disabled";
+  }
+  if (field.unique === true) {
+    return "unique";
+  }
+  return field.readOnly === true ? "readOnly" : undefined;
+}
+
+/** The value "clear" writes: `[]` for lists, `""` for text, `null` otherwise. */
+export function bulkEmptyValue(field: BulkOperationField): unknown {
+  const kind = bulkFieldKind(field);
+  if (kind === "multi") {
+    return [];
+  }
+  return kind === "text" ? "" : null;
+}
+
+/** The operations a field offers, "keep" first. */
+export function bulkFieldOperations(
+  field: BulkOperationField
+): BulkOperationId[] {
+  const kind = bulkFieldKind(field);
+  const supported = KIND_OPERATIONS[kind];
+  const configured =
+    typeof field.bulk === "object" && field.bulk.ops?.length
+      ? field.bulk.ops.filter((op) => supported.includes(op))
+      : supported;
+  const clearable = !(field.required || UNCLEARABLE_TYPES.has(field.type));
+  return [
+    "keep",
+    ...configured.filter(
+      (op, index) =>
+        op !== "keep" &&
+        configured.indexOf(op) === index &&
+        (op !== "clear" || clearable)
+    ),
+  ];
+}
+
+/** Operations that need a value or an amount. */
+export const bulkOperationNeedsValue = (op: BulkOperationId): boolean =>
+  op !== "keep" && op !== "clear";
+
+/** Operations whose value is a number typed beside the field (amount, %, days). */
+export const bulkOperationIsAmount = (op: BulkOperationId): boolean =>
+  op === "increaseBy" || op === "increasePercent" || op === "shiftDays";
+
+/** `null`, `undefined`, `""` and `[]` are empty. */
+export const isBulkEmpty = (value: unknown): boolean =>
+  value === null ||
+  value === undefined ||
+  value === "" ||
+  (Array.isArray(value) && value.length === 0);
+
+/** Two stored values are the same (all empty values are alike). */
+export function sameBulkValue(left: unknown, right: unknown): boolean {
+  if (isBulkEmpty(left) && isBulkEmpty(right)) {
+    return true;
+  }
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+/** A number stored as a number or as text ("15.00", "1 234,5"). */
+export function bulkNumber(value: unknown, locale = "en"): number | undefined {
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? value : undefined;
+  }
+  if (typeof value !== "string" || !value.trim()) {
+    return;
+  }
+  const plain = Number(value);
+  return Number.isFinite(plain) ? plain : parseLocaleNumber(value, { locale });
+}
+
+/** The operation still needs its value: nothing can be applied yet. */
+export function bulkOperationMissingValue(
+  operation: BulkFieldOperation | undefined,
+  locale = "en"
+): boolean {
+  if (!(operation && bulkOperationNeedsValue(operation.op))) {
+    return false;
+  }
+  if (bulkOperationIsAmount(operation.op)) {
+    return bulkNumber(operation.value, locale) === undefined;
+  }
+  return isBulkEmpty(operation.value);
+}
+
+const ROUNDING = 1e9;
+const roundNumber = (value: number, decimals?: number): number =>
+  decimals === undefined
+    ? Math.round(value * ROUNDING) / ROUNDING
+    : Number(value.toFixed(decimals));
+
+const listOf = (value: unknown): unknown[] => {
+  if (Array.isArray(value)) {
+    return value;
+  }
+  return isBulkEmpty(value) ? [] : [value];
+};
+
+const addDays = (day: string, days: number): string => {
+  const [year = 0, month = 1, date = 1] = day.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, date + days))
+    .toISOString()
+    .slice(0, 10);
+};
+
+/**
+ * A date shifted by whole days: a calendar day moves by days, an instant
+ * keeps its wall-clock time in `timeZone` (daylight saving included).
+ */
+export function shiftBulkDate(
+  value: unknown,
+  days: number,
+  options: { withTime?: boolean; timeZone?: string } = {}
+): unknown {
+  if (isBulkEmpty(value) || !Number.isFinite(days)) {
+    return value;
+  }
+  const isDay =
+    typeof value === "string" && value.length === 10 && !options.withTime;
+  if (isDay || !options.withTime) {
+    const day = calendarDay(value);
+    return day ? addDays(day, days) : value;
+  }
+  const local = dateTimeInputValue(value, options.timeZone);
+  if (!local) {
+    return value;
+  }
+  const [day = "", time = "00:00"] = local.split("T");
+  return (
+    dateTimeFromInput(`${addDays(day, days)}T${time}`, options.timeZone) ??
+    value
+  );
+}
+
+export interface BulkApplyOptions {
+  locale?: string;
+  /** The zone dates and times are shifted in (the field's own first). */
+  timeZone?: string;
+  /** Decimals kept by number operations (the column's format). */
+  decimals?: number;
+}
+
+function applyAmount(
+  field: BulkOperationField,
+  operation: BulkFieldOperation,
+  current: unknown,
+  options: BulkApplyOptions
+): unknown {
+  const amount = bulkNumber(operation.value, options.locale) ?? 0;
+  if (operation.op === "shiftDays") {
+    return shiftBulkDate(current, Math.trunc(amount), {
+      withTime: field.withTime || field.type !== "date",
+      timeZone: field.timeZone ?? options.timeZone,
+    });
+  }
+  const number = bulkNumber(current, options.locale);
+  if (number === undefined) {
+    // An empty value has nothing to increase.
+    return current;
+  }
+  const next =
+    operation.op === "increaseBy"
+      ? number + amount
+      : number * (1 + amount / 100);
+  return roundNumber(next, options.decimals);
+}
+
+/** The value a row gets from an operation, computed on its stored value. */
+export function applyBulkOperation(
+  field: BulkOperationField,
+  operation: BulkFieldOperation,
+  current: unknown,
+  options: BulkApplyOptions = {}
+): unknown {
+  switch (operation.op) {
+    case "keep":
+      return current;
+    case "replace":
+      return structuredClone(operation.value);
+    case "clear":
+      return bulkEmptyValue(field);
+    case "add": {
+      const list = listOf(current);
+      const added = listOf(operation.value).filter(
+        (item) => !list.some((existing) => sameBulkValue(existing, item))
+      );
+      return [...list, ...added];
+    }
+    case "remove": {
+      const removed = listOf(operation.value);
+      return listOf(current).filter(
+        (item) => !removed.some((value) => sameBulkValue(value, item))
+      );
+    }
+    case "append": {
+      const text = isBulkEmpty(current) ? "" : String(current);
+      const addition = String(operation.value ?? "");
+      if (!text) {
+        return addition;
+      }
+      return `${text}${field.multiline || field.type === "textarea" ? "\n" : " "}${addition}`;
+    }
+    case "increaseBy":
+    case "increasePercent":
+    case "shiftDays":
+      return applyAmount(field, operation, current, options);
+    default:
+      return current;
+  }
+}
+
+/** One distinct value of a field across the selection. */
+export interface BulkValueCount {
+  key: string;
+  value: unknown;
+  label: string;
+  count: number;
+}
+
+export interface BulkValueSummary {
+  total: number;
+  empty: number;
+  /** Every row holds the same value (empty included). */
+  same: boolean;
+  /** Distinct non-empty values, most frequent first. */
+  values: BulkValueCount[];
+}
+
+const optionLabel = (options: unknown, value: unknown): string | undefined => {
+  if (!Array.isArray(options)) {
+    return;
+  }
+  const match = options.find(
+    (option) =>
+      option &&
+      typeof option === "object" &&
+      sameBulkValue((option as { value?: unknown }).value, value)
+  ) as { label?: unknown } | undefined;
+  return typeof match?.label === "string" ? match.label : undefined;
+};
+
+/** A stored value as words, through the field's static options when it has any. */
+export function bulkValueLabel(
+  field: BulkOperationField,
+  value: unknown,
+  words: { yes: string; no: string; emptyValue: string }
+): string {
+  if (isBulkEmpty(value)) {
+    return words.emptyValue;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => bulkValueLabel(field, item, words)).join(", ");
+  }
+  if (typeof value === "boolean") {
+    return value ? words.yes : words.no;
+  }
+  const label = optionLabel(field.options, value);
+  if (label) {
+    return label;
+  }
+  return typeof value === "object" ? JSON.stringify(value) : String(value);
+}
+
+/** The values a field holds across the selected rows. */
+export function summarizeBulkValues(
+  field: BulkOperationField,
+  rows: readonly Record<string, unknown>[],
+  label: (value: unknown) => string
+): BulkValueSummary {
+  const counts = new Map<string, BulkValueCount>();
+  let empty = 0;
+  for (const row of rows) {
+    const value = row[field.name];
+    if (isBulkEmpty(value)) {
+      empty += 1;
+    } else {
+      const key = JSON.stringify(value);
+      const entry = counts.get(key);
+      if (entry) {
+        entry.count += 1;
+      } else {
+        counts.set(key, { key, value, label: label(value), count: 1 });
+      }
+    }
+  }
+  const values = [...counts.values()].sort((a, b) => b.count - a.count);
+  return {
+    total: rows.length,
+    empty,
+    same: values.length + (empty ? 1 : 0) <= 1,
+    values,
+  };
+}
+
+const fill = (text: string, params: Record<string, number | string>) =>
+  Object.entries(params).reduce(
+    (result, [key, value]) => result.replaceAll(`{${key}}`, String(value)),
+    text
+  );
+
+/** "Same value everywhere: Active", "3 values: Active ×2, Draft ×1". */
+export function bulkSummaryText(
+  summary: BulkValueSummary,
+  words: Pick<
+    BulkEditorWords,
+    | "emptyValue"
+    | "summaryEmpty"
+    | "summaryMixed"
+    | "summaryMore"
+    | "summarySame"
+  >,
+  max = 3
+): string {
+  if (!summary.total) {
+    return "";
+  }
+  if (summary.empty === summary.total) {
+    return words.summaryEmpty;
+  }
+  if (summary.same) {
+    return fill(words.summarySame, { value: summary.values[0]?.label ?? "" });
+  }
+  const parts = summary.values
+    .slice(0, max)
+    .map((entry) => `${entry.label} ×${entry.count}`);
+  if (summary.empty) {
+    parts.push(`${words.emptyValue} ×${summary.empty}`);
+  }
+  const hidden = summary.values.length - Math.min(summary.values.length, max);
+  if (hidden > 0) {
+    parts.push(fill(words.summaryMore, { count: hidden }));
+  }
+  return fill(words.summaryMixed, {
+    count: summary.values.length + (summary.empty ? 1 : 0),
+    values: parts.join(", "),
+  });
+}
+
+export interface BulkEditTargetRow {
+  id: string;
+  row: Record<string, unknown>;
+}
+
+export interface BulkPlanChange {
+  field: string;
+  label: string;
+  before: unknown;
+  after: unknown;
+}
+
+export interface BulkPlanRow {
+  id: string;
+  label: string;
+  row: Record<string, unknown>;
+  /** "change": something changes; "same": already up to date; "blocked": refused before sending. */
+  status: "blocked" | "change" | "same";
+  reason?: string;
+  changes: BulkPlanChange[];
+  patch: Record<string, unknown>;
+}
+
+export interface BulkEditPlan {
+  rows: BulkPlanRow[];
+  total: number;
+  changed: number;
+  unchanged: number;
+  blocked: number;
+  /** Labels of the fields cleared on at least one row. */
+  clears: string[];
+  /** A changed field is marked `bulk.irreversible`. */
+  irreversible: boolean;
+}
+
+export interface BulkPlanInput {
+  targets: readonly BulkEditTargetRow[];
+  fields: readonly BulkOperationField[];
+  operations: Record<string, BulkFieldOperation | undefined>;
+  /** The row's name in the preview and results. */
+  rowLabel?: (row: Record<string, unknown>, id: string) => string;
+  /** A reason when a row cannot be changed (read only, locked…). */
+  blockRow?: (row: Record<string, unknown>) => false | string | undefined;
+  options?:
+    | BulkApplyOptions
+    | ((field: BulkOperationField) => BulkApplyOptions);
+  /** Reason shown when `blockRow` returns an empty string. */
+  blockedReason?: string;
+}
+
+const TITLE_KEYS = ["name", "title", "label", "subject"];
+
+/** A row's name: its name, title or label, else its id. */
+export function bulkRowLabel(row: Record<string, unknown>, id: string): string {
+  for (const key of TITLE_KEYS) {
+    const value = row[key];
+    if (typeof value === "string" && value.trim()) {
+      return value;
+    }
+  }
+  return id;
+}
+
+const isActive = (
+  operation: BulkFieldOperation | undefined,
+  locale?: string
+): operation is BulkFieldOperation =>
+  Boolean(
+    operation &&
+      operation.op !== "keep" &&
+      !bulkOperationMissingValue(operation, locale)
+  );
+
+function planRow(
+  input: BulkPlanInput,
+  fields: readonly BulkOperationField[],
+  target: BulkEditTargetRow
+): BulkPlanRow {
+  const label = (input.rowLabel ?? bulkRowLabel)(target.row, target.id);
+  const reason = input.blockRow?.(target.row);
+  if (typeof reason === "string") {
+    return {
+      id: target.id,
+      label,
+      row: target.row,
+      status: "blocked",
+      reason: reason || input.blockedReason,
+      changes: [],
+      patch: {},
+    };
+  }
+  const changes: BulkPlanChange[] = [];
+  const patch: Record<string, unknown> = {};
+  for (const field of fields) {
+    const operation = input.operations[field.name] as BulkFieldOperation;
+    const options =
+      typeof input.options === "function"
+        ? input.options(field)
+        : (input.options ?? {});
+    const before = target.row[field.name];
+    const after = applyBulkOperation(field, operation, before, options);
+    if (!sameBulkValue(before, after)) {
+      changes.push({
+        field: field.name,
+        label: field.label ?? field.name,
+        before,
+        after,
+      });
+      patch[field.name] = after;
+    }
+  }
+  return {
+    id: target.id,
+    label,
+    row: target.row,
+    status: changes.length ? "change" : "same",
+    changes,
+    patch,
+  };
+}
+
+/** What each selected row becomes: the preview, and the requests to send. */
+export function planBulkEdit(input: BulkPlanInput): BulkEditPlan {
+  const locale =
+    typeof input.options === "object" ? input.options.locale : undefined;
+  const fields = input.fields.filter((field) =>
+    isActive(input.operations[field.name], locale)
+  );
+  const rows = input.targets.map((target) => planRow(input, fields, target));
+  const clears = fields
+    .filter((field) => input.operations[field.name]?.op === "clear")
+    .filter((field) =>
+      rows.some((row) =>
+        row.changes.some((change) => change.field === field.name)
+      )
+    )
+    .map((field) => field.label ?? field.name);
+  return {
+    rows,
+    total: rows.length,
+    changed: rows.filter((row) => row.status === "change").length,
+    unchanged: rows.filter((row) => row.status === "same").length,
+    blocked: rows.filter((row) => row.status === "blocked").length,
+    clears,
+    irreversible: fields.some(
+      (field) =>
+        typeof field.bulk === "object" &&
+        field.bulk.irreversible === true &&
+        rows.some((row) => Object.hasOwn(row.patch, field.name))
+    ),
+  };
+}
+
+/** The table's `bulkEdit.confirmAbove` default. */
+export const BULK_CONFIRM_ABOVE = 50;
+
+export type BulkConfirmReason = "clear" | "irreversible" | "many";
+
+/** Why the change needs a strong confirmation (empty: a plain click applies it). */
+export function bulkConfirmReasons(
+  plan: BulkEditPlan,
+  confirmAbove = BULK_CONFIRM_ABOVE
+): BulkConfirmReason[] {
+  const reasons: BulkConfirmReason[] = [];
+  if (plan.clears.length) {
+    reasons.push("clear");
+  }
+  if (plan.changed > confirmAbove) {
+    reasons.push("many");
+  }
+  if (plan.irreversible) {
+    reasons.push("irreversible");
+  }
+  return reasons;
+}
+
+/** One row's change, as sent to the host. */
+export interface BulkRowChange {
+  id: string;
+  patch: Record<string, unknown>;
+  row?: Record<string, unknown>;
+}
+
+export interface BulkRowResult {
+  id: string;
+  success: boolean;
+  error?: string;
+  fieldErrors?: Record<string, string>;
+}
+
+/** A host's answer: whole-batch success, failed ids, or one result per row. */
+export interface BulkUpdateResponse {
+  success: boolean;
+  error?: string;
+  failedIds?: string[];
+  fieldErrors?: Record<string, string>;
+  results?: BulkRowResult[];
+}
+
+/**
+ * How a bulk change reaches the host, best first: `onBulkUpdate` takes the
+ * whole batch in one request; `bulkUpdate(ids, patch)` takes each group of
+ * rows sharing a patch; `update` takes one row at a time.
+ */
+export interface BulkUpdateAdapter {
+  onBulkUpdate?: (changes: BulkRowChange[]) => Promise<BulkUpdateResponse>;
+  bulkUpdate?: (
+    ids: string[],
+    patch: Record<string, unknown>
+  ) => Promise<BulkUpdateResponse>;
+  update?: (
+    id: string,
+    patch: Record<string, unknown>,
+    context: { row: Record<string, unknown> }
+  ) => Promise<{
+    success: boolean;
+    error?: string;
+    fieldErrors?: Record<string, string>;
+  }>;
+}
+
+/** The changes of a plan, row by row. */
+export const bulkPlanChanges = (plan: BulkEditPlan): BulkRowChange[] =>
+  plan.rows
+    .filter((row) => row.status === "change")
+    .map((row) => ({ id: row.id, patch: row.patch, row: row.row }));
+
+/** The changes that put back what a plan changed on the rows that succeeded. */
+export const bulkUndoChanges = (
+  plan: BulkEditPlan,
+  succeeded: readonly string[]
+): BulkRowChange[] =>
+  plan.rows
+    .filter((row) => row.status === "change" && succeeded.includes(row.id))
+    .map((row) => ({
+      id: row.id,
+      patch: Object.fromEntries(
+        row.changes.map((change) => [change.field, change.before ?? null])
+      ),
+      row: { ...row.row, ...row.patch },
+    }));
+
+/** Rows sharing one patch go in one `bulkUpdate(ids, patch)` call. */
+export function groupBulkChanges(
+  changes: readonly BulkRowChange[]
+): { ids: string[]; patch: Record<string, unknown> }[] {
+  const groups = new Map<
+    string,
+    { ids: string[]; patch: Record<string, unknown> }
+  >();
+  for (const change of changes) {
+    const key = JSON.stringify(
+      Object.keys(change.patch)
+        .sort()
+        .map((name) => [name, change.patch[name]])
+    );
+    const group = groups.get(key);
+    if (group) {
+      group.ids.push(change.id);
+    } else {
+      groups.set(key, { ids: [change.id], patch: change.patch });
+    }
+  }
+  return [...groups.values()];
+}
+
+/** One result per id from a host answer; invalid failure reports fail the whole group. */
+export function bulkResponseResults(
+  ids: readonly string[],
+  response: BulkUpdateResponse | undefined
+): BulkRowResult[] {
+  if (!response) {
+    return ids.map((id) => ({ id, success: false }));
+  }
+  if (response.results?.length) {
+    const byId = new Map(response.results.map((result) => [result.id, result]));
+    return ids.map(
+      (id) =>
+        byId.get(id) ?? {
+          id,
+          success: response.success,
+          error: response.success ? undefined : response.error,
+        }
+    );
+  }
+  if (response.success) {
+    return ids.map((id) => ({ id, success: true }));
+  }
+  const failed = response.failedIds;
+  const valid = failed?.length && failed.every((id) => ids.includes(id));
+  return ids.map((id) =>
+    !valid || failed?.includes(id)
+      ? {
+          id,
+          success: false,
+          error: response.error,
+          fieldErrors: response.fieldErrors,
+        }
+      : { id, success: true }
+  );
+}
+
+const errorText = (cause: unknown): string | undefined =>
+  cause instanceof Error ? cause.message : undefined;
+
+async function safely<T>(run: () => Promise<T>): Promise<T | Error> {
+  try {
+    return await run();
+  } catch (cause) {
+    return cause instanceof Error ? cause : new Error(String(cause));
+  }
+}
+
+const failedWith = (ids: readonly string[], cause: Error): BulkRowResult[] =>
+  ids.map((id) => ({ id, success: false, error: errorText(cause) }));
+
+/**
+ * Send changes through the best adapter and report one result per row.
+ * `onProgress(done, total)` follows each request.
+ */
+export async function runBulkChanges(
+  changes: readonly BulkRowChange[],
+  adapter: BulkUpdateAdapter,
+  onProgress?: (done: number, total: number) => void
+): Promise<BulkRowResult[]> {
+  const total = changes.length;
+  const ids = changes.map((change) => change.id);
+  if (!total) {
+    return [];
+  }
+  const { onBulkUpdate, bulkUpdate, update } = adapter;
+  if (onBulkUpdate) {
+    const answer = await safely(() => onBulkUpdate([...changes]));
+    onProgress?.(total, total);
+    return answer instanceof Error
+      ? failedWith(ids, answer)
+      : bulkResponseResults(ids, answer);
+  }
+  if (bulkUpdate) {
+    const results: BulkRowResult[] = [];
+    await groupBulkChanges(changes).reduce(async (previous, group) => {
+      await previous;
+      const answer = await safely(() => bulkUpdate(group.ids, group.patch));
+      results.push(
+        ...(answer instanceof Error
+          ? failedWith(group.ids, answer)
+          : bulkResponseResults(group.ids, answer))
+      );
+      onProgress?.(results.length, total);
+    }, Promise.resolve());
+    return results;
+  }
+  if (!update) {
+    return ids.map((id) => ({ id, success: false }));
+  }
+  const results: BulkRowResult[] = [];
+  await changes.reduce(async (previous, change) => {
+    await previous;
+    const answer = await safely(() =>
+      update(change.id, change.patch, { row: change.row ?? {} })
+    );
+    results.push(
+      answer instanceof Error
+        ? { id: change.id, success: false, error: errorText(answer) }
+        : { id: change.id, ...answer }
+    );
+    onProgress?.(results.length, total);
+  }, Promise.resolve());
+  return results;
+}
+
+export interface BulkPrecheckRow {
+  id: string;
+  label: string;
+  reason?: string;
+}
+
+/** Rows ready for an action, and rows blocked with their reason. */
+export interface BulkPrecheck {
+  ready: BulkPrecheckRow[];
+  blocked: BulkPrecheckRow[];
+}
+
+/**
+ * The precheck of an action: `check(row)` returns a reason (or `false`) for a
+ * row the action cannot run on, anything else for a ready row.
+ */
+export function bulkPrecheck<TRow extends Record<string, unknown>>(
+  rows: readonly { id: string; row: TRow }[],
+  check?: (row: TRow) => boolean | null | string | undefined,
+  rowLabel: (row: TRow, id: string) => string = bulkRowLabel
+): BulkPrecheck {
+  const ready: BulkPrecheckRow[] = [];
+  const blocked: BulkPrecheckRow[] = [];
+  for (const { id, row } of rows) {
+    const verdict = check?.(row);
+    const label = rowLabel(row, id);
+    if (verdict === false || (typeof verdict === "string" && verdict)) {
+      blocked.push({
+        id,
+        label,
+        reason: typeof verdict === "string" ? verdict : undefined,
+      });
+    } else {
+      ready.push({ id, label });
+    }
+  }
+  return { ready, blocked };
+}
+
+/** One result per row from an action handler's answer (`results`, `failedIds` or `success`). */
+export function bulkActionRowResults(
+  ids: readonly string[],
+  answer: unknown
+): BulkRowResult[] | undefined {
+  if (!answer || typeof answer !== "object") {
+    return;
+  }
+  const response = answer as Partial<BulkUpdateResponse>;
+  if (!(response.results?.length || response.failedIds?.length)) {
+    return;
+  }
+  return bulkResponseResults(ids, {
+    success: response.success !== false,
+    error: response.error ?? (answer as { message?: string }).message,
+    failedIds: response.failedIds,
+    results: response.results,
+  });
+}
+
+/** Words of the bulk edit workflow (EN and FR), overridable through `bulk.editor`. */
+export const bulkEditorWords = (locale = "en") =>
+  locale.startsWith("fr")
+    ? {
+        keep: "Garder",
+        opReplace: "Remplacer par",
+        opSet: "Fixer à",
+        opClear: "Vider",
+        opAdd: "Ajouter",
+        opRemove: "Retirer",
+        opIncreaseBy: "Ajouter",
+        opIncreasePercent: "Augmenter de %",
+        opShiftDays: "Décaler de N jours",
+        opAppend: "Ajouter à la fin",
+        operationLabel: "Modification de {field}",
+        valueLabel: "Nouvelle valeur",
+        amountIncreaseBy: "Valeur à ajouter (négative pour retirer)",
+        amountPercent: "Pourcentage (négatif pour baisser)",
+        amountDays: "Nombre de jours (négatif pour reculer)",
+        valueRequired: "Choisissez une valeur, ou « Vider ».",
+        keepHint: "Inchangé tant que vous ne choisissez pas de modification.",
+        clearHint: "La valeur sera vidée sur les lignes concernées.",
+        summarySame: "Même valeur partout : {value}",
+        summaryEmpty: "Vide partout",
+        summaryMixed: "{count} valeurs : {values}",
+        summaryMore: "+{count} autres",
+        emptyValue: "vide",
+        yes: "Oui",
+        no: "Non",
+        preview: "Voir l’aperçu",
+        previewTitle: "Vérifiez les modifications",
+        previewCount: "{changed} sur {total} changent",
+        previewUnchangedCount: "{count} déjà à jour",
+        previewBlockedCount: "{count} refusées",
+        previewUnchanged: "Déjà à jour",
+        previewBefore: "Avant",
+        previewAfter: "Après",
+        previewRow: "Ligne",
+        previewChange: "Modification",
+        nothingChanges: "Aucune ligne ne change avec ces choix.",
+        back: "Retour",
+        confirmTitle: "Confirmation nécessaire",
+        confirmClear: "{fields} sera vidé sur les lignes concernées.",
+        confirmMany: "{count} lignes changent d’un coup.",
+        confirmIrreversible: "Cette modification ne pourra pas être annulée.",
+        confirmCheck: "Je confirme la modification de {count} lignes",
+        applyChanges: "Modifier {count} lignes",
+        applyChangesOne: "Modifier 1 ligne",
+        progress: "{done} sur {total} lignes",
+        resultTitle: "Résultat",
+        resultDone: "Modifiées : {count}",
+        resultFailed: "Refusées : {count}",
+        rowDone: "Modifiée",
+        rowFailed: "Non modifiée",
+        retryFailed: "Réessayer les refusées",
+        viewRow: "Voir la ligne",
+        done: "Terminé",
+        undo: "Annuler",
+        updatedToast: "Lignes modifiées : {count}",
+        undone: "Modification annulée sur {count} lignes",
+        undoFailed: "Annulation impossible sur {count} lignes",
+        chooseFirst: "Choisir {field}",
+        blockedReadOnly: "En lecture seule",
+        blockedRow: "Ne peut pas être modifiée",
+        notConfigured: "La modification groupée n’est pas configurée.",
+        notEditable:
+          "Ces lignes ne peuvent pas partager un éditeur groupé ou ne sont plus modifiables.",
+        mixedForms: "Sélectionnez des lignes du même type de formulaire.",
+        precheckReady: "Prêtes : {count}",
+        precheckBlocked: "Bloquées : {count}",
+        precheckNone:
+          "Aucune ligne sélectionnée ne peut recevoir cette action.",
+        runOn: "Lancer sur {count} lignes",
+        runOnOne: "Lancer sur 1 ligne",
+        actionFailed: "L’action a échoué.",
+        selectFiltered: "Sélectionner les {count} du filtre",
+      }
+    : {
+        keep: "Keep",
+        opReplace: "Replace with",
+        opSet: "Set to",
+        opClear: "Clear",
+        opAdd: "Add",
+        opRemove: "Remove",
+        opIncreaseBy: "Add",
+        opIncreasePercent: "Increase by %",
+        opShiftDays: "Shift by days",
+        opAppend: "Append",
+        operationLabel: "Change to {field}",
+        valueLabel: "New value",
+        amountIncreaseBy: "Amount to add (negative to subtract)",
+        amountPercent: "Percentage (negative to lower)",
+        amountDays: "Number of days (negative to go back)",
+        valueRequired: "Choose a value, or pick Clear.",
+        keepHint: "Unchanged unless you pick a change.",
+        clearHint: "The value will be cleared on the affected rows.",
+        summarySame: "Same value everywhere: {value}",
+        summaryEmpty: "Empty on every row",
+        summaryMixed: "{count} values: {values}",
+        summaryMore: "+{count} more",
+        emptyValue: "empty",
+        yes: "Yes",
+        no: "No",
+        preview: "Preview changes",
+        previewTitle: "Review the changes",
+        previewCount: "{changed} of {total} rows change",
+        previewUnchangedCount: "{count} already up to date",
+        previewBlockedCount: "{count} refused",
+        previewUnchanged: "Already up to date",
+        previewBefore: "Before",
+        previewAfter: "After",
+        previewRow: "Row",
+        previewChange: "Change",
+        nothingChanges: "No row changes with these choices.",
+        back: "Back",
+        confirmTitle: "Confirmation needed",
+        confirmClear: "{fields} will be cleared on the affected rows.",
+        confirmMany: "{count} rows change at once.",
+        confirmIrreversible: "This change cannot be undone.",
+        confirmCheck: "I confirm the change to {count} rows",
+        applyChanges: "Change {count} rows",
+        applyChangesOne: "Change 1 row",
+        progress: "{done} of {total} rows",
+        resultTitle: "Result",
+        resultDone: "Updated: {count}",
+        resultFailed: "Refused: {count}",
+        rowDone: "Updated",
+        rowFailed: "Not updated",
+        retryFailed: "Retry the refused rows",
+        viewRow: "Show row",
+        done: "Done",
+        undo: "Undo",
+        updatedToast: "Rows updated: {count}",
+        undone: "Change undone on {count} rows",
+        undoFailed: "Could not undo on {count} rows",
+        chooseFirst: "Choose {field}",
+        blockedReadOnly: "Read-only",
+        blockedRow: "Cannot be changed",
+        notConfigured: "Bulk update is not configured.",
+        notEditable:
+          "These rows cannot share a bulk editor or are no longer editable.",
+        mixedForms: "Select rows using the same form type.",
+        precheckReady: "Ready: {count}",
+        precheckBlocked: "Blocked: {count}",
+        precheckNone: "No selected row can run this action.",
+        runOn: "Run on {count} rows",
+        runOnOne: "Run on 1 row",
+        actionFailed: "The action failed.",
+        selectFiltered: "Select the {count} matching the filter",
+      };
+
+export type BulkEditorWords = ReturnType<typeof bulkEditorWords>;
+
+/** Fill `{name}` placeholders. */
+export const fillBulkWords = fill;
+
+/** The label of an operation for a field (numbers and dates are "set", others "replaced"). */
+export function bulkOperationLabel(
+  field: BulkOperationField,
+  op: BulkOperationId,
+  words: BulkEditorWords
+): string {
+  const kind = bulkFieldKind(field);
+  const labels: Record<BulkOperationId, string> = {
+    keep: words.keep,
+    replace:
+      kind === "number" || kind === "date" || kind === "boolean"
+        ? words.opSet
+        : words.opReplace,
+    clear: words.opClear,
+    add: words.opAdd,
+    remove: words.opRemove,
+    increaseBy: words.opIncreaseBy,
+    increasePercent: words.opIncreasePercent,
+    shiftDays: words.opShiftDays,
+    append: words.opAppend,
+  };
+  return labels[op];
+}
+
+/** The label of the amount typed for an amount operation. */
+export function bulkAmountLabel(
+  op: BulkOperationId,
+  words: BulkEditorWords
+): string {
+  if (op === "increasePercent") {
+    return words.amountPercent;
+  }
+  return op === "shiftDays" ? words.amountDays : words.amountIncreaseBy;
+}
