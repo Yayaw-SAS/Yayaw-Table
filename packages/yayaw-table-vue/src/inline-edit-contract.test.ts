@@ -21,6 +21,7 @@ import {
 } from "./inline-edit";
 import {
   applyInlineBatch,
+  inlineUndoAllowed,
   planInlineFill,
   planInlinePaste,
   revertInlineBatch,
@@ -28,6 +29,7 @@ import {
 
 inlineEditSuite(test, {
   applyInlineBatch,
+  inlineUndoAllowed,
   createInlineUndoStack,
   INLINE_PANEL_MIN_WIDTH,
   INLINE_UNDO_MS,

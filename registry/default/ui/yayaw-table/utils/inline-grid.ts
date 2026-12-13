@@ -370,3 +370,22 @@ export function inlinePanelOwns(
   }
   return false;
 }
+
+/** Fields, editors and overlays keep their own Ctrl/⌘+Z. */
+const OWN_UNDO_SELECTOR =
+  'input, textarea, select, [contenteditable=""], [contenteditable="true"], dialog, [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]';
+
+/**
+ * Whether Ctrl/⌘+Z pressed on this target may undo the last inline change:
+ * not in a text field, an editor or an open dialog, menu or list, which keep
+ * their own undo.
+ */
+export function inlineUndoAllowed(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) {
+    return true;
+  }
+  if (target instanceof HTMLElement && target.isContentEditable) {
+    return false;
+  }
+  return target.closest(OWN_UNDO_SELECTOR) === null;
+}

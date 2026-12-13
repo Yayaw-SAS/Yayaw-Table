@@ -7,20 +7,11 @@ import {
   type InlineUndoEntry,
   isInlineUndoKey,
 } from "../../utils/inline-edit";
+import { inlineUndoAllowed } from "../../utils/inline-grid";
 
 /** The page's undoable inline changes (every table shares Ctrl/⌘+Z). */
 const undoStack = createInlineUndoStack();
 let shortcutInstalled = false;
-
-const isEditableTarget = (target: EventTarget | null): boolean => {
-  if (!(target instanceof HTMLElement)) {
-    return false;
-  }
-  return (
-    target.isContentEditable ||
-    ["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName)
-  );
-};
 
 const runUndo = async (entry: InlineUndoEntry) => {
   undoStack.remove(entry);
@@ -33,8 +24,8 @@ function installUndoShortcut() {
   }
   shortcutInstalled = true;
   document.addEventListener("keydown", (event) => {
-    // Text fields keep their own undo.
-    if (!isInlineUndoKey(event) || isEditableTarget(event.target)) {
+    // Text fields, editors and open overlays keep their own undo.
+    if (!(isInlineUndoKey(event) && inlineUndoAllowed(event.target))) {
       return;
     }
     const entry = undoStack.pop();

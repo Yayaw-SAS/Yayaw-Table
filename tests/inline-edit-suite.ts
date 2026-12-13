@@ -28,6 +28,7 @@ export type InlineEditApi = Pick<
   Pick<
     typeof InlineGrid,
     | "applyInlineBatch"
+    | "inlineUndoAllowed"
     | "planInlineFill"
     | "planInlinePaste"
     | "revertInlineBatch"
@@ -352,5 +353,21 @@ export function inlineEditSuite(test: Test, api: InlineEditApi): void {
       inlineLabel("inline.not_editable", "fr"),
       "Ce champ ne peut pas être modifié dans le tableau."
     );
+  });
+
+  test("leaves Ctrl/⌘+Z to fields, editors and open overlays", () => {
+    assert.equal(api.inlineUndoAllowed(document.body), true);
+    assert.equal(api.inlineUndoAllowed(null), true);
+    for (const tag of ["input", "textarea", "select", "dialog"]) {
+      assert.equal(api.inlineUndoAllowed(document.createElement(tag)), false);
+    }
+    const menu = document.createElement("div");
+    menu.setAttribute("role", "menu");
+    const item = document.createElement("button");
+    menu.append(item);
+    assert.equal(api.inlineUndoAllowed(item), false);
+    const cell = document.createElement("button");
+    cell.setAttribute("data-inline-trigger", "");
+    assert.equal(api.inlineUndoAllowed(cell), true);
   });
 }
