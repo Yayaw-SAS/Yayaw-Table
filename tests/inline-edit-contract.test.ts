@@ -20,6 +20,7 @@ import {
 } from "../src/components/ui/yayaw-table/utils/inline-edit";
 import {
   applyInlineBatch,
+  inlineUndoAllowed,
   planInlineFill,
   planInlinePaste,
   revertInlineBatch,
@@ -28,6 +29,7 @@ import { inlineEditSuite } from "./inline-edit-suite";
 
 inlineEditSuite(test, {
   applyInlineBatch,
+  inlineUndoAllowed,
   createInlineUndoStack,
   INLINE_PANEL_MIN_WIDTH,
   INLINE_UNDO_MS,
