@@ -81,7 +81,7 @@ const choices = () => [
   ...document.querySelectorAll<HTMLElement>('[role="option"]'),
 ];
 const search = () =>
-  required(container.querySelector<HTMLInputElement>('[role="combobox"]'));
+  required(document.querySelector<HTMLInputElement>('[role="combobox"]'));
 async function fill(value: string) {
   await act(async () => {
     required(
@@ -125,7 +125,7 @@ it("filters by label, exposes disabled options and flushes typed selections on d
   await clickOption("Tech");
   await dismiss();
   expect(writes).toEqual([[1, 2]]);
-  expect(container.querySelector('[role="combobox"]')).toBeNull();
+  expect(document.querySelector('[role="combobox"]')).toBeNull();
 });
 it("keeps the pending save bar and failed draft visible for retry", async () => {
   let finish!: (result: { success: boolean; errorMessage?: string }) => void;
@@ -138,14 +138,14 @@ it("keeps the pending save bar and failed draft visible for retry", async () => 
   await clickOption("General");
   expect(container.querySelector('[title="Saving..."]')).not.toBeNull();
   await dismiss();
-  expect(container.querySelector('[role="combobox"]')).not.toBeNull();
+  expect(document.querySelector('[role="combobox"]')).not.toBeNull();
   await act(async () => {
     finish({ success: false, errorMessage: "Offline" });
     await settle();
   });
-  expect(container.textContent).toContain("Offline");
-  expect(container.textContent).toContain("General");
-  expect(container.querySelector('[role="combobox"]')).not.toBeNull();
+  expect(document.body.textContent).toContain("Offline");
+  expect(document.body.textContent).toContain("General");
+  expect(document.querySelector('[role="combobox"]')).not.toBeNull();
 });
 it("cancels unsaved chips using Escape without sending a write", async () => {
   const writes: unknown[] = [];
@@ -160,5 +160,5 @@ it("cancels unsaved chips using Escape without sending a write", async () => {
     )
   );
   expect(writes).toEqual([]);
-  expect(container.querySelector('[role="combobox"]')).toBeNull();
+  expect(document.querySelector('[role="combobox"]')).toBeNull();
 });

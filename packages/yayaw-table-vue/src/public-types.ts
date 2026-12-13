@@ -17,6 +17,12 @@ export * from "./types";
 export declare const YayawDataTable: DefineComponent<YayawTableProps>;
 export declare const DataTable: typeof YayawDataTable;
 export declare const CatalogueForm: DefineComponent;
+/** Confirmation of a row or bulk action: parameters, precheck, per-row result and retry. */
+export declare const ActionRunDialog: DefineComponent;
+export interface ActionRunOutcome {
+  results?: import("./bulk-operations").BulkRowResult[];
+  error?: string;
+}
 /** Standalone form (no table state), e.g. on a public route. */
 export declare const YayawTableForm: DefineComponent;
 export {
@@ -80,6 +86,39 @@ export declare const feedRenderer: import("./display-mode-renderer").DisplayMode
 
 export declare const fileTreeRenderer: import("./display-mode-renderer").DisplayModeRenderer;
 
+// Bulk edit and actions: operations, plan, run and precheck (shared with Vue).
+export {
+  applyBulkOperation,
+  BULK_CONFIRM_ABOVE,
+  BULK_OPERATIONS,
+  type BulkApplyOptions,
+  type BulkConfirmReason,
+  type BulkEditPlan,
+  type BulkFieldConfig,
+  type BulkFieldOperation,
+  type BulkFieldSetting,
+  type BulkOperationId,
+  type BulkPlanChange,
+  type BulkPlanRow,
+  type BulkPrecheck,
+  type BulkPrecheckRow,
+  type BulkRowChange,
+  type BulkRowResult,
+  type BulkUpdateAdapter,
+  type BulkUpdateResponse,
+  type BulkValueSummary,
+  bulkActionRowResults,
+  bulkConfirmReasons,
+  bulkEditorWords,
+  bulkFieldOperations,
+  bulkPlanChanges,
+  bulkPrecheck,
+  bulkUndoChanges,
+  planBulkEdit,
+  runBulkChanges,
+  shiftBulkDate,
+  summarizeBulkValues,
+} from "./bulk-operations";
 export type {
   CellActionDefinition,
   CellActionReveal,

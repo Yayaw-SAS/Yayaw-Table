@@ -3,10 +3,12 @@
 import type { ComponentProps, ReactElement } from "react";
 import {
   Tooltip,
-  TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "@/src/components/ui/tooltip";
+import {
+  TooltipContent,
+} from "../components/layers/layered-content";
 
 /** Forward trigger props so menus and tooltips share one accessible button. */
 export function TableTooltip({

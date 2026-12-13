@@ -25,6 +25,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useTableConfig } from "../../hooks/use-table-config";
 import { useLocale } from "../../providers/table-provider";
+import { classifySaveOutcome, formDraftKey } from "../../utils/form-experience";
 import {
   type DetailLabels,
   type DetailRecord,
@@ -43,9 +44,18 @@ import {
   formSubmittedAtom,
   handleFormOpenChange,
 } from "./atoms/catalogue-form-atoms";
-import { DrawerFormPortalContainerContext } from "./drawer-form-portal-context";
+import { CreatePanelContext } from "./fields/field-create";
 import { FormBuilder } from "./form-builder";
+import {
+  DiscardConfirm,
+  FormFooter,
+  type FormSession,
+  FormSessionBanners,
+  type FormSessionOptions,
+  useFormSession,
+} from "./form-session";
 import { useFormCatalogue } from "./hooks/use-form-catalogue";
+import { CreateRecordPanel } from "./record-form";
 import type { AnyFieldDefinition, FieldValues, FormConfig } from "./types";
 
 interface CatalogueFormTranslations {
@@ -286,6 +296,33 @@ function useFormStateResolution<TFieldValues extends FieldValues>(
   };
 }
 
+/** The session's mode, draft key and patch saver for a create or update form. */
+function sessionTarget({
+  mode,
+  tableId,
+  formType,
+  row,
+  savePatch,
+}: {
+  mode: "create" | "update";
+  tableId?: string;
+  formType?: string;
+  row?: FieldValues;
+  savePatch: FormSessionOptions<FieldValues>["savePatch"];
+}) {
+  const update = mode === "update";
+  return {
+    mode: update ? ("edit" as const) : ("create" as const),
+    draftKey: formDraftKey({
+      tableId: tableId ?? "",
+      formType: formType ?? "",
+      mode,
+      rowId: row?.id === undefined ? undefined : String(row.id),
+    }),
+    savePatch: update ? savePatch : undefined,
+  };
+}
+
 export function CatalogueForm<TFieldValues extends FieldValues>(
   props: CatalogueFormProps<TFieldValues>
 ) {
@@ -328,6 +365,8 @@ export function CatalogueForm<TFieldValues extends FieldValues>(
   );
 
   const translationsRef = useRef<CatalogueFormTranslations>({});
+  const sessionRef = useRef<FormSession | null>(null);
+  const closeRefEarly = useRef<() => void>(() => undefined);
   const formRef = useRef<{ reset: (values?: TFieldValues) => void } | null>(
     null
   );
@@ -349,6 +388,19 @@ export function CatalogueForm<TFieldValues extends FieldValues>(
       try {
         const result = await doSubmit(values);
         toast.dismiss(loadingToastId);
+        const session = sessionRef.current;
+        session?.clearDraft();
+        if (mode === "create" && session?.createAnother) {
+          // Create another: the form stays open, empty, for the next record.
+          toast.success(t.created ?? "Created successfully!", {
+            duration: 3000,
+          });
+          onSuccessRef.current?.(result as never);
+          setFormSubmitted(false);
+          formRef.current?.reset();
+          session.setStep(0);
+          return;
+        }
         handleSuccessFlow(
           result,
           mode,
@@ -365,7 +417,14 @@ export function CatalogueForm<TFieldValues extends FieldValues>(
         );
       } catch (error) {
         toast.dismiss(loadingToastId);
-        toast.error(handleSubmissionError(error, mode, setError, t));
+        const outcome = classifySaveOutcome({ error });
+        if (outcome.kind === "uncertain") {
+          // The answer was lost: lock the form instead of letting it send again.
+          sessionRef.current?.setUncertain(outcome.error);
+          setError(error instanceof Error ? error : null);
+        } else {
+          toast.error(handleSubmissionError(error, mode, setError, t));
+        }
       } finally {
         setLoading(false);
       }
@@ -418,6 +477,24 @@ export function CatalogueForm<TFieldValues extends FieldValues>(
 
   translationsRef.current = translations;
   formRef.current = form;
+  const session = useFormSession({
+    form,
+    fields: builder.fields,
+    ...sessionTarget({
+      mode,
+      tableId,
+      formType,
+      row: initialData as FieldValues | undefined,
+      savePatch: builder.savePatch,
+    }),
+    options: formConfig,
+    tableOptions: tableConfig.form,
+    open: isOpen,
+    busy: working,
+    onClose: () => closeRefEarly.current(),
+    validate: builder.validateValues,
+  });
+  sessionRef.current = session;
 
   // Handle open state changes with stable dependencies and protection
   const handleOpenChange = useCallback(
@@ -444,6 +521,7 @@ export function CatalogueForm<TFieldValues extends FieldValues>(
     [setFormSubmitted, setFormState, working]
   );
 
+  closeRefEarly.current = () => handleOpenChange(false);
   // Determine if this is a standalone form (with its own button)
   const isStandaloneForm = !(children || isOpen);
 
@@ -503,7 +581,8 @@ export function CatalogueForm<TFieldValues extends FieldValues>(
       formTitle={formTitle}
       loading={working}
       mode={mode}
-      onClose={() => handleOpenChange(false)}
+      onClose={session.requestClose}
+      session={session}
     />
   );
 
@@ -513,13 +592,15 @@ export function CatalogueForm<TFieldValues extends FieldValues>(
       <RecordSurface
         busy={working || Boolean(activity?.pending)}
         embedded={props.embedded}
-        onClose={() => handleOpenChange(false)}
+        onClose={session.requestClose}
         open={isOpen}
         presentation={presentation}
         title={formTitle}
         width={width}
       >
-        {formBody}
+        <CreatePanelContext value={CreateRecordPanel}>
+          {formBody}
+        </CreatePanelContext>
       </RecordSurface>
     </>
   );
@@ -660,6 +741,7 @@ function CatalogueFormBody<TFieldValues extends FieldValues>({
   loading,
   drawerContentRef,
   onClose,
+  session,
 }: {
   activity?: FormActivity;
   builder: ReturnType<typeof useFormCatalogue<TFieldValues>>;
@@ -669,6 +751,7 @@ function CatalogueFormBody<TFieldValues extends FieldValues>({
   loading: boolean;
   drawerContentRef: React.RefObject<HTMLDivElement | null>;
   onClose: () => void;
+  session: FormSession;
 }) {
   const {
     fields,
@@ -681,7 +764,22 @@ function CatalogueFormBody<TFieldValues extends FieldValues>({
     loadError,
     retryInitial,
   } = builder;
-  const disabled = loading || loadingInitial || Boolean(loadError);
+  const locale = useLocale();
+  const disabled =
+    loading ||
+    loadingInitial ||
+    Boolean(loadError) ||
+    session.uncertain !== undefined;
+  const submit = useCallback(async () => {
+    if (!session.lastStep) {
+      await session.nextStep();
+      return;
+    }
+    if (disabled || session.footer.primaryDisabled) {
+      return;
+    }
+    await form.handleSubmit();
+  }, [disabled, form, session]);
   // Cmd+Enter on macOS, Ctrl+Enter elsewhere: saves from any field, as the save button does.
   useEffect(() => {
     const surface = drawerContentRef.current;
@@ -700,72 +798,72 @@ function CatalogueFormBody<TFieldValues extends FieldValues>({
         return;
       }
       event.preventDefault();
-      if (!(event.repeat || disabled)) {
-        form.handleSubmit();
+      if (!event.repeat) {
+        submit();
       }
     };
     surface.addEventListener("keydown", onKeyDown);
     return () => surface.removeEventListener("keydown", onKeyDown);
-  }, [disabled, drawerContentRef, form]);
+  }, [drawerContentRef, submit]);
   return (
-    <DrawerFormPortalContainerContext.Provider value={drawerContentRef}>
-      <div className="yayaw-record-content" ref={drawerContentRef}>
-        <RecordSurfaceHeader
-          busy={loading || Boolean(activity?.pending)}
-          closeLabel={translations.close ?? "Close"}
-          description={formDescription}
-          onClose={onClose}
-          title={formTitle}
-        />
-        <FormActivityTabs activity={activity}>
-          <div className="yayaw-record-body">
-            {loadingInitial && (
-              <output>{translations.loading ?? "Loading…"}</output>
-            )}
-            {loadError && (
-              <div role="alert">
-                {loadError}{" "}
-                <Button onClick={retryInitial} type="button">
-                  {translations.retry ?? "Retry"}
-                </Button>
-              </div>
-            )}
-            <fieldset disabled={disabled}>
-              <FormBuilder
-                blocks={builder.blocks}
-                context={context}
-                disabled={disabled}
-                fields={fields}
-                form={form}
-                isSubmitting={loading}
-                sections={sections}
-                submitText={null}
-              />
-            </fieldset>
-          </div>
-          <footer className="yayaw-record-footer">
-            <Button
-              disabled={loading}
-              onClick={onClose}
-              type="button"
-              variant="outline"
-            >
-              {config.cancelLabel ?? translations.cancel}
-            </Button>
-            <Button
+    <div className="yayaw-record-content" ref={drawerContentRef}>
+      <RecordSurfaceHeader
+        busy={loading || Boolean(activity?.pending)}
+        closeLabel={translations.close ?? "Close"}
+        description={formDescription}
+        onClose={onClose}
+        title={formTitle}
+      />
+      <FormActivityTabs activity={activity}>
+        <div className="yayaw-record-body">
+          <DiscardConfirm session={session} />
+          <FormSessionBanners
+            locale={locale}
+            onCheck={() => {
+              session.unlock();
+              onClose();
+            }}
+            session={session}
+          />
+          {loadingInitial && (
+            <output>{translations.loading ?? "Loading…"}</output>
+          )}
+          {loadError && (
+            <div role="alert">
+              {loadError}{" "}
+              <Button onClick={retryInitial} type="button">
+                {translations.retry ?? "Retry"}
+              </Button>
+            </div>
+          )}
+          <fieldset disabled={disabled}>
+            <FormBuilder
+              blocks={builder.blocks}
+              context={context}
               disabled={disabled}
-              onClick={async () => {
-                await form.handleSubmit();
-              }}
-              type="button"
-            >
-              {config.submitLabel ??
-                (mode === "update" ? translations.update : translations.submit)}
-            </Button>
-          </footer>
-        </FormActivityTabs>
-      </div>
-    </DrawerFormPortalContainerContext.Provider>
+              experience={session.experience}
+              fields={fields}
+              form={form}
+              isSubmitting={loading}
+              markChanges={mode === "update"}
+              onStepsChange={session.setSteps}
+              sections={sections}
+              step={session.step}
+              submitText={null}
+            />
+          </fieldset>
+        </div>
+        <FormFooter
+          allowCreateAnother={session.experience.createAnother}
+          cancelLabel={config.cancelLabel}
+          disabled={disabled}
+          mode={mode === "update" ? "edit" : "create"}
+          onSubmit={submit}
+          session={session}
+          submitLabel={config.submitLabel}
+        />
+      </FormActivityTabs>
+    </div>
   );
 }
 

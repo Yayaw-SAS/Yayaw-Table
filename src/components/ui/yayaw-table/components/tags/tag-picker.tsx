@@ -14,7 +14,6 @@ import {
   Combobox,
   ComboboxChips,
   ComboboxChipsInput,
-  ComboboxContent,
   ComboboxEmpty,
   ComboboxItem,
   ComboboxList,
@@ -35,6 +34,9 @@ import {
   withTagSelected,
 } from "../../utils/tag-catalog";
 import { TagChip, tagChipProps } from "./tag-chip";
+import {
+  ComboboxContent,
+} from "../layers/layered-content";
 
 export interface TagPickerProps {
   /** The catalog to pick from. */

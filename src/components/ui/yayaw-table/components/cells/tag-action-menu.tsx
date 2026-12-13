@@ -20,10 +20,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useTranslations } from "../../providers/table-provider";
 import {
-  type ResolvedTagAction,
-  tagActionMenuZIndex,
-} from "../../utils/tag-items";
-import { useDrawerFormPortalContainer } from "../forms/drawer-form-portal-context";
+  LayerMarker,
+  useLayerContainer,
+  useLayerZIndex,
+} from "../../providers/layer-provider";
+import type { ResolvedTagAction } from "../../utils/tag-items";
 
 const stop = (event: SyntheticEvent) => event.stopPropagation();
 
@@ -56,12 +57,12 @@ export function TagActionMenu({
   const { t } = useTranslations();
   const [layer, setLayer] = useState({
     open: false,
-    zIndex: 50,
     container: undefined as HTMLElement | undefined,
   });
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
-  const drawerContainer = useDrawerFormPortalContainer();
+  const surfaceContainer = useLayerContainer();
+  const zIndex = useLayerZIndex("popover");
   const selected = useRef(false);
   const press = useRef({
     timer: undefined as ReturnType<typeof setTimeout> | undefined,
@@ -80,15 +81,13 @@ export function TagActionMenu({
     if (open) {
       selected.current = false;
       const anchor = trigger.current;
-      const drawer = drawerContainer?.current;
+      const host = surfaceContainer?.current ?? undefined;
+      // A native top-layer dialog covers every z-index: a menu opened in one
+      // is portalled into it, unless the surface's layer host is inside it.
+      const dialog = anchor?.closest<HTMLElement>("dialog[open]") ?? undefined;
       setLayer({
         open,
-        zIndex: tagActionMenuZIndex(anchor, 50),
-        // Vaul's focus trap and native top-layer dialogs require an internal portal.
-        container:
-          anchor?.closest<HTMLElement>("dialog[open]") ??
-          anchor?.closest<HTMLElement>("[data-vaul-drawer]") ??
-          (anchor && drawer?.contains(anchor) ? drawer : undefined),
+        container: dialog && !dialog.contains(host ?? null) ? dialog : host,
       });
     } else {
       setLayer((current) => ({ ...current, open }));
@@ -215,7 +214,7 @@ export function TagActionMenu({
           className="isolate outline-none"
           positionMethod={layer.container ? "absolute" : "fixed"}
           sideOffset={4}
-          style={{ zIndex: layer.zIndex }}
+          style={{ zIndex }}
         >
           <Menu.Popup
             {...tagInteractionProps}
@@ -223,6 +222,7 @@ export function TagActionMenu({
             data-tag-menu=""
             finalFocus={() => (selected.current ? false : trigger.current)}
           >
+            <LayerMarker />
             {actions.map((action, index) => (
               <Fragment key={action.id}>
                 {action.destructive &&

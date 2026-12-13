@@ -39,7 +39,6 @@ import { toast } from "sonner";
 import { Checkbox } from "@/src/components/ui/checkbox";
 import {
   DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
@@ -103,6 +102,9 @@ import {
   FileTreeStatusRow,
   type Label,
 } from "./filetree-parts";
+import {
+  DropdownMenuContent,
+} from "../components/layers/layered-content";
 
 type Row = Record<string, unknown>;
 type Context = DisplayModeRenderContext;

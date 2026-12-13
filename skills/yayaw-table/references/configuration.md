@@ -66,7 +66,8 @@ family (`TABLE_DATA_TYPES` in `table-contracts.ts`):
 | `number` | number / number | number |
 | `boolean` | switch / boolean toggle | select (true, false) |
 | `date` | date picker / date (`YYYY-MM-DD` writes) | date |
-| `url`, `image` | url / url | text |
+| `url` | url / url | text |
+| `image` | image (link, preview, upload with `typeOptions.upload`) / url | text |
 | `json` | JSON editor / JSON | text |
 | `select`, `tag` | select / select | select |
 | `multiSelect` | multi-select / multi-select | multi-select |
@@ -74,6 +75,26 @@ family (`TABLE_DATA_TYPES` in `table-contracts.ts`):
 | `dynamicType` | resolved per row from `typeKey` | text |
 | `custom` | needs a catalogue form field | text or `filterRenderer` |
 | `actions` | none (row actions column) | none |
+| `money` | amount + currency (fixed, per row, `currencyColumn` or `currencies`) | number |
+| `range` | `{ min, max }`, min ≤ max | number |
+| `priceOrPercent` | `{ kind: "amount" \| "percent", value }` with a toggle | number |
+| `measure` | number + unit (`unit: (row) => …`, `unitColumn`, `units`) | number |
+| `time` | `HH:mm` | text |
+| `dateRange` | `{ start, end }` days, one calendar, end ≥ start | date |
+| `zonedDateTime` | `{ at, timeZone }`, missing and repeated local times handled | date |
+| `timeZone` | searchable IANA zone list | text |
+| `color` | theme swatches (`typeOptions.swatches`) + `#rrggbb` | text |
+| `file` | drop / pick, `accept`, `maxSize`, `upload`, `library` hooks | text |
+| `richText` | light editor, sanitized HTML or Markdown (`format`) | text |
+| `templateText` | text with `{{variables}}` declared in `typeOptions.variables`, preview | text |
+| `pastedList` | pasted lines, duplicates removed, counter, `itemPattern` | text |
+| `keyValue` | free keys → typed values (`kinds`, `keys`) | text |
+
+Field types take their options in `typeOptions` on the column or the form
+field (`utils/field-types/registry.ts`). `select` and `multiSelect` with
+`typeOptions.ordered`, `typeOptions.primary` or options carrying `flag`,
+`avatar` or `description` use the `choices` editor; a `url` with
+`typeOptions.infer` fills other fields from the link.
 
 `location` values are `{ lat, lng, label?, address? }`; the table also reads
 `latitude`/`longitude`, `lon`, GeoJSON points and "lat, lng" text.

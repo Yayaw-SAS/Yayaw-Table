@@ -12,6 +12,7 @@
         "alert-dialog",
         "badge",
         "button",
+        "calendar",
         "card",
         "checkbox",
         "collapsible",
@@ -24,6 +25,7 @@
         "field",
         "input",
         "label",
+        "native-select",
         "popover",
         "questionnaire",
         "radio-group",
@@ -103,6 +105,11 @@
           "target": "components/ui/yayaw-table/atoms/view-atoms.ts"
         },
         {
+          "path": "registry/default/ui/yayaw-table/components/bulk-actions/action-run-dialog.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/bulk-actions/action-run-dialog.tsx"
+        },
+        {
           "path": "registry/default/ui/yayaw-table/components/bulk-actions/bulk-actions-menu.tsx",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/components/bulk-actions/bulk-actions-menu.tsx"
@@ -111,6 +118,11 @@
           "path": "registry/default/ui/yayaw-table/components/bulk-actions/bulk-actions-position.ts",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/components/bulk-actions/bulk-actions-position.ts"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/bulk-actions/bulk-result-list.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/bulk-actions/bulk-result-list.tsx"
         },
         {
           "path": "registry/default/ui/yayaw-table/components/bulk-actions/index.ts",
@@ -166,6 +178,26 @@
           "path": "registry/default/ui/yayaw-table/components/cells/initials-avatar.tsx",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/components/cells/initials-avatar.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/cells/inline-batch-preview.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/cells/inline-batch-preview.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/cells/inline-edit-feedback.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/cells/inline-edit-feedback.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/cells/inline-edit-field.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/cells/inline-edit-field.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/cells/inline-edit-panel.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/cells/inline-edit-panel.tsx"
         },
         {
           "path": "registry/default/ui/yayaw-table/components/cells/inline-editable-cell.tsx",
@@ -418,6 +450,76 @@
           "target": "components/ui/yayaw-table/components/facets/facet-panel.tsx"
         },
         {
+          "path": "registry/default/ui/yayaw-table/components/field-kit/date-input.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/field-kit/date-input.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/field-kit/field-editor.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/field-kit/field-editor.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/field-kit/formatted-input.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/field-kit/formatted-input.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/field-kit/types/choice-editors.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/field-kit/types/choice-editors.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/field-kit/types/date-editors.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/field-kit/types/date-editors.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/field-kit/types/field-type-editor.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/field-kit/types/field-type-editor.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/field-kit/types/field-type-field.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/field-kit/types/field-type-field.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/field-kit/types/field-type-inline-cell.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/field-kit/types/field-type-inline-cell.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/field-kit/types/field-type-value.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/field-kit/types/field-type-value.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/field-kit/types/file-editors.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/field-kit/types/file-editors.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/field-kit/types/number-editors.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/field-kit/types/number-editors.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/field-kit/types/text-editors.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/field-kit/types/text-editors.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/field-kit/types/use-field-type.ts",
+          "type": "registry:lib",
+          "target": "components/ui/yayaw-table/components/field-kit/types/use-field-type.ts"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/field-kit/use-field-editor.ts",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/field-kit/use-field-editor.ts"
+        },
+        {
           "path": "registry/default/ui/yayaw-table/components/filters/calendar.tsx",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/components/filters/calendar.tsx"
@@ -528,6 +630,11 @@
           "target": "components/ui/yayaw-table/components/forms/atoms/index.ts"
         },
         {
+          "path": "registry/default/ui/yayaw-table/components/forms/bulk-edit-preview.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/forms/bulk-edit-preview.tsx"
+        },
+        {
           "path": "registry/default/ui/yayaw-table/components/forms/bulk-editor-fields.tsx",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/components/forms/bulk-editor-fields.tsx"
@@ -596,6 +703,16 @@
           "path": "registry/default/ui/yayaw-table/components/forms/fields/dynamic-value-field.tsx",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/components/forms/fields/dynamic-value-field.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/forms/fields/field-a11y.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/forms/fields/field-a11y.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/forms/fields/field-create.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/forms/fields/field-create.tsx"
         },
         {
           "path": "registry/default/ui/yayaw-table/components/forms/fields/form-select-content.tsx",
@@ -688,9 +805,19 @@
           "target": "components/ui/yayaw-table/components/forms/form-builder.tsx"
         },
         {
+          "path": "registry/default/ui/yayaw-table/components/forms/form-experience-view.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/forms/form-experience-view.tsx"
+        },
+        {
           "path": "registry/default/ui/yayaw-table/components/forms/form-runtime.ts",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/components/forms/form-runtime.ts"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/forms/form-session.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/forms/form-session.tsx"
         },
         {
           "path": "registry/default/ui/yayaw-table/components/forms/generated-form-config.ts",
@@ -738,9 +865,19 @@
           "target": "components/ui/yayaw-table/components/forms/lazy-forms.tsx"
         },
         {
+          "path": "registry/default/ui/yayaw-table/components/forms/record-form.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/forms/record-form.tsx"
+        },
+        {
           "path": "registry/default/ui/yayaw-table/components/forms/types.ts",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/components/forms/types.ts"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/forms/use-bulk-words.ts",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/forms/use-bulk-words.ts"
         },
         {
           "path": "registry/default/ui/yayaw-table/components/gallery-view.tsx",
@@ -766,6 +903,16 @@
           "path": "registry/default/ui/yayaw-table/components/kanban-view.tsx",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/components/kanban-view.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/layers/layered-content.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/layers/layered-content.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/layers/layered-surfaces.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/layers/layered-surfaces.tsx"
         },
         {
           "path": "registry/default/ui/yayaw-table/components/lazy-component.tsx",
@@ -1418,6 +1565,11 @@
           "target": "components/ui/yayaw-table/providers/index.ts"
         },
         {
+          "path": "registry/default/ui/yayaw-table/providers/layer-provider.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/providers/layer-provider.tsx"
+        },
+        {
           "path": "registry/default/ui/yayaw-table/providers/query-client-requirements.ts",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/providers/query-client-requirements.ts"
@@ -1553,6 +1705,11 @@
           "target": "components/ui/yayaw-table/utils/bulk-feedback.ts"
         },
         {
+          "path": "registry/default/ui/yayaw-table/utils/bulk-operations.ts",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/utils/bulk-operations.ts"
+        },
+        {
           "path": "registry/default/ui/yayaw-table/utils/calendar-model.ts",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/utils/calendar-model.ts"
@@ -1658,9 +1815,39 @@
           "target": "components/ui/yayaw-table/utils/feed-view.ts"
         },
         {
+          "path": "registry/default/ui/yayaw-table/utils/field-kit.ts",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/utils/field-kit.ts"
+        },
+        {
           "path": "registry/default/ui/yayaw-table/utils/field-matching.ts",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/utils/field-matching.ts"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/utils/field-types/collections.ts",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/utils/field-types/collections.ts"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/utils/field-types/labels.ts",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/utils/field-types/labels.ts"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/utils/field-types/registry.ts",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/utils/field-types/registry.ts"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/utils/field-types/rich-text.ts",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/utils/field-types/rich-text.ts"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/utils/field-types/zoned-time.ts",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/utils/field-types/zoned-time.ts"
         },
         {
           "path": "registry/default/ui/yayaw-table/utils/filetree-controller.ts",
@@ -1711,6 +1898,16 @@
           "path": "registry/default/ui/yayaw-table/utils/form-conditions.ts",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/utils/form-conditions.ts"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/utils/form-experience.css",
+          "type": "registry:style",
+          "target": "components/ui/yayaw-table/utils/form-experience.css"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/utils/form-experience.ts",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/utils/form-experience.ts"
         },
         {
           "path": "registry/default/ui/yayaw-table/utils/form-layout.ts",
@@ -1768,6 +1965,16 @@
           "target": "components/ui/yayaw-table/utils/initials-avatar.ts"
         },
         {
+          "path": "registry/default/ui/yayaw-table/utils/inline-edit.ts",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/utils/inline-edit.ts"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/utils/inline-grid.ts",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/utils/inline-grid.ts"
+        },
+        {
           "path": "registry/default/ui/yayaw-table/utils/kanban-lanes.ts",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/utils/kanban-lanes.ts"
@@ -1776,6 +1983,16 @@
           "path": "registry/default/ui/yayaw-table/utils/kanban-move.ts",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/utils/kanban-move.ts"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/utils/layers.css",
+          "type": "registry:style",
+          "target": "components/ui/yayaw-table/utils/layers.css"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/utils/layers.ts",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/utils/layers.ts"
         },
         {
           "path": "registry/default/ui/yayaw-table/utils/list-view.ts",

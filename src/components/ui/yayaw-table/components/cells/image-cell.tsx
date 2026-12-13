@@ -5,7 +5,6 @@ import { createContext, useContext, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import {
   Tooltip,
-  TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "@/src/components/ui/tooltip";
@@ -15,6 +14,9 @@ import {
 } from "../../utils/initials-avatar";
 import { resolveImageSource } from "../../utils/image-source";
 import { InitialsAvatar } from "./initials-avatar";
+import {
+  TooltipContent,
+} from "../layers/layered-content";
 
 /** The inline editor already owns the cell's button and keyboard activation. */
 export const ImageCellEditingContext = createContext(false);

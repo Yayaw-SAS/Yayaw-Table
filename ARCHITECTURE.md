@@ -87,6 +87,37 @@ suites (`tests/*-suite.ts`) run against both copies, so the two editions
 cannot drift on behavior. The few framework-native differences are listed in
 [Framework parity](docs/FRAMEWORK-PARITY.md).
 
+## Layers, value formats and the field kit
+
+- **Layers** (`utils/layers.ts`, `utils/layers.css`): one stack of `--z-*`
+  levels (sticky 10, header 20, overlay 40, surface 50, popover 60, toast 70,
+  tooltip 80). A modal, drawer or panel at depth *n* sits at
+  `surface + 10 × n`, its veil just below. `LayerProvider` (React,
+  `providers/layer-provider.tsx`) and `provideLayerSurface` (Vue,
+  `composables/use-layer.ts`) give nested content its depth;
+  `useLayerContainer()` / `useLayerTarget()` give popovers, selects, menus,
+  calendars and tooltips the surface to portal into. The lib-owned
+  `components/layers/` wrappers (React) and every Reka portal (Vue) use them.
+  Escape and outside clicks close the top layer only, and focus returns to
+  its opener.
+- **Value formats** (`utils/value-format.ts`, shared): `defineValueFormat({ id,
+  format, parse, editor, toExport, serialize, deserialize, compare })`
+  registers a format; built-ins are number, integer, money, percent, unit,
+  compact, date, dateTime, time, duration and text. `resolveValueFormat`
+  applies the cascade library < table (`formats.defaults`) < column
+  (`valueFormat`) < row (a function of the row), with per-usage overrides
+  (`display`, `edit`, `export`, `sync`, `filter`). `exportColumnValue`,
+  `importColumnValue` and `checkValueFormatRoundTrip` keep exports, imports
+  and syncs reversible. Parsing is tolerant of the locale (`1 234,5`,
+  `1/4/27`).
+- **Field kit** (`utils/field-kit.ts`, shared): `resolveFieldEditor` turns a
+  column or form field into one editor spec (kind, text, parse, validate,
+  week start, labels) used by forms, inline cells, bulk edit and filters.
+  React exposes `useFieldEditor`, `FieldEditor`, `FormattedInput` and
+  `DateInput` (`components/field-kit/`); Vue exposes `useFieldEditor`,
+  `FormattedInput.vue` and `DateInput.vue`. Built-in labels (EN and FR) come
+  from `FIELD_LABELS` through `fieldLabel`, overridable by host translations.
+
 ## State
 
 - **Server data**: TanStack Query in both editions, keyed by table. The Vue

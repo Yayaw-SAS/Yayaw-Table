@@ -10,7 +10,6 @@ import {
 import { Button } from "@/src/components/ui/button";
 import {
   DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/src/components/ui/dropdown-menu";
@@ -22,6 +21,9 @@ import {
   filterOperatorLabel,
 } from "../../../utils/filter-menu";
 import { FilterValueEditor } from "./filter-value-editor";
+import {
+  DropdownMenuContent,
+} from "../../layers/layered-content";
 
 /** A chip's editor, as in Notion: the property, its operator, more actions, then the value. */
 export function FilterRuleEditor({

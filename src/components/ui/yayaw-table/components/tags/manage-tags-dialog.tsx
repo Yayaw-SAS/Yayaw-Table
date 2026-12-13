@@ -14,21 +14,18 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/src/components/ui/button";
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/src/components/ui/dialog";
 import {
   DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/src/components/ui/dropdown-menu";
 import { Input } from "@/src/components/ui/input";
 import {
   Select,
-  SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -45,6 +42,13 @@ import {
 } from "../../utils/tag-catalog";
 import { TAG_COLOR_NAMES, type TagColorName } from "../../utils/tag-colors";
 import { TagChip, TagSwatch } from "./tag-chip";
+import {
+  DropdownMenuContent,
+  SelectContent,
+} from "../layers/layered-content";
+import {
+  DialogContent,
+} from "../layers/layered-surfaces";
 
 type Confirmation =
   | { kind: "delete"; id: string }

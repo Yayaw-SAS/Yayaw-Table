@@ -1,5 +1,7 @@
 import { toRaw } from "vue";
 import { bulkConditionState } from "./bulk-editor";
+import { type FieldLabelKey, fieldLabel, translationLookup } from "./field-kit";
+import { fieldTypeFormCheck } from "./field-types/registry";
 import {
   type ConditionField,
   conditionFieldType,
@@ -9,6 +11,15 @@ import {
   normalizeRules,
   predicateRule,
 } from "./form-conditions";
+import {
+  applyComputedValues,
+  expandFollowUps,
+  fieldIsReadOnly,
+  formIsEmpty,
+  formUxLabel,
+  inactiveFollowUpNames,
+  resolveDefaultValues,
+} from "./form-experience";
 import { translateFormBlocks } from "./form-layout";
 import {
   dataTypeValueError,
@@ -234,15 +245,40 @@ export const defaultFieldValue = (field: FormFieldDefinition): unknown => {
   return "";
 };
 
+/** Defaults of a form, `defaultValues` possibly a function of the context. */
+export const formDefaultValues = (
+  config: FormConfig,
+  context?: Partial<FormFieldContext>
+): TableRecord =>
+  resolveDefaultValues(
+    config.defaultValues as
+      | TableRecord
+      | ((context: FormFieldContext) => TableRecord)
+      | undefined,
+    {
+      formType: config.id,
+      tableId: config.id,
+      tableType: config.id,
+      mode: "create",
+      values: {},
+      ...context,
+    } as FormFieldContext
+  ) as TableRecord;
+
 export const initialFormValues = (
   config: FormConfig,
-  row?: TableRecord
+  row?: TableRecord,
+  context?: Partial<FormFieldContext>
 ): TableRecord =>
   cloneFormValue({
     ...Object.fromEntries(
       config.fields.map((field) => [field.name, defaultFieldValue(field)])
     ),
-    ...config.defaultValues,
+    ...formDefaultValues(config, {
+      mode: row ? "edit" : "create",
+      row,
+      ...context,
+    } as Partial<FormFieldContext>),
     ...row,
   });
 
@@ -333,27 +369,39 @@ export const dynamicFieldType = (
     : "string";
 };
 
-/** A validation message from the host translations (`form.required`, …), with `{label}`, `{min}` and `{max}` filled in. */
+/** A validation message from the host translations (`form.required`, …), else the field kit's in the form's language, with `{label}`, `{min}` and `{max}` filled in. */
 const validationMessage = (
   context: FormFieldContext,
-  key: string,
-  fallback: string,
-  params: Record<string, unknown>
-): string => {
-  const template = context.translations?.[key];
-  return (typeof template === "string" ? template : fallback).replace(
-    /\{(\w+)\}/g,
-    (match, name: string) => (name in params ? String(params[name]) : match)
+  key: FieldLabelKey,
+  params: Record<string, number | string | undefined>
+): string =>
+  fieldLabel(
+    key,
+    context.locale,
+    translationLookup(context.translations),
+    params
   );
-};
 
 const validateScalar = (
   field: FormFieldDefinition,
   value: unknown,
   context: FormFieldContext
 ): string | undefined => {
+  // Field types (money, ranges, files…) check their own values.
+  const kit = fieldTypeFormCheck(field, value, {
+    locale: context.locale,
+    translate: translationLookup(context.translations),
+    row: context.values,
+    required: fieldIsRequired(field, context),
+    requiredMessage: validationMessage(context, "form.required", {
+      label: field.label,
+    }),
+  });
+  if (kit.handled) {
+    return kit.error;
+  }
   if (fieldIsRequired(field, context) && missing(value)) {
-    return validationMessage(context, "form.required", "{label} is required", {
+    return validationMessage(context, "form.required", {
       label: field.label,
     });
   }
@@ -373,26 +421,22 @@ const validateScalar = (
     !missing(value) &&
     (typeof value !== "number" || !Number.isFinite(value))
   ) {
-    return validationMessage(context, "form.invalid", "Invalid {label}", {
+    return validationMessage(context, "form.invalid", {
       label: field.label,
     });
   }
   if (numeric && typeof value === "number") {
     if (field.min !== undefined && value < field.min) {
-      return validationMessage(
-        context,
-        "form.min",
-        "{label} must be at least {min}",
-        { label: field.label, min: field.min }
-      );
+      return validationMessage(context, "form.min", {
+        label: field.label,
+        min: field.min,
+      });
     }
     if (field.max !== undefined && value > field.max) {
-      return validationMessage(
-        context,
-        "form.max",
-        "{label} must be at most {max}",
-        { label: field.label, max: field.max }
-      );
+      return validationMessage(context, "form.max", {
+        label: field.label,
+        max: field.max,
+      });
     }
   }
   return undefined;
@@ -442,6 +486,10 @@ const validateField = async (
     values[field.name] = null;
   }
   if (field.type === "json" || dynamicFieldType(field, context) === "json") {
+    // An empty JSON editor is an empty value, never the text "null".
+    if (isJsonFormDraft(value) && !value.text.trim()) {
+      values[field.name] = null;
+    }
     try {
       values[field.name] = parseJsonFormValue(value);
     } catch {
@@ -482,8 +530,15 @@ export const validateFormFields = async (
 ): Promise<FormValidationResult> => {
   const output = cloneFormValue(values);
   const errors: Record<string, string> = {};
-  for (const field of fields) {
-    if (fieldIsHidden(field, context) || fieldIsDisabled(field, context)) {
+  for (const field of expandFollowUps(
+    fields as FormFieldDefinition[],
+    output
+  )) {
+    if (
+      fieldIsHidden(field, context) ||
+      fieldIsDisabled(field, context) ||
+      fieldIsReadOnly(field)
+    ) {
       continue;
     }
     const result = await validateField(field, output[field.name], context);
@@ -500,9 +555,26 @@ export const validateForm = async (
 ): Promise<FormValidationResult> => {
   const ruled = withFormRules(config, { ...baseContext, values: input });
   // `set` rules write their values before validation.
-  const values = { ...input, ...formConditions(ruled)?.setValues };
+  const values = applyComputedValues(
+    config.fields,
+    { ...input, ...formConditions(ruled)?.setValues },
+    ruled
+  ) as TableRecord;
   const context = { ...ruled, values };
   const result = await validateFormFields(config.fields, values, context);
+  const names = config.fields.map((field) => field.name);
+  if (
+    config.allowEmpty === false &&
+    context.mode === "create" &&
+    !context.bulkEdit &&
+    formIsEmpty(values, initialFormValues(config, undefined, context), names)
+  ) {
+    result.errors.form = formUxLabel(
+      "formUx.emptyForm",
+      context.locale,
+      translationLookup(context.translations)
+    );
+  }
   if (!Object.keys(result.errors).length && config.schema) {
     const parsed = await toRaw(config.schema).safeParseAsync(result.values);
     if (parsed.success) {
@@ -543,8 +615,23 @@ export const formSubmissionValues = (
         )
       : cloneFormValue(values);
   for (const field of config.fields) {
-    if (fieldIsHidden(field, context) || fieldIsDisabled(field, context)) {
+    if (
+      fieldIsHidden(field, context) ||
+      fieldIsDisabled(field, context) ||
+      fieldIsReadOnly(field)
+    ) {
       delete output[field.name];
+    }
+  }
+  for (const name of inactiveFollowUpNames(config.fields, values)) {
+    delete output[name];
+  }
+  const followUps = expandFollowUps(config.fields, values).filter(
+    (field) => "followUpOf" in field
+  );
+  for (const field of followUps) {
+    if (!(field.name in output) && values[field.name] !== undefined) {
+      output[field.name] = cloneFormValue(values[field.name]);
     }
   }
   return output;

@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -13,6 +12,7 @@ import { cn } from "@/lib/utils";
 import type { TableDisplayMode } from "../../types/display-types";
 import { TableTooltip } from "../../utils/table-tooltip";
 import { loadViewTabCount, splitViewTabs } from "../../utils/view-tabs";
+import { DropdownMenuContent } from "../layers/layered-content";
 import { DISPLAY_MODE_ICONS } from "./table-display-mode-switcher";
 
 export interface ViewTabItem {

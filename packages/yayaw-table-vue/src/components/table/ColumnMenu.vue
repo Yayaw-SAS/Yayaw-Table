@@ -7,6 +7,9 @@ import { computed, ref } from "vue";
 import { useTableContext } from "../../context";
 import type { TableRecord } from "../../types";
 import ManageTagsDialog from "../tags/ManageTagsDialog.vue";
+import { useLayerTarget } from "../../composables/use-layer";
+
+const layerTarget = useLayerTarget();
 
 const props = defineProps<{ column: Column<TableRecord> }>();
 const context = useTableContext();
@@ -52,7 +55,7 @@ const restoreMenuFocus = (event: Event): void => {
         </button>
       </DropdownMenuTrigger>
     </TableTooltip>
-    <DropdownMenuPortal>
+    <DropdownMenuPortal :to="layerTarget">
       <DropdownMenuContent :reference="trigger" class="yayaw-column-menu" :aria-label="`${translate('columnOptions')}: ${label}`" align="start" :side-offset="4" @click.stop @close-auto-focus="restoreMenuFocus">
         <template v-if="column.getCanSort()">
           <DropdownMenuItem class="yayaw-column-menu-item" @select="column.toggleSorting(false)"><ArrowUp :size="16" aria-hidden="true" />{{ translate('ascending') }}</DropdownMenuItem>

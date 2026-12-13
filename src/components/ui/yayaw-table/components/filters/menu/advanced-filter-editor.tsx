@@ -5,7 +5,6 @@ import { Button } from "@/src/components/ui/button";
 import { Input } from "@/src/components/ui/input";
 import {
   Popover,
-  PopoverContent,
   PopoverTrigger,
 } from "@/src/components/ui/popover";
 import type { FilterMenu } from "../../../hooks/use-filter-menu";
@@ -21,6 +20,9 @@ import {
 import { sortByLabel } from "../../../utils/table-contracts";
 import { FILTER_POPOVER } from "./filter-chip";
 import { FilterValueEditor } from "./filter-value-editor";
+import {
+  PopoverContent,
+} from "../../layers/layered-content";
 
 const SELECT =
   "h-8 w-full min-w-0 rounded-md border bg-background px-2 text-sm";

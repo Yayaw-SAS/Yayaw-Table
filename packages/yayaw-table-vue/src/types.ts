@@ -7,11 +7,20 @@ import type {
 } from "./display-modes";
 import type { ConditionField, FormRule } from "./form-conditions";
 import type {
+  FormExperienceOptions,
+  FormFieldExperience,
+} from "./form-experience";
+import type {
   FormLayoutAction,
   FormLayoutBlock,
   FormLayoutRuntime,
 } from "./form-layout";
 import type { GalleryDisplayLimits } from "./gallery-view-state";
+import type {
+  InlineEditHint,
+  InlineEditSaveMode,
+  InlineEditSurface,
+} from "./inline-edit";
 import type { KanbanDisplayLimits } from "./kanban-lanes";
 import type {
   TableGalleryMediaConfig,
@@ -55,6 +64,11 @@ export type DateDisplayPreset = import("./value-format").DateDisplayPreset;
 
 export type ColumnType = import("./table-contracts").TableDataType;
 
+export type {
+  InlineEditHint,
+  InlineEditSaveMode,
+  InlineEditSurface,
+} from "./inline-edit";
 export type InlineEditEditor =
   | "auto"
   | "boolean"
@@ -67,11 +81,19 @@ export type InlineEditEditor =
   | "select"
   | "text"
   | "textarea"
-  | "url";
+  | "url"
+  /** A field type's kit editor (money, dateRange, color, file…). */
+  | import("./field-types/registry").FieldKitEditorId;
 
 export interface SelectOption {
   /** URL of a monochrome icon that follows the option label color. */
   iconUrl?: string;
+  /** Country or region code (ISO 3166-1 alpha-2) shown as a flag. */
+  flag?: string;
+  /** Picture of the option; `image` is kept as an alias. */
+  avatar?: string;
+  /** A second, quieter line under the label. */
+  description?: string;
   label: string;
   value: PrimitiveValue;
   color?: string;
@@ -87,7 +109,45 @@ export interface InlineEditColumnConfig {
   formField?: string;
   options?: SelectOption[];
   readonly?: boolean;
+  /** Where the editor opens: an anchored panel (default) or in the cell. */
+  surface?: InlineEditSurface;
+  /** Outline of editable cells: on hover and focus (default) or always. */
+  hint?: InlineEditHint;
+  /** `"debounce"` saves after `debounceMs` while typing (default); `"confirm"` waits for Enter, Tab or leaving. */
+  saveMode?: InlineEditSaveMode;
+  /** Ctrl/⌘+V of a spreadsheet column fills the cells below, after a preview. Default true. */
+  paste?: boolean;
+  /** Fill handle and Shift+↓ then Ctrl/⌘+D copy the value down, after a preview. Default true. */
+  fill?: boolean;
+  /** Per-row (and per-field) permission, checked with the table's `canEditRow`. */
+  canEdit?: (row: TableRecord) => boolean;
+  /**
+   * The column's own editor, for custom types: a component receiving
+   * `modelValue`, `row`, `label`, `error`, `errorId` and emitting
+   * `update:modelValue`, `commit` (optionally with the final value) and `cancel`.
+   */
+  component?: Component;
+  /** Checks a value before it is saved; returns the message to show. */
+  validate?: (value: unknown, row: TableRecord) => string | undefined;
+  /** Creates an option from the text typed in a select or multi-select editor. */
+  onCreateOption?: (
+    label: string,
+    context: { row: TableRecord; signal: AbortSignal }
+  ) => SelectOption | Promise<SelectOption>;
+  /**
+   * Creation from the cell with the same config as a form field's `create`
+   * (`onCreate`, `canCreate`, `prefill`), the row as context. Used when
+   * `onCreateOption` is absent, with or without a server search.
+   */
+  create?: import("./form-experience").FieldCreateConfig<TableRecord>;
+  /** Multi-select: the first value is the main one; a star on each chip makes it first. */
+  primary?: boolean;
 }
+
+/** What `InlineEditField`'s `onSave` answers: `true`, or the host's result with its messages. */
+export type InlineEditFieldSaveResult =
+  | boolean
+  | { success: boolean; error?: string; fieldErrors?: Record<string, string> };
 
 export interface TableInlineEditConfig {
   enabled?: boolean;
@@ -95,6 +155,18 @@ export interface TableInlineEditConfig {
   trigger?: "doubleClickEnter";
   optimistic?: boolean;
   showDelayIndicator?: boolean;
+  /** Where editors open: an anchored panel at least 280 px wide (default) or in the cell. */
+  surface?: InlineEditSurface;
+  /** Outline of editable cells: on hover and focus (default) or always. */
+  hint?: InlineEditHint;
+  /** `"debounce"` saves after `debounceMs` while typing (default); `"confirm"` waits for Enter, Tab or leaving. */
+  saveMode?: InlineEditSaveMode;
+  /** Ctrl/⌘+V of a spreadsheet column fills the cells below, after a preview. Default true. */
+  paste?: boolean;
+  /** Fill handle and Shift+↓ then Ctrl/⌘+D copy a value down, after a preview. Default true. */
+  fill?: boolean;
+  /** A toast "X updated · Undo" and Ctrl/⌘+Z after each change. Default true. */
+  undo?: boolean;
 }
 
 export type CalculationType =
@@ -120,6 +192,12 @@ export type CalculationType =
 export type ColumnNumberFormat = import("./value-format").ColumnNumberFormat;
 
 export interface ColumnDefinition<TData extends TableRecord = TableRecord> {
+  /** Title of the form section generated forms put this column's field in. */
+  group?: string;
+  /** Bulk editing of the generated field: `false`, or `{ ops, irreversible }`. */
+  bulk?: import("./bulk-operations").BulkFieldSetting;
+  /** Values unique per row are never bulk edited. */
+  unique?: boolean;
   /** Application filter control; writes the same state as saved views and reset. */
   /** Operators supported by this column's server contract; omitted offers every operator for its type. */
   filterOperators?: string[];
@@ -224,6 +302,17 @@ export interface ColumnDefinition<TData extends TableRecord = TableRecord> {
   withTime?: boolean;
   /** Force a 12- or 24-hour clock where a date preset shows a time. */
   hour12?: boolean;
+  /**
+   * The column's value format contract: a format id (`"money"`, `"date"`…,
+   * or one added with `defineValueFormat`) or its options, per-row options
+   * and per-usage overrides (display, edit, export, sync, filter).
+   */
+  valueFormat?: import("./value-format").ColumnFormatSpec;
+  /**
+   * Options of a field type (`money`, `range`, `file`, `richText`…), or of
+   * the `choices` editor of a select (`ordered`, `primary`).
+   */
+  typeOptions?: import("./field-types/registry").FieldTypeOptions;
   defaultCalculation?: CalculationType;
   inlineEdit?: boolean | InlineEditColumnConfig;
   tagColorMap?: Record<string, string>;
@@ -374,6 +463,8 @@ export interface TableBehaviorConfig<TData extends TableRecord = TableRecord>
   allowDuplicate: boolean;
   allowDelete: boolean;
   allowBulkEdit: boolean;
+  /** Bulk edit preview, confirmation threshold and undo. */
+  bulkEdit?: TableBulkEditConfig;
   allowBulkDelete: boolean;
   allowInlineEdit: boolean;
   allowViewSave?: boolean;
@@ -522,6 +613,12 @@ export interface TableBehaviorConfig<TData extends TableRecord = TableRecord>
    */
   timeZone?: string;
   /**
+   * Table-level value formats: defaults (locale, currency, separators, date
+   * order, empty values…) over the library's, under each column's own, and
+   * formats registered for this table.
+   */
+  formats?: import("./value-format").TableFormatsConfig;
+  /**
    * First day of the week for relative date filters (`"$thisWeek"`…):
    * 0 Sunday, 1 Monday … 6 Saturday. The table locale's first day when
    * omitted.
@@ -596,7 +693,9 @@ export type FormFieldType =
   | "json"
   | "textarea"
   | "url"
-  | "value-type";
+  | "value-type"
+  /** A field type of the kit (money, dateRange, color, file…). */
+  | import("./field-types/registry").FieldTypeId;
 
 /**
  * The rules a form evaluates (`FormConfig.rules`, plus the legacy `hidden`
@@ -659,6 +758,13 @@ export interface TablePickerFieldConfig<
 > {
   /** The nested table catalogue identifier. */
   tableType: string;
+  /**
+   * `linked` (default): the chosen records as chips with a Browse button
+   * opening the table in a stacked panel; `table`: the table inside the form.
+   */
+  display?: "linked" | "table";
+  /** The chip label of a row (its `name`, `title` or `label` by default). */
+  getLabel?: (row: TRow) => string;
   /** A complete table catalogue, optionally derived from the current form. */
   config:
     | TableConfig<TRow>
@@ -689,12 +795,27 @@ export interface TablePickerFieldConfig<
   initialActiveViewId?: string;
 }
 
-export interface FormFieldDefinition<TData extends TableRecord = TableRecord> {
+export interface FormFieldDefinition<TData extends TableRecord = TableRecord>
+  extends FormFieldExperience<FormFieldContext<TData>, FormFieldDefinition> {
   /** Exclude unique or otherwise unsafe fields from the generated bulk editor. */
   bulkEdit?: boolean;
+  /**
+   * Bulk editing: `false` keeps the field out; `{ ops }` lists the operations
+   * offered (see `bulk-operations.ts`), `{ irreversible: true }` always confirms.
+   */
+  bulk?: import("./bulk-operations").BulkFieldSetting;
+  /**
+   * `true`: values unique per row (codes, e-mails…) are never bulk edited.
+   * On a collection, the item fields that must not repeat.
+   */
+  unique?: boolean | string[];
+  /** Shown but never edited, bulk included. */
+  readOnly?: boolean;
   name: string;
   label: string;
   type: FormFieldType;
+  /** Options of a field type (money, ranges, files, rich text…) or of the `choices` editor. */
+  typeOptions?: import("./field-types/registry").FieldTypeOptions;
   description?: string;
   labelKey?: string;
   descriptionKey?: string;
@@ -777,6 +898,13 @@ export interface FormFieldDefinition<TData extends TableRecord = TableRecord> {
   withTime?: boolean;
   /** `date` fields with a time: IANA zone they are picked in (the runtime's by default). */
   timeZone?: string;
+  /** `number` fields: the column's number format (currency, unit, decimals…). */
+  numberFormat?: import("./value-format").NumberFormatConfig;
+  /** `date` fields: the column's date pattern and preset. */
+  dateFormat?: string;
+  dateDisplayPreset?: import("./value-format").DateDisplayPreset;
+  /** The column's value format contract, for the field kit's editors. */
+  valueFormat?: import("./value-format").ColumnFormatSpec;
   format?: string;
   variant?: "checkbox" | "switch";
   showMetaPreview?: boolean;
@@ -797,9 +925,14 @@ export interface FormSectionDefinition {
   descriptionKey?: string;
   fields: string[];
   columns?: 1 | 2 | 3;
+  /** The section can be folded; its title becomes a button. */
+  collapsible?: boolean;
+  /** `"auto"`: open when it holds a required field or an error, or comes first. */
+  defaultOpen?: boolean | "auto";
 }
 
-export interface FormConfig<TData extends TableRecord = TableRecord> {
+export interface FormConfig<TData extends TableRecord = TableRecord>
+  extends FormExperienceOptions {
   id: string;
   title?: string | ((mode: FormMode, row?: TData) => string);
   description?: string;
@@ -811,7 +944,10 @@ export interface FormConfig<TData extends TableRecord = TableRecord> {
    * predicate too; it is converted to a rule when the form loads.
    */
   rules?: FormRule[];
-  defaultValues?: Partial<TableRecord>;
+  /** Default values, or a function of the context (mode, row, table). */
+  defaultValues?:
+    | Partial<TableRecord>
+    | ((context: FormFieldContext<TData>) => Partial<TableRecord>);
   sections?: FormSectionDefinition[];
   blocks?: FormBlock<TData>[];
   presentation?: FormPresentation;
@@ -833,7 +969,7 @@ export interface FormConfig<TData extends TableRecord = TableRecord> {
   ) => MaybePromise<TableRecord>;
 }
 
-export interface TableFormConfig {
+export interface TableFormConfig extends FormExperienceOptions {
   /** Legacy layout alias shared with React. Prefer TableConfig.presentation. */
   layout?: { mode?: "drawer" | "modal"; width?: string };
   blocks?: FormBlock[];
@@ -1110,6 +1246,22 @@ export interface TableListResult<TData extends TableRecord = TableRecord> {
   };
 }
 
+/** Table-wide bulk edit behavior (`table.bulkEdit`). */
+export interface TableBulkEditConfig {
+  /**
+   * Ask for a strong confirmation (a checkbox to tick) when more rows than
+   * this change at once. Clearing a value or an irreversible field always
+   * asks. Default 50.
+   */
+  confirmAbove?: number;
+  /** Offer "Undo" for 10 seconds after a bulk edit (default true). */
+  undo?: boolean | { durationMs?: number };
+  /** Show the preview step before applying (default true). */
+  preview?: boolean;
+  /** "Show row" in the result list; without it, the row is scrolled into view. */
+  onShowRow?: (id: string) => void;
+}
+
 export interface TableActionResult<T = unknown> {
   success: boolean;
   data?: T;
@@ -1120,6 +1272,8 @@ export interface TableActionResult<T = unknown> {
 }
 
 export interface BulkActionResult extends TableActionResult {
+  /** One result per row: the dialog names refused rows and offers a retry. */
+  results?: import("./bulk-operations").BulkRowResult[];
   /** Clear the rows targeted when the action started without affecting later selections. */
   clearSelection?: boolean;
   /** Dismiss the bulk menu independently from row selection. */
@@ -1193,6 +1347,15 @@ export interface TableActions<TData extends TableRecord = TableRecord> {
   duplicate?: (id: string) => MaybePromise<TableActionResult<TData>>;
   bulkDelete?: (ids: string[]) => MaybePromise<TableActionResult>;
   bulkCopy?: (ids: string[]) => MaybePromise<TableActionResult<TData[]>>;
+  /**
+   * Bulk edit in one request: every changed row with its own patch (rows of
+   * one edit may get different values, e.g. "+10 %"). Answer per row with
+   * `results`, or with `failedIds`. Without it, rows sharing a patch go
+   * through `bulkUpdate(ids, patch)`, else `update` row by row.
+   */
+  onBulkUpdate?: (
+    changes: import("./bulk-operations").BulkRowChange[]
+  ) => Promise<import("./bulk-operations").BulkUpdateResponse>;
   bulkUpdate?: (
     ids: string[],
     data: TableRecord
@@ -1253,6 +1416,28 @@ export interface BulkActionContext<TData extends TableRecord = TableRecord> {
   count: number;
   clearSelection: () => void;
   refresh: () => Promise<void>;
+  /** The validated values of the action's `params` form. */
+  params?: TableRecord;
+  /** The rows `check` let through (all selected rows without `check`). */
+  readyRows?: TData[];
+  readyIds?: string[];
+}
+
+/** A row or bulk action's parameters form, on the form engine. */
+export interface ActionParamsConfig<TRows> {
+  title?: string;
+  description?: string;
+  submitLabel?: string;
+  fields: FormFieldDefinition[];
+  defaultValues?: TableRecord | ((rows: TRows) => TableRecord);
+}
+
+/** Words of a row action's confirmation. */
+export interface RowActionConfirm {
+  title?: string;
+  description?: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
 }
 
 export interface BulkAction<TData extends TableRecord = TableRecord> {
@@ -1263,6 +1448,13 @@ export interface BulkAction<TData extends TableRecord = TableRecord> {
   disabled?: boolean | ((context: BulkActionContext<TData>) => boolean);
   color?: string;
   confirm?: { title: string; description?: string; confirmLabel?: string };
+  /** Ask for parameters before running, in the confirmation (the form engine). */
+  params?: ActionParamsConfig<TData[]>;
+  /**
+   * Precheck: a reason (or `false`) for a row the action cannot run on. The
+   * dialog lists ready and blocked rows; the handler gets `readyRows`.
+   */
+  check?: (row: TData) => boolean | null | string | undefined;
   handler: (
     context: BulkActionContext<TData>
   ) => MaybePromise<BulkActionHandlerResult>;
@@ -1448,7 +1640,15 @@ export interface RowActionItem<TData extends TableRecord = TableRecord> {
   className?: string;
   disabled?: boolean | ((row: TData) => boolean);
   color?: string;
-  onClick?: (row: TData) => MaybePromise<boolean | undefined>;
+  variant?: "default" | "destructive";
+  onClick?: (
+    row: TData,
+    params?: TableRecord
+  ) => MaybePromise<boolean | undefined>;
+  /** Ask before running (`true` uses the default words). */
+  confirm?: boolean | RowActionConfirm;
+  /** Ask for parameters first; `onClick(row, params)` gets the validated values. */
+  params?: ActionParamsConfig<TData>;
 }
 
 /** Framework-neutral alias for custom record actions. */

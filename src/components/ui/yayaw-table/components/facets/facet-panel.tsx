@@ -12,7 +12,6 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/src/components/ui/button";
 import {
   Drawer,
-  DrawerContent,
   DrawerTitle,
 } from "@/src/components/ui/drawer";
 import { toolbarCompactAtom } from "../../atoms/table-atoms";
@@ -28,6 +27,9 @@ import {
   visibleFacetEntries,
 } from "../../utils/facets-model";
 import { TableTooltip } from "../../utils/table-tooltip";
+import {
+  DrawerContent,
+} from "../layers/layered-surfaces";
 
 type Panel = ReturnType<typeof useFacetPanel>;
 

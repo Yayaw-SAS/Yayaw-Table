@@ -1,4 +1,6 @@
 import type { InlineEditCommitResult } from "../../hooks/use-inline-edit-runtime";
+import { translationLookup } from "../../utils/field-kit";
+import { inlineLabel } from "../../utils/inline-edit";
 import {
   fieldIsDisabled,
   fieldIsHidden,
@@ -11,11 +13,23 @@ import type {
   FormConfigContext,
 } from "./types";
 
-/** Advanced pickers and collections use the full catalogue editor. */
+/** Options of the inline eligibility rule. */
+export interface InlineFormFieldOptions {
+  /**
+   * The column brings its own inline editor (`inlineEdit.component`): a
+   * custom, collection or picker field then edits in the cell too.
+   */
+  columnEditor?: boolean;
+}
+
+const FULL_FORM_FIELD_TYPES = ["collection", "custom", "tablePicker"];
+
+/** Advanced pickers and collections use the full catalogue editor, unless the column brings its own. */
 export function canEditInlineFormField(
   config: FormConfig | undefined,
   field: AnyFieldDefinition | undefined,
-  context: FormConfigContext
+  context: FormConfigContext,
+  options: InlineFormFieldOptions = {}
 ): boolean {
   if (!config) {
     return true;
@@ -25,12 +39,13 @@ export function canEditInlineFormField(
     field &&
       !fieldIsHidden(field, ruled) &&
       !fieldIsDisabled(field, context) &&
-      !["collection", "custom", "tablePicker"].includes(field.type) &&
-      // Select fields search the server in the inline editor; other searched fields keep the full form.
-      (!field.searchOptions ||
-        field.type === "select" ||
-        field.type === "multiSelect") &&
-      typeof field.options !== "function"
+      (options.columnEditor ||
+        (!FULL_FORM_FIELD_TYPES.includes(field.type) &&
+          // Select fields search the server in the inline editor; other searched fields keep the full form.
+          (!field.searchOptions ||
+            field.type === "select" ||
+            field.type === "multiSelect") &&
+          typeof field.options !== "function"))
   );
 }
 
@@ -39,13 +54,18 @@ export async function validateInlineFormValue(
   config: FormConfig | undefined,
   name: string,
   value: unknown,
-  context: FormConfigContext
+  context: FormConfigContext,
+  options: InlineFormFieldOptions = {}
 ): Promise<InlineEditCommitResult> {
   const field = config?.fields.find((candidate) => candidate.name === name);
-  if (!canEditInlineFormField(config, field, context)) {
+  if (!canEditInlineFormField(config, field, context, options)) {
     return {
       success: false,
-      errorMessage: "This field cannot be edited inline.",
+      errorMessage: inlineLabel(
+        "inline.not_editable",
+        context.locale,
+        translationLookup(context.translations)
+      ),
     };
   }
   if (!config) {

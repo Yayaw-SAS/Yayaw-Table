@@ -1,4 +1,5 @@
 import {
+  DOMWrapper,
   enableAutoUnmount,
   flushPromises,
   mount,
@@ -164,9 +165,10 @@ it("edits a date and time field in its zone and stores an ISO instant", async ()
     },
   });
   mounted.push(wrapper);
-  const input = wrapper.get<HTMLInputElement>('input[type="datetime-local"]');
-  expect(input.element.value).toBe("2026-10-14T09:30");
-  await input.setValue("2026-10-15T18:45");
+  // One date input for dates and times, typed in the reader's order.
+  const input = wrapper.get<HTMLInputElement>("input[data-date-input]");
+  expect(input.element.value).toBe("10/14/2026 09:30");
+  await input.setValue("10/15/2026 18:45");
   expect(wrapper.emitted("update:modelValue")?.at(-1)).toEqual([
     "2026-10-15T16:45:00.000Z",
   ]);
@@ -207,9 +209,13 @@ it("edits a date and time cell inline and saves an ISO instant", async () => {
   mounted.push(wrapper);
   await wrapper.trigger("click");
   await flushPromises();
-  const input = wrapper.get<HTMLInputElement>('input[type="datetime-local"]');
-  expect(input.element.value).toBe("2026-10-14T09:30");
-  await input.setValue("2026-10-14T11:00");
+  // The cell types its date and time as the form does (field kit).
+  // The editor opens in a panel teleported to the page.
+  const input = new DOMWrapper(document.body).get<HTMLInputElement>(
+    "input[data-inline-formatted]"
+  );
+  expect(input.element.value).toBe("10/14/2026 09:30");
+  await input.setValue("10/14/2026 11:00");
   await input.trigger("blur");
   await flushPromises();
   expect(update).toHaveBeenCalledWith(

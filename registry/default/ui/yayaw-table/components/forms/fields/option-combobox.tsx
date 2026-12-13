@@ -18,11 +18,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import {
   persistedOption,
   RemoteOptionSearchContext,
@@ -30,11 +26,19 @@ import {
   useRemoteOptionSearch,
 } from "../../../hooks/use-remote-option-search";
 import { useTranslations } from "../../../providers/table-provider";
+import { translationLookup } from "../../../utils/field-kit";
 import { filterMenuText } from "../../../utils/filter-menu";
+import {
+  createShortcut,
+  formUxLabel,
+  remoteSearchHint,
+} from "../../../utils/form-experience";
 import { formLabel } from "../../../utils/form-view";
 import { limitOptions, optionControlKey } from "../../../utils/table-contracts";
+import { PopoverContent } from "../../layers/layered-content";
 import { OptionIcon } from "../../option-icon";
 import type { FormSelectOption } from "../types";
+import { useFieldCreate } from "./field-create";
 
 type OptionValue = FormSelectOption["value"];
 
@@ -96,6 +100,87 @@ function OptionSearchStatus({
   return <CommandEmpty>{formLabel("noMatchingOption", locale)}</CommandEmpty>;
 }
 
+/** "Type N characters" while a remote search is shorter than its minimum. */
+function shortSearchHint(
+  minLength: number | undefined,
+  search: string,
+  locale: string,
+  translate: ReturnType<typeof translationLookup>
+): string | undefined {
+  if (!minLength || minLength <= 1 || search.trim().length >= minLength) {
+    return;
+  }
+  return remoteSearchHint(minLength, locale, translate);
+}
+
+/** Rows of a field's search for creating: similar items, "+ Create", the denied note and the search hint. */
+function FieldCreateRows({
+  allowed,
+  creating,
+  denied,
+  hint,
+  onCreate,
+  onPickSimilar,
+  similar,
+  text,
+}: {
+  allowed: boolean;
+  creating: boolean;
+  denied: boolean;
+  hint?: string;
+  onCreate: () => Promise<void>;
+  onPickSimilar: (option: FormSelectOption) => void;
+  similar: FormSelectOption[];
+  text: string;
+}) {
+  const { locale = "en", translations } = useTranslations();
+  const translate = translationLookup(translations);
+  return (
+    <>
+      {similar.length > 0 && allowed ? (
+        <>
+          <div className="yayaw-fx-similar">
+            {formUxLabel("formUx.similar", locale, translate)}
+          </div>
+          {similar.map((option) => (
+            <CommandItem
+              key={`similar-${optionControlKey(option.value)}`}
+              onSelect={() => onPickSimilar(option)}
+              value={`similar-${optionControlKey(option.value)}`}
+            >
+              <OptionIcon option={option} />
+              {option.label}
+            </CommandItem>
+          ))}
+        </>
+      ) : null}
+      {allowed ? (
+        <CommandItem
+          className="yayaw-fx-create-row"
+          data-create-option=""
+          disabled={creating}
+          onSelect={async () => {
+            await onCreate();
+          }}
+          value="__yayaw-create-from-search__"
+        >
+          {creating
+            ? formLabel("loading", locale)
+            : formUxLabel("formUx.createOption", locale, translate, {
+                label: text,
+              })}
+        </CommandItem>
+      ) : null}
+      {denied ? (
+        <output className="yayaw-fx-denied">
+          {formUxLabel("formUx.createDenied", locale, translate)}
+        </output>
+      ) : null}
+      {hint ? <output className="yayaw-fx-similar">{hint}</output> : null}
+    </>
+  );
+}
+
 /**
  * A `searchable` select or multiSelect field: a button opening a list that
  * filters as you type. Several picks show as removable chips under it.
@@ -111,7 +196,11 @@ export function OptionCombobox({
   placeholder,
   onChange,
   onBlur,
+  describedBy,
+  required,
 }: {
+  describedBy?: string;
+  required?: boolean;
   id: string;
   label: string;
   options: readonly FormSelectOption[];
@@ -124,7 +213,8 @@ export function OptionCombobox({
   onChange: (value: OptionValue | OptionValue[] | null) => void;
   onBlur?: () => void;
 }) {
-  const { locale = "en", t } = useTranslations();
+  const { locale = "en", t, translations } = useTranslations();
+  const translate = translationLookup(translations);
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const remote = useContext(RemoteOptionSearchContext);
@@ -187,16 +277,9 @@ export function OptionCombobox({
     remoteState.searching ? [] : available
   );
   const createText = search.trim();
-  const canCreate =
-    Boolean(remote?.create) &&
-    createText.length > 0 &&
-    !remoteState.searching &&
-    !remoteState.error &&
-    !known.some(
-      (option) =>
-        option.label.trim().toLocaleLowerCase() ===
-        createText.toLocaleLowerCase()
-    );
+  const shownKeys = new Set(
+    shown.map((option) => optionControlKey(option.value))
+  );
   const chooseCreated = (option: FormSelectOption) => {
     setCreated((previous) => rememberOptions(previous, [option]));
     setSearch("");
@@ -215,6 +298,53 @@ export function OptionCombobox({
     }
     input.current?.focus();
   };
+  const fieldCreate = useFieldCreate({
+    text: createText,
+    known,
+    open,
+    busy: creating,
+    begin: () => {
+      const request = new AbortController();
+      createRequest.current = request;
+      setCreating(true);
+      setCreateError(undefined);
+      return request;
+    },
+    finish: (request, failure) => {
+      if (request.signal.aborted) {
+        return;
+      }
+      setCreating(false);
+      setCreateError(failure);
+    },
+    choose: chooseCreated,
+    unchoose: (option) =>
+      onChange(
+        multiple
+          ? latestSelection.current.filter(
+              (value) => !Object.is(value, option.value)
+            )
+          : null
+      ),
+  });
+  const canCreateFromConfig = fieldCreate.allowed;
+  const createDenied = fieldCreate.denied;
+  const createFromConfig = fieldCreate.create;
+  const similarShown = fieldCreate.similar.filter(
+    (option) => !shownKeys.has(optionControlKey(option.value))
+  );
+  const canCreate =
+    !fieldCreate.allowed &&
+    fieldCreate.permission === "none" &&
+    Boolean(remote?.create) &&
+    createText.length > 0 &&
+    !remoteState.searching &&
+    !remoteState.error &&
+    !known.some(
+      (option) =>
+        option.label.trim().toLocaleLowerCase() ===
+        createText.toLocaleLowerCase()
+    );
   const create = async () => {
     if (!(remote?.create && canCreate) || creating) {
       return;
@@ -293,9 +423,11 @@ export function OptionCombobox({
           <PopoverTrigger
             render={
               <Button
+                aria-describedby={describedBy}
                 aria-expanded={open}
                 aria-invalid={invalid || undefined}
                 aria-label={label}
+                aria-required={required || undefined}
                 className="w-full justify-between font-normal"
                 data-searchable-field=""
                 disabled={disabled}
@@ -334,6 +466,22 @@ export function OptionCombobox({
                   // Cmd/Ctrl+Enter in the search (portaled, outside the form) closes the list and hands the
                   // shortcut to the field, inside the form: the form saves as it does from any field.
                   const { nativeEvent } = event;
+                  if (
+                    canCreateFromConfig &&
+                    !nativeEvent.isComposing &&
+                    (event.metaKey || event.ctrlKey) &&
+                    createShortcut({
+                      key: event.key,
+                      metaKey: event.metaKey,
+                      ctrlKey: event.ctrlKey,
+                      matches: shown.length,
+                      text: createText,
+                    })
+                  ) {
+                    event.preventDefault();
+                    createFromConfig();
+                    return;
+                  }
                   if (
                     event.key !== "Enter" ||
                     !(event.metaKey || event.ctrlKey) ||
@@ -405,6 +553,26 @@ export function OptionCombobox({
                       : t("inline.create_option", { label: createText })}
                   </CommandItem>
                 )}
+                <FieldCreateRows
+                  allowed={canCreateFromConfig}
+                  creating={creating}
+                  denied={createDenied}
+                  hint={shortSearchHint(
+                    remote?.minLength,
+                    search,
+                    locale,
+                    translate
+                  )}
+                  onCreate={createFromConfig}
+                  onPickSimilar={(option) => {
+                    setCreated((previous) =>
+                      rememberOptions(previous, [option])
+                    );
+                    pick(option.value);
+                  }}
+                  similar={similarShown}
+                  text={createText}
+                />
                 {hidden > 0 && (
                   <output className="block px-2 py-1.5 text-muted-foreground text-xs">
                     {filterMenuText("moreOptions", locale).replace(

@@ -3,11 +3,7 @@
 import { useAtom } from "jotai";
 import { ChevronDown, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { filterMenuRequestAtom } from "../../../atoms/table-atoms";
 import type { FilterMenu } from "../../../hooks/use-filter-menu";
 import { filterBarDateRuleId } from "../../../utils/filter-bar";
@@ -15,6 +11,7 @@ import {
   filterChipsLayout,
   filterRulesCountText,
 } from "../../../utils/filter-menu";
+import { PopoverContent } from "../../layers/layered-content";
 import { AdvancedFilterEditor } from "./advanced-filter-editor";
 import { CHIP, FILTER_POPOVER, FilterChip } from "./filter-chip";
 import { FilterPropertyPicker } from "./filter-property-picker";

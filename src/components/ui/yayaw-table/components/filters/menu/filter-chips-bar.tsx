@@ -5,7 +5,6 @@ import { ChevronDown, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   Popover,
-  PopoverContent,
   PopoverTrigger,
 } from "@/src/components/ui/popover";
 import { filterMenuRequestAtom } from "../../../atoms/table-atoms";
@@ -18,6 +17,9 @@ import {
 import { AdvancedFilterEditor } from "./advanced-filter-editor";
 import { CHIP, FILTER_POPOVER, FilterChip } from "./filter-chip";
 import { FilterPropertyPicker } from "./filter-property-picker";
+import {
+  PopoverContent,
+} from "../../layers/layered-content";
 
 /**
  * The rules under the toolbar, as Notion shows them: one chip per rule, or

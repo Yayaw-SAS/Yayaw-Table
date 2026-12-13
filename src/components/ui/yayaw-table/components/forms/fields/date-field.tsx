@@ -1,111 +1,99 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useMemo } from "react";
 
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-} from "@/src/components/ui/field";
-import { Input } from "@/src/components/ui/input";
-import { FormDateField } from "../../../form/form-date-field";
+import { Field, FieldError, FieldLabel } from "@/src/components/ui/field";
 import { useTranslations } from "../../../providers/table-provider";
-import { formLabel } from "../../../utils/form-view";
+import type { FieldKitColumn } from "../../../utils/field-kit";
+import { FieldHelp, type FieldFrameProps, fieldA11y } from "./field-a11y";
 import { dataTypeDateInput } from "../../../utils/table-contracts";
-import {
-  dateTimeFromInput,
-  dateTimeInputValue,
-} from "../../../utils/value-format";
+import { DateInput } from "../../field-kit/date-input";
+import { useFieldEditor } from "../../field-kit/use-field-editor";
 import type { DateFieldDefinition, FormFieldApi } from "../types";
 
 interface DateFieldProps<TFieldValues extends Record<string, unknown>> {
-  field: DateFieldDefinition<TFieldValues>;
+  field: DateFieldDefinition<TFieldValues> & FieldFrameProps;
   fieldApi: FormFieldApi<Date | string | null>;
 }
 
 /**
- * A date of a record form: the Form view's popover calendar, reading in the
- * table's language and storing `YYYY-MM-DD` (empty when cleared). With
- * `withTime`, a date and time input in `timeZone` (the viewer's without one)
- * storing an ISO 8601 instant.
+ * A date of a record form: typed in the table's language ("15/03/2027",
+ * "15/3/27") or picked in a calendar starting on the locale's first day of
+ * the week, storing `YYYY-MM-DD` (empty when cleared). With `withTime`, the
+ * same input takes a time too ("15/03/2027 14:30"), read in `timeZone` (the
+ * viewer's without one), and stores an ISO 8601 instant.
  */
 export function DateField<TFieldValues extends Record<string, unknown>>({
   field,
   fieldApi,
 }: DateFieldProps<TFieldValues>) {
-  const { locale, t } = useTranslations();
+  const { t } = useTranslations();
   const controlId = useId();
+  const hintId = `${controlId}-hint`;
   const errors = fieldApi.state.meta.errors;
   const errorMessages = Array.isArray(errors)
     ? errors.map((e) => (typeof e === "string" ? e : String(e)))
     : [];
-  const language = locale ?? "en";
+  const column = useMemo<FieldKitColumn>(
+    () => ({
+      type: "date",
+      withTime: field.withTime,
+      timeZone: field.timeZone,
+      dateFormat: field.dateFormat,
+      dateDisplayPreset: field.dateDisplayPreset,
+      valueFormat: field.valueFormat,
+    }),
+    [
+      field.dateDisplayPreset,
+      field.dateFormat,
+      field.timeZone,
+      field.valueFormat,
+      field.withTime,
+    ]
+  );
+  const spec = useFieldEditor(column, { surface: "form" });
   const placeholder = field.placeholderKey
     ? t(field.placeholderKey)
     : field.placeholder;
-
   const label = field.labelKey ? t(field.labelKey) : field.label;
-  const description =
-    field.description != null ? (
-      <FieldDescription>
-        {field.descriptionKey ? t(field.descriptionKey) : field.description}
-      </FieldDescription>
-    ) : null;
-
-  if (field.withTime) {
-    return (
-      <Field data-invalid={!fieldApi.state.meta.isValid}>
-        <FieldLabel htmlFor={controlId}>{label}</FieldLabel>
-        <Input
-          aria-invalid={!fieldApi.state.meta.isValid}
-          data-date-time-field=""
-          disabled={field.disabled === true}
-          id={controlId}
-          lang={language}
-          max={dateTimeInputValue(field.maxDate, field.timeZone) || undefined}
-          min={dateTimeInputValue(field.minDate, field.timeZone) || undefined}
-          name={fieldApi.name}
-          onBlur={fieldApi.handleBlur}
-          onChange={(event) =>
-            fieldApi.handleChange(
-              dateTimeFromInput(event.target.value, field.timeZone) ?? ""
-            )
-          }
-          required={field.required}
-          type="datetime-local"
-          value={dateTimeInputValue(fieldApi.state.value, field.timeZone)}
-        />
-        {description}
-        <FieldError errors={errorMessages.map((message) => ({ message }))} />
-      </Field>
-    );
-  }
+  const invalid = errorMessages.length > 0;
+  const a11y = fieldA11y(field, controlId, invalid, spec.hint ? hintId : undefined);
 
   return (
-    <Field data-invalid={!fieldApi.state.meta.isValid}>
+    <Field data-invalid={invalid}>
       <FieldLabel htmlFor={controlId} id={`${controlId}-label`}>
         {label}
       </FieldLabel>
-      <FormDateField
-        clearLabel={formLabel("clearDate", language)}
+      <FieldHelp id={a11y.descriptionId}>
+        {field.descriptionKey ? t(field.descriptionKey) : field.description}
+      </FieldHelp>
+      <DateInput
+        {...a11y.control}
+        aria-invalid={invalid}
+        data-date-time-field={field.withTime ? "" : undefined}
         disabled={field.disabled === true}
         id={controlId}
-        invalid={!fieldApi.state.meta.isValid}
-        labelId={`${controlId}-label`}
-        locale={language}
-        max={dataTypeDateInput(field.maxDate) || undefined}
-        min={dataTypeDateInput(field.minDate) || undefined}
-        onChange={(value) => {
-          fieldApi.handleChange(value);
-          fieldApi.handleBlur();
-        }}
-        placeholder={placeholder ?? formLabel("pickDate", language)}
-        required={field.required}
-        value={dataTypeDateInput(fieldApi.state.value)}
+        maxDay={dataTypeDateInput(field.maxDate) || undefined}
+        minDay={dataTypeDateInput(field.minDate) || undefined}
+        name={fieldApi.name}
+        onBlur={fieldApi.handleBlur}
+        onInvalidText={(text) => fieldApi.handleChange(text)}
+        onValueChange={(value) =>
+          fieldApi.handleChange((value ?? "") as string)
+        }
+        placeholder={placeholder ?? spec.placeholder}
+        spec={spec}
+        value={fieldApi.state.value}
       />
-      {description}
-      <FieldError errors={errorMessages.map((message) => ({ message }))} />
+      {spec.hint ? (
+        <p className="text-muted-foreground text-xs" id={hintId}>
+          {spec.hint}
+        </p>
+      ) : null}
+      <FieldError
+        errors={errorMessages.map((message) => ({ message }))}
+        id={a11y.errorId}
+      />
     </Field>
   );
 }

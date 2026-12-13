@@ -3,11 +3,7 @@
 import { ChevronDown, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import type { FilterMenu } from "../../../hooks/use-filter-menu";
 import type { AdvancedFilterModel } from "../../../types/filter-types";
 import {
@@ -19,6 +15,7 @@ import {
   filterRuleSummary,
 } from "../../../utils/filter-menu";
 import { sortByLabel } from "../../../utils/table-contracts";
+import { PopoverContent } from "../../layers/layered-content";
 import { FILTER_POPOVER } from "./filter-chip";
 import { FilterValueEditor } from "./filter-value-editor";
 

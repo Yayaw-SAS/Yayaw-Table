@@ -9,7 +9,10 @@ test("Enter saves the highlighted option in an inline multi-select", async ({
   const cellEditor = row.locator('[data-inline-editor="multiSelect"]');
   await cellEditor.click();
 
-  const input = row.getByRole("combobox", { name: "Tags", exact: true });
+  // The editor opens in the panel anchored over the cell, outside the row.
+  const input = page
+    .locator("[data-inline-panel]")
+    .getByRole("combobox", { name: "Tags", exact: true });
   await input.fill("sale");
   const option = page.locator('[role="option"]').filter({ hasText: "On sale" });
   await expect(option).toBeVisible();

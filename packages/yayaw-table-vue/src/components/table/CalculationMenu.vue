@@ -15,6 +15,9 @@ import {
 import { computed } from "vue";
 import { useTableContext } from "../../context";
 import type { CalculationType } from "../../types";
+import { useLayerTarget } from "../../composables/use-layer";
+
+const layerTarget = useLayerTarget();
 
 const props = defineProps<{
   columnLabel: string;
@@ -74,7 +77,7 @@ const selectCalculation = (value: unknown): void => {
         </template>
       </button>
     </DropdownMenuTrigger>
-    <DropdownMenuPortal>
+    <DropdownMenuPortal :to="layerTarget">
       <DropdownMenuContent class="yayaw-column-menu yayaw-calculation-menu" align="start" side="top" :side-offset="4" :collision-padding="8" :aria-label="label">
         <DropdownMenuRadioGroup :model-value="calculation" @update:model-value="selectCalculation">
           <DropdownMenuRadioItem value="none" class="yayaw-column-menu-item yayaw-calculation-option">
@@ -86,7 +89,7 @@ const selectCalculation = (value: unknown): void => {
           <DropdownMenuSubTrigger class="yayaw-column-menu-item yayaw-calculation-option">
             {{ translate(group.key) }}<ChevronRight :size="16" aria-hidden="true" />
           </DropdownMenuSubTrigger>
-          <DropdownMenuPortal>
+          <DropdownMenuPortal :to="layerTarget">
             <DropdownMenuSubContent class="yayaw-column-menu yayaw-calculation-menu" :side-offset="4" :collision-padding="8" :aria-label="translate(group.key)">
               <DropdownMenuRadioGroup :model-value="calculation" @update:model-value="selectCalculation">
                 <DropdownMenuRadioItem v-for="option in group.items" :key="option" :value="option" class="yayaw-column-menu-item yayaw-calculation-option">

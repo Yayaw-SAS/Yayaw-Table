@@ -27,6 +27,9 @@ import {
 import { computed, useTemplateRef } from "vue";
 import { useOverlayTheme } from "../composables/use-overlay-theme";
 import "../tag-colors.css";
+import { useLayerTarget } from "../composables/use-layer";
+
+const layerTarget = useLayerTarget();
 
 /** A compact settings select of the rule editor, labelled for assistive technologies. */
 const props = defineProps<{
@@ -73,7 +76,7 @@ const selected = computed(() =>
           <ChevronDown :size="14" aria-hidden="true" />
         </SelectIcon>
       </SelectTrigger>
-      <SelectPortal>
+      <SelectPortal :to="layerTarget">
         <SelectContent
           class="yayaw-column-menu yayaw-select-content"
           :style="overlayStyle"

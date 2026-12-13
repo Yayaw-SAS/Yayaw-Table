@@ -30,6 +30,8 @@
     "src/**/*.tsx",
     "tests/**/*.tsx",
     "examples/record-presentation-react.tsx",
+    "examples/record-form-demo.ts",
+    "examples/record-form-react.tsx",
     "examples/record-presentation-preview/main.tsx",
     "examples/gantt-react.tsx",
     "examples/gantt-data.ts",

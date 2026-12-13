@@ -1,0 +1,221 @@
+/*
+ * Inline editing of the Vue edition: the anchored panel, its batch preview,
+ * and the cell states (hint, saved, sending, fill range). Theme tokens only.
+ */
+.yayaw-inline-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-sizing: border-box;
+  padding: 6px;
+  border: 1px solid var(--yayaw-border);
+  border-radius: var(--yayaw-radius);
+  background: var(--popover, var(--yayaw-background));
+  box-shadow: var(--yayaw-shadow);
+  color: var(--popover-foreground, var(--yayaw-foreground));
+  font-size: 0.875rem;
+}
+.yayaw-inline-panel .yayaw-inline-editor,
+.yayaw-inline-panel .yayaw-inline-multiselect {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+}
+/* A one-line field keeps the control height, whatever the row's height. */
+.yayaw-inline-panel input.yayaw-inline-editor {
+  flex: none;
+  height: var(--yayaw-density-control, 32px);
+  min-height: var(--yayaw-density-control, 32px);
+}
+.yayaw-inline-panel textarea.yayaw-inline-editor {
+  min-height: 8rem;
+  resize: vertical;
+}
+.yayaw-inline-panel textarea.yayaw-inline-editor[data-editor="json"] {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.75rem;
+}
+.yayaw-inline-panel .yayaw-inline-selection {
+  flex-wrap: wrap;
+  height: auto;
+}
+.yayaw-inline-panel .yayaw-inline-chips {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+.yayaw-inline-panel .yayaw-inline-error {
+  position: static;
+  padding-inline: 4px;
+  color: var(--yayaw-danger);
+  font-size: 0.75rem;
+}
+/* Invalid editors take the shared aria-invalid style (styles.css). */
+.yayaw-inline-panel-hint {
+  margin: 0;
+  padding-inline: 4px;
+  color: var(--yayaw-muted-foreground);
+  font-size: 11px;
+  line-height: 1.25;
+}
+.yayaw-inline-primary {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--yayaw-muted-foreground);
+  cursor: pointer;
+}
+.yayaw-inline-primary[aria-pressed="true"] {
+  color: var(--yayaw-primary);
+}
+.yayaw-inline-primary[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+.yayaw-inline-primary:focus-visible {
+  outline: 2px solid var(--yayaw-ring);
+}
+/* The cell being edited keeps its place, outlined, under its panel. */
+.yayaw-cell.is-editable.is-panel-open {
+  box-shadow: inset 0 0 0 2px var(--yayaw-ring);
+}
+/* `inlineEdit.hint: "always"`: editable cells show their outline at rest. */
+.yayaw-cell.is-editable[data-inline-hint="always"] {
+  box-shadow: inset 0 0 0 1px var(--yayaw-border);
+}
+.yayaw-cell.is-editable {
+  transition: background-color 0.5s;
+}
+.yayaw-cell[data-inline-saved] {
+  background: color-mix(in srgb, var(--yayaw-primary) 10%, transparent);
+}
+.yayaw-cell[data-inline-fill-target] {
+  background: color-mix(in srgb, var(--yayaw-primary) 5%, transparent);
+  box-shadow: inset 0 0 0 1px var(--yayaw-primary);
+}
+@media (prefers-reduced-motion: reduce) {
+  .yayaw-cell.is-editable {
+    transition: none;
+  }
+}
+.yayaw-inline-sending {
+  position: absolute;
+  inset-inline-end: 4px;
+  top: 50%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+  border: 1px solid var(--yayaw-border);
+  border-radius: 5px;
+  background: var(--yayaw-background);
+  color: var(--yayaw-muted-foreground);
+  font-size: 11px;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+.yayaw-inline-sending svg {
+  animation: yayaw-inline-spin 1s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .yayaw-inline-sending svg {
+    animation: none;
+  }
+}
+@keyframes yayaw-inline-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.yayaw-inline-fill-handle {
+  position: absolute;
+  inset-inline-end: 0;
+  bottom: 0;
+  display: none;
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--yayaw-background);
+  border-radius: 2px;
+  background: var(--yayaw-primary);
+  cursor: crosshair;
+}
+.yayaw-cell.is-editable:is(:hover, :focus-visible) > .yayaw-inline-fill-handle {
+  display: block;
+}
+.yayaw-inline-batch {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px;
+}
+.yayaw-inline-batch p {
+  margin: 0;
+}
+.yayaw-inline-batch-title {
+  color: var(--yayaw-muted-foreground);
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.yayaw-inline-batch-headline {
+  font-weight: 500;
+}
+.yayaw-inline-batch-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  font-size: 0.75rem;
+  list-style: none;
+}
+.yayaw-inline-batch-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.yayaw-inline-batch-before {
+  overflow: hidden;
+  color: var(--yayaw-muted-foreground);
+  text-decoration: line-through;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.yayaw-inline-batch-after {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.yayaw-inline-batch-error {
+  margin-inline-start: auto;
+  color: var(--yayaw-danger);
+  font-size: 0.75rem;
+}
+.yayaw-inline-batch-note {
+  color: var(--yayaw-muted-foreground);
+  font-size: 0.75rem;
+}
+.yayaw-inline-batch-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+/* Read-only columns of a table that edits in place. */
+.yayaw-header-lock {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--yayaw-muted-foreground);
+}
+/* The editors of a cell edited in place stay direct parts of the cell. */
+.yayaw-cell > .yayaw-inline-body {
+  display: contents;
+}
+.yayaw-inline-panel > .yayaw-inline-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}

@@ -648,7 +648,7 @@ test("the create form keeps a compact footer under its fields", async ({
   page,
 }) => {
   await page.getByRole("button", { name: "Add item" }).click();
-  const save = page.getByRole("button", { name: "Save", exact: true });
+  const save = page.getByRole("button", { name: "Create", exact: true });
   await expect(save).toBeVisible();
   const box = await save.boundingBox();
   expect(box?.height ?? 0).toBeLessThan(60);

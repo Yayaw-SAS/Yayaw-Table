@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useLayerContainer, useLayerEntry, useLayerTarget, useLayerZIndex } from "../../composables/use-layer";
 import { LoaderCircle, MapPin, Search } from "lucide-vue-next";
 import { computed, inject, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from "vue";
 import { tableContextKey } from "../../context";
@@ -91,20 +92,43 @@ onBeforeUnmount(() => searcher.cancel());
 const container = useTemplateRef<HTMLFieldSetElement>("container");
 const anchorRef = computed(() => props.anchor ?? null);
 const { overlayStyle, updateOpen } = useOverlayTheme(anchorRef);
-const position = ref<{ top: number; left: number }>();
+const position = ref<{ top: number; left: number; absolute: boolean }>();
 const teleported = computed(() => props.floating && Boolean(props.anchor));
+// The surface's layer host (a drawer or modal), else the page's body.
+const layerHost = useLayerContainer();
+const layerTarget = useLayerTarget();
+const popoverZIndex = useLayerZIndex("popover");
+// A floating editor is a layer: Escape cancels it, and only it, before the surface below.
+useLayerEntry(teleported, {
+  contains: (node) => container.value?.contains(node) ?? false,
+  dismiss: (reason) => {
+    if (reason !== "escape") return;
+    // The suggestion list is the inner layer: Escape closes it first.
+    if (search.value.results.length) {
+      search.value = IDLE;
+      document.getElementById(addressId)?.focus();
+    } else if (props.actions) {
+      emit("cancel");
+    }
+  },
+});
 const place = (): void => {
   if (!props.anchor) return;
   const rect = container.value?.getBoundingClientRect();
-  position.value = floatingPanelPosition(
+  const { top, left } = floatingPanelPosition(
     props.anchor.getBoundingClientRect(),
     { width: rect?.width ?? 0, height: rect?.height ?? 0 },
     { width: window.innerWidth, height: window.innerHeight }
   );
+  // Inside a surface, relative to its host: a transformed modal would move a fixed box.
+  const origin = layerHost.value?.getBoundingClientRect();
+  position.value = origin
+    ? { top: top - origin.top, left: left - origin.left, absolute: true }
+    : { top, left, absolute: false };
 };
 const floatingStyle = computed<Record<string, string> | undefined>(() =>
   teleported.value && position.value
-    ? { ...overlayStyle.value, position: "fixed", top: `${position.value.top}px`, left: `${position.value.left}px`, marginTop: "0" }
+    ? { ...overlayStyle.value, position: position.value.absolute ? "absolute" : "fixed", top: `${position.value.top}px`, left: `${position.value.left}px`, marginTop: "0", zIndex: popoverZIndex }
     : undefined
 );
 onMounted(() => {
@@ -206,7 +230,7 @@ const statusText = computed(() => {
 </script>
 
 <template>
-  <Teleport to="body" :disabled="!teleported">
+  <Teleport :to="layerTarget" :disabled="!teleported">
   <fieldset
     ref="container"
     class="yayaw-location-editor"

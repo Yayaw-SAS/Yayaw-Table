@@ -4,13 +4,15 @@ import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   Popover,
-  PopoverContent,
   PopoverTrigger,
 } from "@/src/components/ui/popover";
 import type { FilterMenu } from "../../../hooks/use-filter-menu";
 import type { AdvancedFilterModel } from "../../../types/filter-types";
 import { filterRuleSummary } from "../../../utils/filter-menu";
 import { FilterRuleEditor } from "./filter-rule-editor";
+import {
+  PopoverContent,
+} from "../../layers/layered-content";
 
 /** A chip's look: the primary tint while it filters, dashed while it waits for a value. */
 export const CHIP =

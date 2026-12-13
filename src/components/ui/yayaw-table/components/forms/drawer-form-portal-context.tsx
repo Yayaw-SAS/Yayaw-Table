@@ -3,14 +3,14 @@
 import { createContext, type RefObject, useContext } from "react";
 
 /**
- * Context that provides a ref to the drawer form content container.
- * When set, Select (and other portalled components) can render their dropdown
- * inside this container so focus stays within the drawer and the dropdown
- * doesn't get closed by the drawer's focus trap.
+ * @deprecated Surfaces declare their layer with `LayerProvider`, and lists
+ * read their portal target with `useLayerContainer()`. A host that still
+ * provides this context keeps working: `useLayerContainer()` falls back to it.
  */
 const DrawerFormPortalContainerContext =
   createContext<RefObject<HTMLElement | null> | null>(null);
 
+/** @deprecated Use `useLayerContainer()`. */
 export function useDrawerFormPortalContainer(): RefObject<HTMLElement | null> | null {
   return useContext(DrawerFormPortalContainerContext);
 }

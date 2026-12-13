@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import OptionIcon from "../OptionIcon.vue";
 import { tableContextKey, useTableTranslation } from "../../context";
 import {
   computed,
@@ -24,9 +23,11 @@ import {
   SwitchThumb,
 } from "reka-ui";
 import { jsonFormDraft, jsonFormText, dataTypeDateInput, LONG_OPTION_LIST, optionControlKey, optionControlValue } from "../../table-contracts";
-import FormDateField from "../../form/FormDateField.vue";
 import { formLabel } from "../../form-view";
-import { dateTimeFromInput, dateTimeInputValue } from "../../value-format";
+import type { FieldKitColumn } from "../../field-kit";
+import { useFieldEditor } from "../../composables/use-field-editor";
+import DateInput from "../../field-kit/DateInput.vue";
+import FormattedInput from "../../field-kit/FormattedInput.vue";
 import FieldCombobox from "./FieldCombobox.vue";
 import FieldSelect from "./FieldSelect.vue";
 import { dynamicFieldType, fieldIsHidden, fieldIsRequired } from "../../form-runtime";
@@ -36,10 +37,17 @@ import CollectionField from "./CollectionField.vue";
 import TablePickerField from "./TablePickerField.vue";
 import LocationEditor from "../location/LocationEditor.vue";
 import TagPicker from "../tags/TagPicker.vue";
+import ChoiceControl from "./ChoiceControl.vue";
+import DateShortcuts from "./DateShortcuts.vue";
+import LinkedRecordsField from "./LinkedRecordsField.vue";
+import { fieldIsReadOnly, resolveChoiceControl } from "../../form-experience";
+import { createPanelKey, type FieldCreateBinding } from "../../composables/use-field-create";
+import { useFormUx } from "../../composables/use-form-ux";
+import FieldTypeEditor from "../../field-kit/types/FieldTypeEditor.vue";
+import { fieldKitEditor } from "../../field-types/registry";
 import type {
   FormFieldContext,
   FormFieldDefinition,
-  SelectOption,
 } from "../../types";
 
 const label = useTableTranslation();
@@ -51,6 +59,10 @@ const props = defineProps<{
   errors?: Record<string, string>;
   path?: string;
   touched?: boolean;
+  /** Extra descriptions of the control (a rule's hint). */
+  describedExtra?: string;
+  /** The computed value of a read-only field. */
+  computedValue?: unknown;
 }>();
 const emit = defineEmits<{
   "update:modelValue": [value: unknown];
@@ -122,19 +134,6 @@ const update = (value: unknown): void => {
 };
 const touch = (): void => props.context.touchField?.(props.field.name);
 const selectionModel = computed({ get: () => props.modelValue, set: update });
-const multiValues = computed<unknown[]>(() =>
-  Array.isArray(props.modelValue) ? props.modelValue : []
-);
-const toggleMulti = (option: SelectOption, checked: boolean): void => {
-  const current = Array.isArray(props.modelValue) ? [...props.modelValue] : [];
-  const next = checked
-    ? [
-        ...current.filter((value) => !Object.is(value, option.value)),
-        option.value,
-      ]
-    : current.filter((value) => !Object.is(value, option.value));
-  update(next);
-};
 const startAddingOption = (): void => {
   if (disabled.value) return;
   addingOption.value = true;
@@ -213,15 +212,14 @@ const inputValue = computed(() => {
   if (effectiveType.value === "date" && props.modelValue instanceof Date) {
     return dataTypeDateInput(props.modelValue);
   }
-  if (valueType.value === "json") return jsonFormText(props.modelValue);
+  if (valueType.value === "json") {
+    // An empty JSON value is an empty editor, not "null".
+    return props.modelValue === null || props.modelValue === undefined ? "" : jsonFormText(props.modelValue);
+  }
   return props.modelValue;
 });
 const updateInput = (event: Event): void => {
   const raw = (event.target as HTMLInputElement | HTMLTextAreaElement).value;
-  if (effectiveType.value === "number") {
-    update(raw === "" ? "" : Number(raw));
-    return;
-  }
   if (effectiveType.value === "textarea" && valueType.value === "json") {
     update(jsonFormDraft(raw));
     return;
@@ -259,28 +257,121 @@ const customNode = computed(() =>
   })
 );
 const dateLimit = (value?: Date | string): string | undefined =>
-  value instanceof Date ? value.toISOString().slice(0, 10) : value;
-// Date and time fields store an ISO 8601 instant, picked in the field's zone.
-const dateTimeLimit = (value?: Date | string): string | undefined =>
-  dateTimeInputValue(value, props.field.timeZone) || undefined;
-const updateDateTime = (event: Event): void => {
-  const raw = (event.target as HTMLInputElement).value;
-  update(dateTimeFromInput(raw, props.field.timeZone) ?? "");
-};
+  value instanceof Date ? dataTypeDateInput(value) : value;
 // The Form view's controls: dropdowns, a popover calendar, switches and checkboxes.
 const locale = computed(() => props.context.locale ?? "en");
+// Numbers and dates are typed in the column's format, in the table's
+// language (field kit): "12 500,5 €", "15/03/2027 14:30".
+const fieldColumn = computed<FieldKitColumn | undefined>(() => {
+  if (effectiveType.value === "number") {
+    return {
+      type: "number",
+      numberFormat: props.field.numberFormat,
+      valueFormat: props.field.valueFormat,
+    };
+  }
+  if (effectiveType.value === "date") {
+    return {
+      type: "date",
+      withTime: props.field.withTime,
+      timeZone: props.field.timeZone,
+      dateFormat: props.field.dateFormat,
+      dateDisplayPreset: props.field.dateDisplayPreset,
+      valueFormat: props.field.valueFormat,
+    };
+  }
+  return;
+});
+const fieldSpec = useFieldEditor(fieldColumn, () => ({
+  surface: "form",
+  locale: locale.value,
+  translations: props.context.translations as Record<string, unknown> | undefined,
+  row: props.context.row,
+  min: props.field.min,
+  max: props.field.max,
+  step: props.field.step,
+}));
+// Field types (money, ranges, files, rich text, ordered choices…): the kit's editor.
+const kitEditor = computed(() =>
+  remoteCombobox.value || tagColumn.value
+    ? undefined
+    : fieldKitEditor({
+        type: props.field.type,
+        typeOptions: props.field.typeOptions,
+        options: props.field.options,
+      })
+);
+const setOtherField = (name: string, value: unknown): void => {
+  if (disabled.value) return;
+  if (props.context.setFieldValue) {
+    props.context.setFieldValue(name, value);
+  } else {
+    emit("fieldChange", name, value);
+  }
+};
+const hintId = `${fieldId}-hint`;
+const kitDescribedBy = computed(() =>
+  [describedBy.value, fieldSpec.value.hint ? hintId : undefined]
+    .filter(Boolean)
+    .join(" ") || undefined
+);
 const choosePlaceholder = computed(
   () => props.field.placeholder ?? label("chooseOption", formLabel("choose", locale.value))
 );
+// Help and error both describe the control, with a rule's hint when there is one.
 const describedBy = computed(() =>
-  errorMessage.value
-    ? `${fieldId}-error`
-    : props.field.description
-      ? `${fieldId}-help`
-      : undefined
+  [
+    props.field.description ? `${fieldId}-help` : "",
+    errorMessage.value ? `${fieldId}-error` : "",
+    props.describedExtra ?? "",
+  ]
+    .filter(Boolean)
+    .join(" ") || undefined
 );
-const optionChecked = (option: SelectOption): boolean =>
-  multiValues.value.some((value) => Object.is(value, option.value));
+const { ux } = useFormUx();
+const readOnly = computed(() => fieldIsReadOnly(props.field));
+const readOnlyText = computed(() => {
+  const value = props.field.compute ? props.computedValue : props.modelValue;
+  if (value === null || value === undefined || value === "") return "—";
+  const option = Array.isArray(props.field.options)
+    ? props.field.options.find((item) => Object.is(item.value, value))
+    : undefined;
+  if (option) return option.label;
+  if (typeof value === "number") return new Intl.NumberFormat(locale.value).format(value);
+  if (typeof value === "boolean") return value ? "✓" : "—";
+  return Array.isArray(value) ? value.join(", ") : String(value);
+});
+// Select: segmented up to 4 options, a list up to 7, a search beyond (or remote, or creatable).
+const choiceControl = computed(() => {
+  if (props.field.type === "radio") {
+    return props.field.control === "segmented" || props.field.control === "cards"
+      ? props.field.control
+      : "radio";
+  }
+  if (props.field.type !== "select") return undefined;
+  return resolveChoiceControl({
+    type: "select",
+    control: props.field.control,
+    optionCount: allOptions.value.length,
+    remote: Boolean(props.field.searchOptions),
+    creatable: Boolean(props.field.create || props.field.createOption),
+    searchable: props.field.searchable,
+  });
+});
+const createPanel = inject(createPanelKey, undefined);
+const createBinding = computed<FieldCreateBinding | undefined>(() => {
+  const create = props.field.create;
+  if (!create || props.context.bulkEdit) return undefined;
+  return {
+    create,
+    context: props.context,
+    fieldLabel: props.field.label,
+    openForm: createPanel ? (text) => createPanel(props.field, text) : undefined,
+  };
+});
+const linkedRecords = computed(
+  () => props.field.type === "tablePicker" && props.field.tablePicker?.display !== "table"
+);
 const VNodeRenderer = defineComponent({
   props: {
     node: { type: null as unknown as PropType<VNodeChild>, required: true },
@@ -320,7 +411,12 @@ watch(valueType, (next, previous) => {
     :data-field-name="field.name"
     @focusout="touch"
   >
-    <label :id="`${fieldId}-label`" :for="fieldId" class="yayaw-label">
+    <label
+      v-if="choiceControl !== 'segmented' && choiceControl !== 'cards'"
+      :id="`${fieldId}-label`"
+      :for="fieldId"
+      class="yayaw-label"
+    >
       {{ field.label }} <span v-if="required" aria-hidden="true">*</span>
     </label>
     <p v-if="field.description" :id="`${fieldId}-help`" class="yayaw-help">
@@ -347,9 +443,13 @@ watch(valueType, (next, previous) => {
         {{ label("retry", "Retry") }}
       </button>
     </div>
+    <template v-if="readOnly">
+      <output :id="fieldId" class="yayaw-fx-readonly" :aria-labelledby="`${fieldId}-label`">{{ readOnlyText }}</output>
+      <span class="yayaw-fx-hint">{{ ux(field.compute ? "formUx.computed" : "formUx.readOnly") }}</span>
+    </template>
     <component
       :is="field.component"
-      v-if="field.type === 'custom' && field.component"
+      v-else-if="field.type === 'custom' && field.component"
       :model-value="modelValue"
       :field="field"
       :context="context"
@@ -361,6 +461,27 @@ watch(valueType, (next, previous) => {
       v-else-if="field.type === 'custom' && customNode"
       :node="customNode"
     />
+    <FieldTypeEditor
+      v-else-if="kitEditor"
+      :id="fieldId"
+      :editor="kitEditor"
+      :value="modelValue"
+      :options="field.typeOptions"
+      :surface="context.bulkEdit ? 'bulk' : 'form'"
+      :label="field.label"
+      :described-by="describedBy"
+      :invalid="Boolean(errorMessage)"
+      :required="required"
+      :disabled="disabled"
+      :row="context.row"
+      :values="context.values"
+      :set-field-value="setOtherField"
+      :choices="allOptions"
+      :multiple="field.type === 'multiSelect'"
+      :locale="locale"
+      :translations="context.translations as Record<string, unknown> | undefined"
+      @change="update"
+    />
     <textarea
       v-else-if="effectiveType === 'textarea'"
       :id="fieldId"
@@ -371,13 +492,10 @@ watch(valueType, (next, previous) => {
       :disabled="disabled"
       :required="required"
       :aria-invalid="Boolean(errorMessage)"
-      :aria-describedby="
-        errorMessage
-          ? `${fieldId}-error`
-          : field.description
-          ? `${fieldId}-help`
-          : undefined
-      "
+      :aria-required="required || undefined"
+      :aria-describedby="describedBy"
+      :class="{ 'yayaw-fx-json': valueType === 'json' }"
+      :spellcheck="valueType === 'json' ? false : undefined"
       @input="updateInput"
     />
     <template v-else-if="tagColumn && tagCatalog && !remoteCombobox">
@@ -457,8 +575,22 @@ watch(valueType, (next, previous) => {
         </button>
       </div>
     </div>
+    <ChoiceControl
+      v-else-if="choiceControl === 'segmented' || choiceControl === 'cards'"
+      :control="choiceControl"
+      :label="field.label"
+      :options="allOptions"
+      :model-value="modelValue"
+      :disabled="disabled"
+      :required="required"
+      :error="errorMessage"
+      :described-by="describedBy"
+      @update:model-value="update"
+      @blur="touch"
+    />
     <FieldCombobox
-      v-else-if="(remoteCombobox || field.searchable || allOptions.length > LONG_OPTION_LIST) && (field.type === 'select' || field.type === 'multiSelect')"
+      v-else-if="field.type === 'multiSelect' || (field.type === 'select' && (remoteCombobox || choiceControl === 'combobox' || allOptions.length > LONG_OPTION_LIST))"
+      :field-create="createBinding"
       :id="fieldId"
       v-model="selectionModel"
       :options="allOptions"
@@ -478,7 +610,7 @@ watch(valueType, (next, previous) => {
       :described-by="describedBy"
     />
     <FieldSelect
-      v-else-if="field.type === 'select'"
+      v-else-if="field.type === 'select' && choiceControl !== 'radio'"
       :id="fieldId"
       v-model="selectionModel"
       :options="allOptions"
@@ -489,35 +621,8 @@ watch(valueType, (next, previous) => {
       :labelled-by="`${fieldId}-label`"
       :described-by="describedBy"
     />
-    <div
-      v-else-if="field.type === 'multiSelect'"
-      class="yayaw-form-choices yayaw-field-choices"
-      role="group"
-      :aria-labelledby="`${fieldId}-label`"
-      :aria-describedby="describedBy"
-    >
-      <div
-        v-for="(option, index) in allOptions"
-        :key="optionControlKey(option.value)"
-        class="yayaw-form-choice"
-      >
-        <CheckboxRoot
-          :id="index === 0 ? fieldId : `${fieldId}-${index}`"
-          class="yayaw-checkbox"
-          :model-value="optionChecked(option)"
-          :disabled="disabled || option.disabled"
-          :aria-invalid="Boolean(errorMessage) || undefined"
-          @update:model-value="toggleMulti(option, $event === true)"
-        >
-          <CheckboxIndicator class="yayaw-checkbox-indicator">
-            <Check :size="14" aria-hidden="true" />
-          </CheckboxIndicator>
-        </CheckboxRoot>
-        <label class="yayaw-form-choice-label" :for="index === 0 ? fieldId : `${fieldId}-${index}`"><OptionIcon class="yayaw-option-icon-spaced" :option="option" />{{ option.label }}</label>
-      </div>
-    </div>
     <RadioGroupRoot
-      v-else-if="field.type === 'radio'"
+      v-else-if="field.type === 'radio' || choiceControl === 'radio'"
       class="yayaw-form-choices yayaw-field-choices"
       :model-value="modelValue === undefined || modelValue === null || modelValue === '' ? undefined : optionControlKey(modelValue)"
       :disabled="disabled"
@@ -577,39 +682,40 @@ watch(valueType, (next, previous) => {
       </SwitchRoot>
       <span v-if="field.placeholder" class="yayaw-form-choice-label">{{ field.placeholder }}</span>
     </div>
-    <input
-      v-else-if="effectiveType === 'date' && field.withTime"
-      :id="fieldId"
-      class="yayaw-input"
-      type="datetime-local"
-      data-date-time-field=""
-      :name="field.name"
-      :lang="locale"
-      :value="dateTimeInputValue(modelValue, field.timeZone)"
-      :min="dateTimeLimit(field.minDate)"
-      :max="dateTimeLimit(field.maxDate)"
-      :disabled="disabled"
-      :required="required"
-      :aria-invalid="Boolean(errorMessage)"
-      :aria-describedby="describedBy"
-      @input="updateDateTime"
-      @blur="touch"
-    />
-    <FormDateField
+    <DateInput
       v-else-if="effectiveType === 'date'"
       :id="fieldId"
-      :label-id="`${fieldId}-label`"
-      :value="dataTypeDateInput(modelValue)"
-      :locale="locale"
-      :placeholder="field.placeholder ?? formLabel('pickDate', locale)"
-      :clear-label="formLabel('clearDate', locale)"
+      :spec="fieldSpec"
+      :value="modelValue"
+      :name="field.name"
+      :data-date-time-field="field.withTime ? '' : undefined"
+      :placeholder="field.placeholder"
+      :min-day="dateLimit(field.minDate)"
+      :max-day="dateLimit(field.maxDate)"
+      :translations="context.translations as Record<string, unknown> | undefined"
       :disabled="disabled"
-      :invalid="Boolean(errorMessage)"
       :required="required"
-      :described-by="describedBy"
-      :min="dateLimit(field.minDate)"
-      :max="dateLimit(field.maxDate)"
-      @change="update($event)"
+      :invalid="Boolean(errorMessage)"
+      :described-by="kitDescribedBy"
+      @change="update($event ?? '')"
+      @invalid-text="(text) => update(text)"
+      @blur="touch"
+    />
+    <FormattedInput
+      v-else-if="effectiveType === 'number'"
+      :id="fieldId"
+      :spec="fieldSpec"
+      :value="modelValue"
+      :name="field.name"
+      :placeholder="field.placeholder"
+      :disabled="disabled"
+      :required="required"
+      :invalid="Boolean(errorMessage)"
+      :described-by="kitDescribedBy"
+      data-number-field=""
+      @change="update($event ?? '')"
+      @invalid-text="(text) => update(text)"
+      @blur="touch"
     />
     <LocationEditor
       v-else-if="effectiveType === 'location'"
@@ -632,6 +738,17 @@ watch(valueType, (next, previous) => {
       :disabled="disabled"
       @update:model-value="update"
     />
+    <LinkedRecordsField
+      v-else-if="linkedRecords"
+      :id="fieldId"
+      :field="field"
+      :model-value="modelValue"
+      :context="context"
+      :disabled="disabled"
+      :described-by="describedBy"
+      @update:model-value="update"
+      @blur="touch"
+    />
     <TablePickerField
       v-else-if="field.type === 'tablePicker'"
       :id="fieldId"
@@ -645,30 +762,31 @@ watch(valueType, (next, previous) => {
       v-else
       :id="fieldId"
       class="yayaw-input"
-      :type="
-        effectiveType === 'number'
-          ? 'number'
-          : effectiveType === 'url'
-          ? 'url'
-          : field.inputType ?? 'text'
-      "
+      :type="effectiveType === 'url' ? 'url' : field.inputType ?? 'text'"
       :value="inputValue as string | number"
       :placeholder="field.placeholder"
-      :min="field.min"
-      :max="field.max"
-      :step="field.step"
       :disabled="disabled"
       :required="required"
       :aria-invalid="Boolean(errorMessage)"
-      :aria-describedby="
-        errorMessage
-          ? `${fieldId}-error`
-          : field.description
-          ? `${fieldId}-help`
-          : undefined
-      "
+      :aria-required="required || undefined"
+      :aria-describedby="describedBy"
+      :autocomplete="field.autocomplete"
+      :inputmode="field.inputMode"
       @input="updateInput"
     />
+    <!-- After the control chain: a v-if inside it would start a new chain. -->
+    <DateShortcuts
+      v-if="effectiveType === 'date' && field.dateShortcuts !== false && !disabled && !readOnly && !context.bulkEdit"
+      :with-time="field.withTime"
+      @pick="(value) => { update(value); touch(); }"
+    />
+    <p
+      v-if="fieldColumn && fieldSpec.hint"
+      :id="hintId"
+      class="yayaw-field-hint"
+    >
+      {{ fieldSpec.hint }}
+    </p>
     <p
       v-if="errorMessage"
       :id="`${fieldId}-error`"

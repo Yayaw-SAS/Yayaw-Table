@@ -23,7 +23,7 @@
 }
 .yayaw-record-surface[data-presentation="drawer"] {
   position: fixed;
-  z-index: 50;
+  z-index: calc(var(--z-surface, 50) + 10 * var(--yayaw-layer-depth, 0));
   inset: 0 0 0 auto;
   width: min(var(--record-width, 40rem), 100vw);
   max-width: 100vw;
@@ -37,7 +37,7 @@
 }
 .yayaw-record-surface[data-presentation="modal"] {
   position: fixed;
-  z-index: 50;
+  z-index: calc(var(--z-surface, 50) + 10 * var(--yayaw-layer-depth, 0));
   inset: 50% auto auto 50%;
   width: min(var(--record-width, 48rem), calc(100vw - 2rem));
   max-width: calc(100vw - 2rem);

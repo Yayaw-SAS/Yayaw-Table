@@ -243,25 +243,35 @@ test("the create form applies its condition and picks dates in a calendar", asyn
   const dialog = page.getByRole("dialog", { name: "Create" });
   await dialog.getByRole("textbox", { name: "Name" }).fill("Rack server");
   await choose(page, "Category", "Hardware");
-  // Same controls in both editions: the table's dropdowns and calendar.
-  const created = dialog.getByRole("button", { name: CREATED });
-  await created.click();
+  // Same controls in both editions: the table's dropdowns and the shared
+  // date input, whose calendar fills the typed text.
+  const created = dialog.getByRole("textbox", { name: CREATED });
+  await dialog
+    .locator('[data-slot="date-input"]')
+    .filter({ has: page.getByRole("textbox", { name: CREATED }) })
+    .getByRole("button", { name: "Open the calendar" })
+    .click();
   const today = new Date();
   await page
     .getByRole("button", {
       name: new Intl.DateTimeFormat("en", { dateStyle: "full" }).format(today),
     })
     .click();
-  await expect(created).toContainText(
-    new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(today)
+  await expect(created).toHaveValue(
+    new Intl.DateTimeFormat("en-US", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    }).format(today)
   );
-  await dialog.getByRole("button", { name: "Save" }).click();
+  // A create form names its action "Create" (it said "Save" before).
+  await dialog.getByRole("button", { name: "Create", exact: true }).click();
   await expect(
     dialog.getByText("Description is required").first()
   ).toBeVisible();
 
   await choose(page, "Category", "Service");
-  await dialog.getByRole("button", { name: "Save" }).click();
+  await dialog.getByRole("button", { name: "Create", exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText("Rack server").first()).toBeVisible();
 });
@@ -276,12 +286,16 @@ test("bulk edit notes conditions on values that differ across rows", async ({
   await page.getByRole("button", { name: BULK_EDIT }).click();
   await page.getByRole("button", { name: "Add a field" }).click();
   await page.locator('[data-bulk-option="description"]').click();
-  await expect(page.locator('[data-bulk-mixed="description"]')).toHaveText(
-    "Values of Category differ across the selection: the condition is treated as not met."
+  // The rule names the field to choose first, with a button that adds it.
+  const mixed = page.locator('[data-bulk-mixed="description"]');
+  await expect(mixed).toContainText(
+    "Category differs across the selection, so this rule does not apply. Choose Category first."
   );
-  // Setting the category in the draft settles the condition.
-  await page.getByRole("button", { name: "Add a field" }).click();
-  await page.locator('[data-bulk-option="category"]').click();
+  await mixed.getByRole("button", { name: "Choose Category" }).click();
+  // An added field keeps its values until an operation is chosen.
+  await page
+    .locator('[data-bulk-field="category"] [data-bulk-op="replace"]')
+    .click();
   await choose(page, "Category", "Service");
   await expect(page.locator('[data-bulk-mixed="description"]')).toHaveCount(0);
 });

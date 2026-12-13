@@ -30,7 +30,6 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
@@ -39,7 +38,6 @@ import {
 import { Input } from "@/components/ui/input";
 import {
   Select,
-  SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -89,6 +87,8 @@ import {
   viewPosition,
 } from "../../utils/view-order";
 import { resolveViewTabs, type ViewTabsConfig } from "../../utils/view-tabs";
+import { SelectContent } from "../layers/layered-content";
+import { DialogContent } from "../layers/layered-surfaces";
 import {
   DisplayModeRow,
   TableDisplayModeSwitcher,

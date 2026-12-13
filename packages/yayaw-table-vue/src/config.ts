@@ -8,6 +8,7 @@ import type {
   TableLayoutPreset,
   TableRecord,
 } from "./types";
+import { applyTableFormats } from "./value-format";
 
 export const defaultTableBehavior: TableBehaviorConfig = {
   allowCreate: true,
@@ -109,20 +110,23 @@ export const defineTableConfig = <TData extends TableRecord>(
     ...input,
     columns: {
       ...input.columns,
-      definitions: input.columns.definitions.map((column) => ({
-        ...column,
-        dateDisplayPreset:
-          column.type === "date"
-            ? (column.dateDisplayPreset ??
-              (column.withTime ? "dateTime" : undefined) ??
-              input.table?.dateDisplayPreset ??
-              defaultTableBehavior.dateDisplayPreset)
-            : column.dateDisplayPreset,
-        timeZone:
-          column.type === "date"
-            ? (column.timeZone ?? input.table?.timeZone)
-            : column.timeZone,
-      })),
+      definitions: applyTableFormats(
+        input.columns.definitions.map((column) => ({
+          ...column,
+          dateDisplayPreset:
+            column.type === "date"
+              ? (column.dateDisplayPreset ??
+                (column.withTime ? "dateTime" : undefined) ??
+                input.table?.dateDisplayPreset ??
+                defaultTableBehavior.dateDisplayPreset)
+              : column.dateDisplayPreset,
+          timeZone:
+            column.type === "date"
+              ? (column.timeZone ?? input.table?.timeZone)
+              : column.timeZone,
+        })),
+        input.table?.formats
+      ),
       sort: input.columns.sort ?? [],
       mandatory: input.columns.mandatory ?? [],
       order:

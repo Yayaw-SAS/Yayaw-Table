@@ -18,6 +18,7 @@ import {
 import { formSubmitResultFrom } from "../../form-view";
 import TableTooltip from "../toolbar/TableTooltip.vue";
 import FolderPicker from "./FolderPicker.vue";
+import { provideLayerSurface } from "../../composables/use-layer";
 
 /**
  * "New folder" in the toolbar of the views other than the File tree, for
@@ -91,6 +92,9 @@ const submit = async (): Promise<void> => {
   }
 };
 const iconOnly = computed(() => props.compact || props.actionsAsIcons);
+// A nested surface: one step above the surface that opened it, with a host for its lists.
+const layerHost = ref<HTMLElement>();
+const layer = provideLayerSurface({ host: layerHost, open: open });
 </script>
 
 <template>
@@ -103,8 +107,8 @@ const iconOnly = computed(() => props.compact || props.actionsAsIcons);
     </TableTooltip>
     <DialogRoot v-model:open="open">
       <DialogPortal>
-        <DialogOverlay class="yayaw-folder-dialog-backdrop" />
-        <DialogContent class="yayaw-folder-dialog" data-new-folder-dialog="" :aria-describedby="undefined">
+        <DialogOverlay class="yayaw-folder-dialog-backdrop" :style="layer.overlayStyle" />
+        <DialogContent class="yayaw-folder-dialog" :style="layer.surfaceStyle" data-new-folder-dialog="" :aria-describedby="undefined">
           <DialogTitle as="h2">{{ label("newFolder") }}</DialogTitle>
           <DialogClose class="yayaw-icon-button yayaw-folder-dialog-close" :aria-label="label('close')"><X :size="16" aria-hidden="true" /></DialogClose>
           <form class="yayaw-folder-form" @submit.prevent="submit">
@@ -133,6 +137,7 @@ const iconOnly = computed(() => props.compact || props.actionsAsIcons);
               <button type="submit" class="yayaw-button" data-new-folder-create="" :disabled="busy">{{ label("create") }}</button>
             </footer>
           </form>
+        <div ref="layerHost" class="yayaw-layer-host" :data-yayaw-layer="layer.depth" />
         </DialogContent>
       </DialogPortal>
     </DialogRoot>

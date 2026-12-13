@@ -28,6 +28,10 @@ import {
 } from "../../tag-catalog";
 import { TAG_COLOR_NAMES, type TagColorName, tagSwatchColor } from "../../tag-colors";
 import FieldSelect from "../forms/FieldSelect.vue";
+import { useLayerTarget } from "../../composables/use-layer";
+import { provideLayerSurface } from "../../composables/use-layer";
+
+const layerTarget = useLayerTarget();
 
 /**
  * "Manage tags" of a tags column: rename, recolor, merge into another tag
@@ -213,13 +217,16 @@ const setTarget = (value: unknown): void => {
     confirmation.value = { ...confirmation.value, targetId: String(value) };
   }
 };
+// A nested surface: one step above the surface that opened it, with a host for its lists.
+const layerHost = ref<HTMLElement>();
+const layer = provideLayerSurface({ host: layerHost, open: computed(() => Boolean(props.open)) });
 </script>
 
 <template>
   <DialogRoot :open="open" @update:open="emit('update:open', $event)">
     <DialogPortal>
-      <DialogOverlay class="yayaw-tags-overlay" />
-      <DialogContent class="yayaw-tags-dialog yayaw-tags-manage" :data-manage-tags="columnId">
+      <DialogOverlay class="yayaw-tags-overlay" :style="layer.overlayStyle" />
+      <DialogContent class="yayaw-tags-dialog yayaw-tags-manage" :style="layer.surfaceStyle" :data-manage-tags="columnId">
         <header class="yayaw-tags-dialog-header">
           <DialogTitle as="h2">{{ labels.manageTags }}</DialogTitle>
           <DialogDescription>{{ formatTagLabel(labels.manageDescription, { column: catalog.columnLabel(columnId) }) }}</DialogDescription>
@@ -279,7 +286,7 @@ const setTarget = (value: unknown): void => {
                 <DropdownMenuTrigger class="yayaw-icon-button" :aria-label="formatTagLabel(labels.colorOf, { name: tag.name })">
                   <span class="yayaw-tag-swatch" :style="swatch(tag)" aria-hidden="true" />
                 </DropdownMenuTrigger>
-                <DropdownMenuPortal>
+                <DropdownMenuPortal :to="layerTarget">
                   <DropdownMenuContent class="yayaw-column-menu" align="start" :side-offset="4">
                     <DropdownMenuItem class="yayaw-column-menu-item" @select="recolor(tag, null)">
                       <span class="yayaw-tag-swatch" :style="swatch(tag, undefined)" aria-hidden="true" />
@@ -317,7 +324,7 @@ const setTarget = (value: unknown): void => {
                 <DropdownMenuTrigger class="yayaw-icon-button" :disabled="busy" :aria-label="formatTagLabel(labels.tagActions, { name: tag.name })">
                   <MoreHorizontal :size="16" aria-hidden="true" />
                 </DropdownMenuTrigger>
-                <DropdownMenuPortal>
+                <DropdownMenuPortal :to="layerTarget">
                   <DropdownMenuContent class="yayaw-column-menu" align="end" :side-offset="4">
                     <DropdownMenuItem v-if="canMerge" class="yayaw-column-menu-item" @select="ask({ kind: 'merge', id: tag.id })">{{ labels.merge }}</DropdownMenuItem>
                     <DropdownMenuItem v-if="canRemove" class="yayaw-column-menu-item yayaw-danger-text" @select="ask({ kind: 'delete', id: tag.id })">{{ labels.delete }}</DropdownMenuItem>
@@ -327,7 +334,8 @@ const setTarget = (value: unknown): void => {
             </li>
           </ul>
         </div>
-      </DialogContent>
+      <div ref="layerHost" class="yayaw-layer-host" :data-yayaw-layer="layer.depth" />
+        </DialogContent>
     </DialogPortal>
   </DialogRoot>
 </template>

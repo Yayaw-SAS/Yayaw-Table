@@ -13,6 +13,9 @@ import {
 import AdvancedFilterEditor from "./AdvancedFilterEditor.vue";
 import FilterChip from "./FilterChip.vue";
 import FilterPropertyPicker from "./FilterPropertyPicker.vue";
+import { useLayerTarget } from "../../composables/use-layer";
+
+const layerTarget = useLayerTarget();
 
 /**
  * The rules under the toolbar, as Notion shows them: one chip per rule, or
@@ -55,7 +58,7 @@ const advanced = (): void => {
           <ChevronDown :size="12" aria-hidden="true" />
         </button>
       </PopoverTrigger>
-      <PopoverPortal>
+      <PopoverPortal :to="layerTarget">
         <PopoverContent class="yayaw-filter-popover yayaw-filter-popover-wide" :data-yayaw-filter-picker="context.config.id" align="start" :side-offset="6" :collision-padding="8" :aria-label="filterRulesCountText(layout.advanced.length, context.locale, translate)">
           <AdvancedFilterEditor />
         </PopoverContent>
@@ -65,7 +68,7 @@ const advanced = (): void => {
       <PopoverTrigger as-child>
         <button type="button" class="yayaw-filter-chip yayaw-filter-chip-add" data-filter-chip-add=""><Plus :size="14" aria-hidden="true" />{{ text('addFilter') }}</button>
       </PopoverTrigger>
-      <PopoverPortal>
+      <PopoverPortal :to="layerTarget">
         <PopoverContent class="yayaw-filter-popover" :data-yayaw-filter-picker="context.config.id" align="start" :side-offset="6" :collision-padding="8" :aria-label="text('filterBy')" @close-auto-focus.prevent>
           <FilterPropertyPicker :advanced="!layout.advanced.length" @pick="pick" @advanced="advanced" />
         </PopoverContent>

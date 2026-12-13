@@ -1,5 +1,14 @@
 import { bulkConditionState } from "../../utils/bulk-editor";
 import {
+  applyComputedValues,
+  expandFollowUps,
+  fieldIsReadOnly,
+  formIsEmpty,
+  formUxLabel,
+  inactiveFollowUpNames,
+  resolveDefaultValues,
+} from "../../utils/form-experience";
+import {
   type ConditionField,
   conditionFieldType,
   evaluateForm,
@@ -8,7 +17,13 @@ import {
   normalizeRules,
   predicateRule,
 } from "../../utils/form-conditions";
+import {
+  type FieldLabelKey,
+  fieldLabel,
+  translationLookup,
+} from "../../utils/field-kit";
 import { translateFormBlocks } from "../../utils/form-layout";
+import { fieldTypeFormCheck } from "../../utils/field-types/registry";
 import {
   dataTypeValueError,
   parseJsonFormValue,
@@ -240,15 +255,40 @@ export const defaultFieldValue = (field: AnyFieldDefinition): unknown => {
   return "";
 };
 
+/** Defaults of a form, `defaultValues` possibly a function of the context. */
+export const formDefaultValues = (
+  config: FormConfig,
+  context?: Partial<FormConfigContext>
+): FieldValues =>
+  resolveDefaultValues(
+    config.defaultValues as
+      | FieldValues
+      | ((context: FormConfigContext) => FieldValues)
+      | undefined,
+    {
+      formType: config.id,
+      tableId: config.id,
+      tableType: config.id,
+      mode: "create",
+      values: {},
+      ...context,
+    } as FormConfigContext
+  ) as FieldValues;
+
 export const initialFormValues = (
   config: FormConfig,
-  row?: FieldValues
+  row?: FieldValues,
+  context?: Partial<FormConfigContext>
 ): FieldValues =>
   cloneFormValue({
     ...Object.fromEntries(
       config.fields.map((field) => [field.name, defaultFieldValue(field)])
     ),
-    ...config.defaultValues,
+    ...formDefaultValues(config, {
+      mode: row ? "edit" : "create",
+      row,
+      ...context,
+    } as Partial<FormConfigContext>),
     ...row,
   });
 
@@ -362,13 +402,45 @@ export const dynamicFieldType = (
     : "string";
 };
 
+/** A validation message in the form's language (host translations first). */
+const validationMessage = (
+  key: FieldLabelKey,
+  field: AnyFieldDefinition,
+  context: FormConfigContext,
+  params: Record<string, number | string | undefined> = {}
+): string =>
+  fieldLabel(key, context.locale, translationLookup(context.translations), {
+    label: field.label,
+    ...params,
+  });
+
 const validateScalar = (
   field: AnyFieldDefinition,
   value: unknown,
   context: FormConfigContext
 ): string | undefined => {
+  // Field types (money, ranges, files…) check their own values.
+  const kit = fieldTypeFormCheck(field, value, {
+    locale: context.locale,
+    translate: translationLookup(context.translations),
+    row: context.values,
+    required: fieldIsRequired(field, context),
+    requiredMessage: validationMessage("form.required", field, context),
+  });
+  if (kit.handled) {
+    return kit.error;
+  }
   if (fieldIsRequired(field, context) && missing(value)) {
-    return `${field.label} is required`;
+    return validationMessage("form.required", field, context);
+  }
+  const numeric =
+    field.type === "number" || dynamicFieldType(field, context) === "number";
+  if (
+    numeric &&
+    !missing(value) &&
+    (typeof value !== "number" || !Number.isFinite(value))
+  ) {
+    return validationMessage("form.invalid", field, context);
   }
   const typeError = dataTypeValueError(
     ["dynamic-value", "dynamicValue", "value-type"].includes(field.type)
@@ -379,21 +451,12 @@ const validateScalar = (
   if (typeError) {
     return `${field.label}: ${typeError}`;
   }
-  const numeric =
-    field.type === "number" || dynamicFieldType(field, context) === "number";
-  if (
-    numeric &&
-    !missing(value) &&
-    (typeof value !== "number" || !Number.isFinite(value))
-  ) {
-    return `Invalid ${field.label}`;
-  }
   if (numeric && typeof value === "number") {
     if (field.min !== undefined && value < field.min) {
-      return `${field.label} must be at least ${field.min}`;
+      return validationMessage("form.min", field, context, { min: field.min });
     }
     if (field.max !== undefined && value > field.max) {
-      return `${field.label} must be at most ${field.max}`;
+      return validationMessage("form.max", field, context, { max: field.max });
     }
   }
   return undefined;
@@ -443,6 +506,10 @@ const validateField = async (
     values[field.name] = null;
   }
   if (field.type === "json" || dynamicFieldType(field, context) === "json") {
+    // An empty JSON editor is an empty value, never the text "null".
+    if (isJsonFormDraft(value) && !value.text.trim()) {
+      values[field.name] = null;
+    }
     try {
       values[field.name] = parseJsonFormValue(value);
     } catch {
@@ -482,8 +549,12 @@ export const validateFormFields = async (
 ): Promise<FormValidationResult> => {
   const output = cloneFormValue(values);
   const errors: Record<string, string> = {};
-  for (const field of fields) {
-    if (fieldIsHidden(field, context) || fieldIsDisabled(field, context)) {
+  for (const field of expandFollowUps(fields as AnyFieldDefinition[], output)) {
+    if (
+      fieldIsHidden(field, context) ||
+      fieldIsDisabled(field, context) ||
+      fieldIsReadOnly(field)
+    ) {
       continue;
     }
     const result = await validateField(field, output[field.name], context);
@@ -500,9 +571,26 @@ export const validateForm = async (
 ): Promise<FormValidationResult> => {
   const ruled = withFormRules(config, { ...baseContext, values: input });
   // `set` rules write their values before validation.
-  const values = { ...input, ...formConditions(ruled)?.setValues };
+  const values = applyComputedValues(
+    config.fields,
+    { ...input, ...formConditions(ruled)?.setValues },
+    ruled
+  ) as FieldValues;
   const context = { ...ruled, values };
   const result = await validateFormFields(config.fields, values, context);
+  const names = config.fields.map((field) => field.name);
+  if (
+    config.allowEmpty === false &&
+    context.mode === "create" &&
+    !context.bulkEdit &&
+    formIsEmpty(values, initialFormValues(config, undefined, context), names)
+  ) {
+    result.errors.form = formUxLabel(
+      "formUx.emptyForm",
+      context.locale,
+      translationLookup(context.translations)
+    );
+  }
   if (!Object.keys(result.errors).length && config.schema) {
     const parsed = await config.schema.safeParseAsync(result.values);
     if (parsed.success) {
@@ -543,8 +631,23 @@ export const formSubmissionValues = (
         )
       : cloneFormValue(values);
   for (const field of config.fields) {
-    if (fieldIsHidden(field, context) || fieldIsDisabled(field, context)) {
+    if (
+      fieldIsHidden(field, context) ||
+      fieldIsDisabled(field, context) ||
+      fieldIsReadOnly(field)
+    ) {
       delete output[field.name];
+    }
+  }
+  for (const name of inactiveFollowUpNames(config.fields, values)) {
+    delete output[name];
+  }
+  const followUps = expandFollowUps(config.fields, values).filter(
+    (field) => "followUpOf" in field
+  );
+  for (const field of followUps) {
+    if (!(field.name in output) && values[field.name] !== undefined) {
+      output[field.name] = cloneFormValue(values[field.name]);
     }
   }
   return output;

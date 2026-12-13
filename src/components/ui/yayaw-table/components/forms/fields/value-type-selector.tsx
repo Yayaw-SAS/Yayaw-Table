@@ -8,15 +8,17 @@ import {
 } from "@/src/components/ui/field";
 import {
   Select,
-  SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@/src/components/ui/select";
-import { useTranslations } from "../../../providers/table-provider";
+import { useFieldLabel } from "../../field-kit/use-field-editor";
 
 import type { FormFieldApi } from "../types";
 import type { ValueType } from "./value-type-field";
+import {
+  SelectContent,
+} from "../../layers/layered-content";
 
 export interface ValueTypeSelectorProps {
   description?: string;
@@ -33,7 +35,7 @@ export function ValueTypeSelector({
   onValueTypeChange,
   placeholder,
 }: ValueTypeSelectorProps) {
-  const { t } = useTranslations();
+  const t = useFieldLabel();
   const errors = fieldApi.state.meta.errors;
   const errorMessages = Array.isArray(errors)
     ? errors.map((e) => (typeof e === "string" ? e : String(e)))

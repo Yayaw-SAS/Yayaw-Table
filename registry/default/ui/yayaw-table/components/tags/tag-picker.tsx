@@ -13,7 +13,6 @@ import {
   Combobox,
   ComboboxChips,
   ComboboxChipsInput,
-  ComboboxContent,
   ComboboxEmpty,
   ComboboxItem,
   ComboboxList,
@@ -34,6 +33,7 @@ import {
   tagValueOf,
   withTagSelected,
 } from "../../utils/tag-catalog";
+import { ComboboxContent } from "../layers/layered-content";
 import { TagChip, tagChipProps } from "./tag-chip";
 
 export interface TagPickerProps {

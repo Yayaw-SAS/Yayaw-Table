@@ -31,7 +31,6 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/src/components/ui/button";
 import {
   DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
@@ -53,6 +52,9 @@ import {
   formColumnEditor,
 } from "../utils/form-view";
 import { WARNING_DOT } from "../utils/status-tones";
+import {
+  DropdownMenuContent,
+} from "../components/layers/layered-content";
 
 type Label = (key: FormLabelKey, params?: Record<string, string>) => string;
 

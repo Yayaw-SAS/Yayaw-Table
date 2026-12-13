@@ -181,6 +181,15 @@ export interface TableActions {
     fieldErrors?: Record<string, string>;
     failedIds?: string[];
   }>;
+  /**
+   * Bulk edit in one request: every changed row with its own patch (rows of
+   * one edit may get different values, e.g. "+10 %"). Answer per row with
+   * `results`, or with `failedIds`. Without it, rows sharing a patch go
+   * through `bulkUpdate(ids, patch)`, else `update` row by row.
+   */
+  onBulkUpdate?: (
+    changes: import("../utils/bulk-operations").BulkRowChange[]
+  ) => Promise<import("../utils/bulk-operations").BulkUpdateResponse>;
   bulkUpdate?: (
     ids: string[],
     data: Record<string, unknown>
@@ -531,6 +540,11 @@ export function useTranslations() {
   }
 
   return context;
+}
+
+/** The table's translations and locale, or `undefined` outside a provider. */
+export function useOptionalTranslations() {
+  return useContext(TableProviderContext);
 }
 
 /**

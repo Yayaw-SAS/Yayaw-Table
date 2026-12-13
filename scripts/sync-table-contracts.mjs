@@ -103,10 +103,44 @@ for (const file of [
   "record-cell.css",
   "table-notice.ts",
   "table-notice.css",
+  "layers.ts",
+  "layers.css",
+  "field-kit.ts",
+  "form-experience.ts",
+  "form-experience.css",
+  "inline-edit.ts",
+  "inline-grid.ts",
+  "bulk-operations.ts",
 ]) {
   await copyFile(
     new URL(`../src/components/ui/yayaw-table/utils/${file}`, import.meta.url),
     new URL(`../packages/yayaw-table-vue/src/${file}`, import.meta.url)
+  );
+}
+
+// Field types (money, ranges, files, rich text…): one declaration per type.
+await mkdir(
+  new URL("../packages/yayaw-table-vue/src/field-types/", import.meta.url),
+  {
+    recursive: true,
+  }
+);
+for (const file of [
+  "collections.ts",
+  "labels.ts",
+  "registry.ts",
+  "rich-text.ts",
+  "zoned-time.ts",
+]) {
+  await copyFile(
+    new URL(
+      `../src/components/ui/yayaw-table/utils/field-types/${file}`,
+      import.meta.url
+    ),
+    new URL(
+      `../packages/yayaw-table-vue/src/field-types/${file}`,
+      import.meta.url
+    )
   );
 }
 

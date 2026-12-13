@@ -9,7 +9,6 @@ import { useId } from "react";
 import { Input } from "@/components/ui/input";
 import {
   Select,
-  SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -24,6 +23,7 @@ import {
   type LocationLabelKey,
   locationLabel,
 } from "../../utils/location-model";
+import { SelectContent } from "../layers/layered-content";
 import {
   getTranslatedOperatorLabel,
   translateWithFallback,

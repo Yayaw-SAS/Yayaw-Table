@@ -13,6 +13,9 @@ import { splitViewTabs } from "../../view-tabs";
 import { displayModeIcons } from "./display-mode-icons";
 import TableTooltip from "./TableTooltip.vue";
 import ViewCount from "./ViewCount.vue";
+import { useLayerTarget } from "../../composables/use-layer";
+
+const layerTarget = useLayerTarget();
 
 export interface ViewTabItem {
   /** `null` for the table's default view. */
@@ -74,7 +77,7 @@ const tabs = computed(() => [props.defaultTab, ...split.value.visible]);
           </button>
         </TableTooltip>
       </DropdownMenuTrigger>
-      <DropdownMenuPortal>
+      <DropdownMenuPortal :to="layerTarget">
         <DropdownMenuContent class="yayaw-column-menu" align="start" :side-offset="4">
           <DropdownMenuItem
             v-for="view in split.overflow"

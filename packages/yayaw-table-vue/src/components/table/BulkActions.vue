@@ -26,6 +26,9 @@ import {
   resolveBulkFeedbackMessages,
 } from "../../bulk-feedback";
 import { commonBulkValues } from "../../bulk-form";
+import { bulkActionRowResults, bulkPrecheck, bulkRowLabel, fillBulkWords } from "../../bulk-operations";
+import { bulkWords } from "../../bulk-words";
+import ActionRunDialog, { type ActionRunOutcome } from "../bulk/ActionRunDialog.vue";
 import { cloneFormValue } from "../../form-runtime";
 import { useTableContext } from "../../context";
 import { BULK_ACTION_TOOLTIP_DELAY_MS, isSelectAllLimited } from "../../table-contracts";
@@ -99,7 +102,11 @@ const canBulkEdit = computed(
     context.selectedRows.value.every(
       (row) => context.config.table.canEditRow?.(row) !== false
     ) &&
-    Boolean(context.onBulkEdit || context.actions.value?.bulkUpdate)
+    Boolean(
+      context.onBulkEdit ||
+        context.actions.value?.bulkUpdate ||
+        context.actions.value?.onBulkUpdate
+    )
 );
 const canBulkDelete = computed(
   () =>
@@ -141,6 +148,21 @@ const translate = (key: string, fallback: string): string =>
 const selectAllLimited = computed(() =>
   isSelectAllLimited(context.matchingRowCount.value, context.config.table.selectAllMaxRows)
 );
+// A search or filter narrows the rows: "Select the N matching the filter".
+const filtered = computed(
+  () =>
+    context.state.search.value.trim().length > 0 ||
+    context.state.filters.value.length > 0 ||
+    context.state.advancedFilters.value.filters.length > 0
+);
+const words = computed(() => bulkWords(context.locale, context.translations.value));
+const selectAllLabel = computed(() => {
+  if (appearance.value?.selectAll?.label) return appearance.value.selectAll.label;
+  if (selectAllLimited.value) return selectAllLimitLabel.value;
+  return filtered.value
+    ? fillBulkWords(words.value.selectFiltered, { count: context.matchingRowCount.value })
+    : `${translate("selectAll", "Select all")} ${context.matchingRowCount.value}`;
+});
 const selectAllLimitLabel = computed(() =>
   translate("selectAllLimit", "Narrow the filters to select all ({max} rows at most)").replace(
     "{max}",
@@ -224,9 +246,49 @@ const executeCustom = async (id: string): Promise<void> => {
     pending.value = undefined;
   }
 };
+// A bulk action with `params` or `check` opens the run dialog.
+const runAction = ref<BulkAction>();
+const runRows = ref<TableRecord[]>([]);
+const rowIdOf = (row: TableRecord): string => context.getRowId(row);
+const runPrecheck = computed(() =>
+  runAction.value
+    ? bulkPrecheck(runRows.value.map((row) => ({ id: rowIdOf(row), row })), runAction.value.check, bulkRowLabel)
+    : undefined
+);
+const runDefaults = computed(() => {
+  const defaults = runAction.value?.params?.defaultValues;
+  return typeof defaults === "function" ? defaults(runRows.value) : defaults;
+});
+const runTitle = computed(() => {
+  const action = runAction.value;
+  if (!action) return "";
+  const count = runRows.value.length;
+  return action.confirm?.title ?? action.params?.title ?? fillBulkWords(count === 1 ? words.value.actionTitleOne : words.value.actionTitle, { action: action.label, count });
+});
+const runSelectedAction = async (params: TableRecord | undefined, only?: string[]): Promise<ActionRunOutcome | undefined> => {
+  const action = runAction.value;
+  const precheck = runPrecheck.value;
+  if (!(action && precheck)) return;
+  const readyIds = precheck.ready.map((row) => row.id).filter((id) => !only || only.includes(id));
+  const readyRows = runRows.value.filter((row) => readyIds.includes(rowIdOf(row)));
+  const selectedIds = runRows.value.map(rowIdOf);
+  const result = await action.handler({ ...actionContext.value, params, readyIds, readyRows });
+  const results = bulkActionRowResults(readyIds, result);
+  if (results?.some((entry) => !entry.success)) return { results };
+  if (result && typeof result === "object" && result.success === false) {
+    return { error: result.message ?? words.value.actionFailed };
+  }
+  applyResult(result, formatBulkFeedback(feedback.value.actionError, { action: action.label }), selectedIds);
+  return;
+};
 const runCustom = (id: string): void => {
   const action = context.customBulkActions.value.find((item) => item.id === id);
   if (!action || customActionDisabled(action)) {
+    return;
+  }
+  if (action.params || action.check) {
+    runRows.value = [...context.selectedRows.value];
+    runAction.value = action;
     return;
   }
   if (action.confirm) {
@@ -539,9 +601,7 @@ const bulkExport = async (): Promise<void> => {
       </div>
 
       <TableTooltip :delay-duration="BULK_ACTION_TOOLTIP_DELAY_MS" disable-hoverable-content
-        :label="appearance?.selectAll?.label ?? (selectAllLimited ? selectAllLimitLabel : `${translate('selectAll', 'Select all')} ${
-          context.matchingRowCount.value
-        }`)"
+        :label="selectAllLabel"
       >
         <button
           v-if="
@@ -553,9 +613,7 @@ const bulkExport = async (): Promise<void> => {
           :class="{ 'yayaw-bulk-action-danger': appearance?.selectAll?.variant === 'destructive' }"
           :style="{ color: appearance?.selectAll?.color }"
           :disabled="isBusy || selectAllLimited"
-          :aria-label="appearance?.selectAll?.label ?? (selectAllLimited ? selectAllLimitLabel : `${translate('selectAll', 'Select all')} ${
-            context.matchingRowCount.value
-          }`)"
+          :aria-label="selectAllLabel"
           @click="selectAllMatching"
         >
           <LoaderCircle
@@ -565,6 +623,7 @@ const bulkExport = async (): Promise<void> => {
             aria-hidden="true"
           />
           <component :is="appearance?.selectAll?.icon ?? CheckCheck" v-else :size="20" aria-hidden="true" />
+          <span class="yayaw-bulk-action-label" data-bulk-action-label="">{{ selectAllLabel }}</span>
         </button>
       </TableTooltip>
 
@@ -582,6 +641,7 @@ const bulkExport = async (): Promise<void> => {
           @click="bulkExport"
         >
           <component :is="appearance?.export?.icon ?? Download" :size="20" aria-hidden="true" />
+          <span class="yayaw-bulk-action-label" data-bulk-action-label="">{{ appearance?.export?.label ?? translate('export', 'Export') }}</span>
         </button>
       </TableTooltip>
 
@@ -596,6 +656,7 @@ const bulkExport = async (): Promise<void> => {
           @click="bulkEdit"
         >
           <component :is="appearance?.edit?.icon ?? Pencil" :size="20" aria-hidden="true" />
+          <span class="yayaw-bulk-action-label" data-bulk-action-label="">{{ appearance?.edit?.label ?? translate('bulkEdit', 'Bulk edit') }}</span>
         </button>
       </TableTooltip>
 
@@ -611,7 +672,8 @@ const bulkExport = async (): Promise<void> => {
             @click="openBulkTags('add')"
           >
             <component :is="appearance?.addTags?.icon ?? BadgePlus" :size="20" aria-hidden="true" />
-          </button>
+            <span class="yayaw-bulk-action-label" data-bulk-action-label="">{{ appearance?.addTags?.label ?? context.tags.labels.value.addTags }}</span>
+        </button>
         </TableTooltip>
         <TableTooltip :delay-duration="BULK_ACTION_TOOLTIP_DELAY_MS" disable-hoverable-content :label="appearance?.removeTags?.label ?? context.tags.labels.value.removeTags">
           <button
@@ -624,7 +686,8 @@ const bulkExport = async (): Promise<void> => {
             @click="openBulkTags('remove')"
           >
             <component :is="appearance?.removeTags?.icon ?? BadgeMinus" :size="20" aria-hidden="true" />
-          </button>
+            <span class="yayaw-bulk-action-label" data-bulk-action-label="">{{ appearance?.removeTags?.label ?? context.tags.labels.value.removeTags }}</span>
+        </button>
         </TableTooltip>
       </template>
 
@@ -639,6 +702,7 @@ const bulkExport = async (): Promise<void> => {
           @click="bulkCopy"
         >
           <component :is="appearance?.copy?.icon ?? Copy" :size="20" aria-hidden="true" />
+          <span class="yayaw-bulk-action-label" data-bulk-action-label="">{{ appearance?.copy?.label ?? translate('copy', 'Copy') }}</span>
         </button>
       </TableTooltip>
 
@@ -671,6 +735,7 @@ const bulkExport = async (): Promise<void> => {
           <span v-else class="yayaw-bulk-action-fallback" aria-hidden="true">
             {{ action.label.slice(0, 1) }}
           </span>
+          <span class="yayaw-bulk-action-label" data-bulk-action-label="">{{ action.label }}</span>
         </button>
       </TableTooltip>
 
@@ -685,6 +750,7 @@ const bulkExport = async (): Promise<void> => {
           @click="requestBulkDelete"
         >
           <component :is="appearance?.delete?.icon ?? Trash2" :size="20" aria-hidden="true" />
+          <span class="yayaw-bulk-action-label" data-bulk-action-label="">{{ appearance?.delete?.label ?? translate('delete', 'Delete') }}</span>
         </button>
       </TableTooltip>
 
@@ -702,6 +768,20 @@ const bulkExport = async (): Promise<void> => {
       </TableTooltip>
     </div>
   </div>
+
+  <ActionRunDialog
+    v-if="runAction && runPrecheck"
+    :title="runTitle"
+    :description="runAction.confirm?.description"
+    :confirm-label="runAction.confirm?.confirmLabel"
+    :destructive="runAction.variant === 'danger'"
+    :params="runAction.params ? { ...runAction.params, defaultValues: runDefaults } : undefined"
+    :precheck="runPrecheck"
+    :locale="context.locale"
+    :words="words"
+    :run="runSelectedAction"
+    @close="runAction = undefined"
+  />
 
   <BulkTagsDialog v-if="context.tags" :mode="tagMode" :rows="tagRows" @close="closeBulkTags" />
 

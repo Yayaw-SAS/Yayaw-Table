@@ -30,7 +30,6 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/src/components/ui/button";
 import {
   Tooltip,
-  TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "@/src/components/ui/tooltip";
@@ -64,6 +63,9 @@ import { TableFiltersMenu } from "./sections/table-filters-menu";
 import { TableGroupingMenu } from "./sections/table-grouping-menu";
 import { TableSortMenu } from "./sections/table-sort-menu";
 import type { ViewMenuParts } from "./table-view-manager";
+import {
+  TooltipContent,
+} from "../layers/layered-content";
 
 const EMPTY_COLUMNS: never[] = [];
 

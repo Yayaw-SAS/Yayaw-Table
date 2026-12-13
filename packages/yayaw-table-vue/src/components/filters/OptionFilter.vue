@@ -9,6 +9,9 @@ import { filterBarOptions, filterValueKey, filterValues, replaceColumnFilter } f
 import { filterMenuText, type FilterMenuTextKey } from "../../filter-menu";
 import { limitOptions } from "../../table-contracts";
 import type { ColumnDefinition } from "../../types";
+import { useLayerTarget } from "../../composables/use-layer";
+
+const layerTarget = useLayerTarget();
 
 /** Up to this many choices, a single-choice filter shows them without a search field. */
 const SINGLE_CHOICE_SEARCH_THRESHOLD = 8;
@@ -84,7 +87,7 @@ const toggle = (candidate: unknown): void => update(checked(candidate)
         <ChevronDown :size="12" aria-hidden="true" />
       </button>
     </PopoverTrigger>
-    <PopoverPortal>
+    <PopoverPortal :to="layerTarget">
       <PopoverContent class="yayaw-filter-picker" :data-yayaw-filter-picker="context.config.id" :aria-label="column.header" align="start" :side-offset="4" :collision-padding="8">
         <p class="yayaw-filter-heading">{{ column.header }}</p>
         <input v-if="searchable" v-model="search" type="search" class="yayaw-input" :aria-label="translate('searchOptions', 'Search options…')" :placeholder="translate('searchOptions', 'Search options…')" autocomplete="off" />

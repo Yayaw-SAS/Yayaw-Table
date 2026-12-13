@@ -7,7 +7,6 @@ import { toast } from "sonner";
 import { Button } from "@/src/components/ui/button";
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
@@ -15,7 +14,6 @@ import {
 } from "@/src/components/ui/dialog";
 import {
   Select,
-  SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -36,6 +34,12 @@ import {
 } from "../../utils/tag-catalog";
 import { bulkCompletion } from "../forms/bulk-form";
 import { TagPicker } from "./tag-picker";
+import {
+  SelectContent,
+} from "../layers/layered-content";
+import {
+  DialogContent,
+} from "../layers/layered-surfaces";
 
 export type BulkTagsMode = "add" | "remove";
 

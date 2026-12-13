@@ -19,7 +19,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import {
   Select,
-  SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -69,6 +68,7 @@ import {
   WARNING_BORDER,
   WARNING_TEXT,
 } from "../../utils/status-tones";
+import { SelectContent } from "../layers/layered-content";
 import { ColumnMapping, type ColumnMappingField } from "./column-mapping";
 
 type TableConnector = DataDestinationConnector<

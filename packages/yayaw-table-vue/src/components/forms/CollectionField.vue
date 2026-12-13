@@ -23,6 +23,8 @@ import type {
 } from "../../types";
 import DynamicField from "./DynamicField.vue";
 import FormDialog from "./FormDialog.vue";
+import InlineCollection from "./InlineCollection.vue";
+import { collectionInlineTable } from "../../form-experience";
 
 const label = useTableTranslation();
 const props = defineProps<{
@@ -42,6 +44,8 @@ const dialogMode = computed(() =>
     ? props.field.collectionMode === "dialog"
     : Boolean(props.field.columns?.length)
 );
+// Simple rows are edited in place in a table (as in the React edition).
+const inlineTable = computed(() => !dialogMode.value && collectionInlineTable(props.field));
 const columns = computed<CollectionFieldColumnDefinition[]>(
   () =>
     props.field.columns ?? [
@@ -273,6 +277,14 @@ const renderItem = (item: TableRecord, index: number | null, draft = false) =>
         {{ message }}
       </p>
     </div>
+    <InlineCollection
+      v-else-if="inlineTable"
+      :field="field"
+      :model-value="items"
+      :disabled="disabled"
+      :locale="context.locale ?? 'en'"
+      @update:model-value="update"
+    />
     <template v-else>
       <article
         v-for="(item, index) in items"
@@ -333,6 +345,7 @@ const renderItem = (item: TableRecord, index: number | null, draft = false) =>
       </article>
     </template>
     <button
+      v-if="!inlineTable"
       type="button"
       class="yayaw-button yayaw-button-outline"
       :disabled="disabled"

@@ -6,6 +6,9 @@ import { useTableContext } from "../../context";
 import { filterMenuText, filterRuleSummary } from "../../filter-menu";
 import type { AdvancedFilter } from "../../types";
 import FilterRuleEditor from "./FilterRuleEditor.vue";
+import { useLayerTarget } from "../../composables/use-layer";
+
+const layerTarget = useLayerTarget();
 
 /** One rule under the toolbar: "Status: Won, Open"; a click opens its editor. */
 const props = defineProps<{ rule: AdvancedFilter }>();
@@ -39,7 +42,7 @@ const open = computed({
         <ChevronDown :size="12" aria-hidden="true" />
       </button>
     </PopoverTrigger>
-    <PopoverPortal>
+    <PopoverPortal :to="layerTarget">
       <PopoverContent class="yayaw-filter-popover" :data-yayaw-filter-picker="context.config.id" align="start" :side-offset="6" :collision-padding="8" :aria-label="summary.property">
         <FilterRuleEditor :rule="rule" autofocus @update="menu.update" @remove="menu.remove(rule.id)" @advanced="menu.openAdvanced()" />
       </PopoverContent>

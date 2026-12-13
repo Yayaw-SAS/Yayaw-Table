@@ -4,7 +4,7 @@ import { useAtomValue } from "jotai";
 import { Check, PanelBottom, PanelLeft, PanelRight, X } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
+import { Drawer, DrawerTitle } from "@/components/ui/drawer";
 import { cn } from "@/lib/utils";
 import { toolbarCompactAtom } from "../../atoms/table-atoms";
 import { useFacetPanel, useTableFacets } from "../../hooks/use-table-facets";
@@ -19,6 +19,7 @@ import {
   visibleFacetEntries,
 } from "../../utils/facets-model";
 import { TableTooltip } from "../../utils/table-tooltip";
+import { DrawerContent } from "../layers/layered-surfaces";
 
 type Panel = ReturnType<typeof useFacetPanel>;
 

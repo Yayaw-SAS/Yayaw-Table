@@ -19,7 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/src/components/ui/select";
-import { useTranslations } from "../../../providers/table-provider";
+import { useFieldLabel } from "../../field-kit/use-field-editor";
 import type { FormFieldApi } from "../types";
 import { FormSelectContent } from "./form-select-content";
 
@@ -48,7 +48,7 @@ export function SelectWithAddNewField({
   optionsLoader,
   placeholder,
 }: SelectWithAddNewFieldProps) {
-  const { t } = useTranslations();
+  const fieldText = useFieldLabel();
   const [showAddNew, setShowAddNew] = useState(false);
   const [newItem, setNewItem] = useState("");
   const [localItems, setLocalItems] = useState<string[]>([]);
@@ -123,7 +123,7 @@ export function SelectWithAddNewField({
                 setShowAddNew(false);
               }
             }}
-            placeholder={t("new_item_placeholder", { fallback: "New item" })}
+            placeholder={fieldText("new_item_placeholder")}
             value={newItem}
           />
           <Button
@@ -153,7 +153,7 @@ export function SelectWithAddNewField({
             <SelectValue
               placeholder={
                 placeholder ??
-                t("select_placeholder", { fallback: "Select..." })
+                fieldText("select_placeholder")
               }
             />
           </SelectTrigger>
@@ -170,7 +170,7 @@ export function SelectWithAddNewField({
                   <SelectItem value="add-new-item">
                     <span className="flex items-center">
                       <Plus className="mr-2 h-4 w-4" />
-                      {t("categories.add_new", { fallback: "Add new" })}
+                      {fieldText("categories.add_new")}
                     </span>
                   </SelectItem>
                 </>

@@ -44,7 +44,10 @@ This measurement covers timeline preparation only.
 
 Bulk action buttons keep their positions and hit targets on hover in React and
 Vue. Tooltips show after 150 ms of pointer hover and immediately on keyboard
-focus. Activation remains immediate by pointer or keyboard.
+focus. Activation remains immediate by pointer or keyboard. Vue's table
+tooltips open on keyboard focus only (`ignoreNonKeyboardFocus`): a focus
+returned by a closing dialog or menu leaves the row menu's tooltip closed, so
+it never covers the row above.
 
 ## Visibility choices for technical columns
 
@@ -382,6 +385,18 @@ Nested collections validate item fields recursively. Errors include the item pat
 
 Both editions keep a long list of options instant. A `select` or `multiSelect` with more than `LONG_OPTION_LIST` (100) options opens the searchable list even without `searchable: true`: the catalogue form field (React `fields/select-field.tsx` and `fields/multi-select-field.tsx`, Vue `DynamicField.vue`) and the inline single-select editor (React `inline-editable-cell.tsx`, Vue `CellRenderer.vue`, which then use their combobox instead of the select that draws every option). Every searchable list draws at most `OPTION_RENDER_LIMIT` (300) matches, with a status line naming how many more the search can reach (`filters.menu.moreOptions`, "{count} more: type to narrow the list" / "{count} de plus : tapez pour affiner la liste"): the form combobox (React `option-combobox.tsx` with cmdk's `shouldFilter={false}`, Vue `FieldCombobox.vue` with `ignore-filter`), the inline combobox (React Base UI `limit`, Vue `InlineMultiSelect.vue`) and the quick-filter picker (`option-filter.tsx`, `OptionFilter.vue`). The constants and `limitOptions()` live in `utils/table-contracts.ts`, synced to Vue by `contracts:sync`. The records example declares a 500-option Supplier field; `e2e/searchable-fields.spec.ts` opens it in both editions, and `tests/inline-option-search.test.tsx`, `tests/filter-bar.test.tsx`, `inline-edit.test.ts` and `filter-bar.test.ts` cover the inline editor and the quick filter. A list of more than 300 options with no matching text therefore shows its first 300 only, in the options' order: a chosen option beyond them stays shown on the button or as a chip.
 
+## Bulk edit operations, preview and undo
+
+Both editions share `utils/bulk-operations.ts` (copied to Vue by `contracts:sync`). An added field starts on **Keep** and is not part of the patch until an operation is chosen: adding a field without a value never clears it, and **Clear** is an explicit operation (dropped for required fields). Each field shows a summary of the selection's current values ("Same value everywhere", "Empty everywhere" or "3 values: …") and the operations of its type, narrowed by `field.bulk.ops` (or a column's `bulk`): `replace`, `clear`, `add` / `remove` / `replace` on multi-values and multi-relations, `replace` / `increaseBy` / `increasePercent` on numbers, `replace` / `shiftDays` on dates (calendar days, or wall-clock days in the field's zone), `replace` / `append` on text. Operations run on each row's stored value through the value format contract (`applyBulkOperation`). `bulk: false`, `unique` and `readOnly` fields are left out with the reserved fields. A rule that reads a field whose values differ across the selection is not applied, and the field says "Choose Category first" with a button that adds that field.
+
+"Preview changes" opens a per-row preview (`planBulkEdit`: before → after, unchanged and blocked rows such as rows `canEditRow` refuses). A confirmation with a checkbox is required above `table.bulkEdit.confirmAbove` rows (default 50), when a value is cleared, or for `bulk.irreversible` fields (`bulkConfirmReasons`). `table.bulkEdit.preview: false` applies directly when no confirmation is due. The run shows progress; refused rows are listed by name with their reason, a "Show row" link (`table.bulkEdit.onShowRow`, default: scroll and focus the row) and "Retry the refused rows" (only those rows are sent again). A full success closes the editor with a toast offering **Undo** for 10 seconds, which sends each row's previous values (`table.bulkEdit.undo: false` or an irreversible field turns it off).
+
+Saving: `actions.onBulkUpdate(changes)` receives every changed row with its own patch in one request and answers `{ results }` per row or `{ failedIds }`; without it, rows sharing a patch go through `bulkUpdate(ids, patch)`, else `update(id, patch, { row })` row by row (`runBulkChanges`). `onBulkUpdate` alone enables bulk edit. A form `transform` receives each row's patch. Labels are EN/FR in `bulkEditorWords`, overridable through `translations.bulk.editor` (React) or `bulk.editor.<key>` (Vue). Coverage: shared `tests/bulk-operations-suite.ts` (bun and vitest), React `form-parity.test.tsx`, Vue `bulk-form.test.ts`, `e2e/bulk-edit.spec.ts`.
+
+## Action bar labels, actions with parameters and precheck
+
+The bulk bar shows each action's label next to its icon from 768px (icons only below, with 44px targets) and keeps the tooltip. Under a search or filter, select-all reads "Select the N matching the filter" (`selectFiltered`). A bulk action with `params` (`{ title?, description?, submitLabel?, fields, defaultValues? }`, rendered by the form engine) or `check(row)` (a reason or `false` blocks the row) opens the run dialog (`ActionRunDialog` in both editions): ready and blocked rows with their reason, the parameters, then "Run on N rows". The handler receives `params`, `readyRows` and `readyIds`; an answer with `failedIds` or `results` lists refused rows with "Retry the refused rows", which runs again on those rows with the same parameters. Vue's `ActionRunDialog` sits on the shared `FormDialog` (reka focus trap, layer stack, Escape, focus returned to the row menu or the opener), as React's dialog does. Row actions accept `confirm: true | { title, description, confirmLabel, cancelLabel }` and `params`; `onClick(row, params)` receives the validated values, and an error stays in the dialog. In Vue, host `rowActions` alone now add the row menu column. Coverage: React `tests/action-run.test.tsx`, Vue `action-run.test.ts`.
+
 ## Bulk actions position
 
 `table.bulkActionsPosition: "bottom" | "top"` (serializable, default `"bottom"`) places the multi-selection action bar in both editions. The bar always floats over the page and never sits under the table: `"bottom"` fixes it to the bottom of the viewport (above a visible pagination), `"top"` fixes it to the top of the viewport and enters from the top; `table.bulkActionsTopOffset` (px, default 24) moves it below a fixed application header. React applies it through `getBulkActionsMenuPositionMode`, and `getBulkActionsMenuWrapperStyle`; Vue sets `data-position="top"` and an inline `top` on `.yayaw-bulk-menu-wrapper`. Coverage: React `bulk-actions-menu.test.ts` and `table-component.test.ts`, Vue `bulk-actions.test.ts`.
@@ -392,7 +407,7 @@ Bulk delete, copy, edit, export and select-all feedback follows the table locale
 
 ## Bulk editing
 
-When `onBulkEdit` is absent, `actions.bulkUpdate(ids, patch)` opens the catalogue bulk editor in both frameworks. A supplied callback keeps precedence. The editor captures the selected IDs, starts with values common to all targets, and applies only added fields. It uses each row's edit permission and conditional field rules. Reserved identity/timestamp fields and fields with `bulkEdit: false` are excluded. Rows resolving to different form types cannot share an editor.
+When `onBulkEdit` is absent, `actions.bulkUpdate(ids, patch)` opens the catalogue bulk editor in both frameworks (Vue `BulkEditor.vue`, React `CatalogueBulkEditor`); the record form (`CatalogueForm`) never edits a bulk draft, and in Vue a bulk draft closes an open record view first. A supplied callback keeps precedence. The editor captures the selected IDs, starts with values common to all targets, and applies only added fields. It uses each row's edit permission and conditional field rules. Reserved identity/timestamp fields and fields with `bulkEdit: false` are excluded. Rows resolving to different form types cannot share an editor.
 
 `context.bulkEdit` exposes `ids`, `rows`, and added `fields`. Field and collection validation still applies, while the full-row schema is omitted because untouched required fields need not exist in a patch. A form transform receives the patch containing those added fields.
 
@@ -471,9 +486,9 @@ React inline editing resolves the catalogue for each row and honors hidden/disab
 
 Vue inline editing honors the column/table `debounceMs`, validates against the catalogue, cancels unsaved timers on Escape/unmount, and keeps errors available for correction. `allowInlineEdit` now defaults to `true` in both editions; actual cell editing remains opt-in through table or column `inlineEdit.enabled`.
 
-In both editions an editable boolean cell toggles on the click that opens it and saves the new value, so one click checks or unchecks it. React then keeps its switch open until the autosave delay or dismissal; Vue saves at once, as its checkbox editor does. A click that edits a cell never reaches the row either: Vue stops it in the cell, as React's cell button does, because opening the editor replaces the clicked element before the row could recognise it, which opened the record under the editor. Covered by `tests/inline-edit-affordance.test.tsx` and the Vue `inline-edit` suite.
+In both editions an editable boolean cell flips and saves on one click (or Enter/Space on the focused cell), with no editor left open: neither edition opens a switch or a checkbox any more. A click that edits a cell never reaches the row either: Vue stops it in the cell, as React's cell button does, because opening the editor replaces the clicked element before the row could recognise it, which opened the record under the editor. Covered by `tests/inline-edit-affordance.test.tsx` and the Vue `inline-edit` suite.
 
-`displayVariant: "switch"` on a boolean column draws the cell as a switch in both editions (an empty value draws it off). A click on the cell flips and saves it as above; Vue edits it with a switch rather than its checkbox, so the cell never shows a checkbox while saving, and React keeps its switch editor. Covered by `tests/inline-edit-affordance.test.tsx` and the Vue `inline-edit` suite.
+`displayVariant: "switch"` on a boolean column draws the cell as a switch in both editions (an empty value draws it off). A click on the cell flips and saves it as above, with no editor in between. Covered by `tests/inline-edit-affordance.test.tsx` and the Vue `inline-edit` suite.
 
 Use **`showClearFilters: true` in either framework** to clear search, column filters, advanced filters, and pagination while preserving sorting, grouping, column visibility/order/pinning, page size, display mode, and the selected view. The historical `showResetFilters` option remains a supported alias and invokes this same behavior in both editions. The separate **Reset view** command lives in the view menu in both editions and restores the saved snapshot, or the initial application configuration for a temporary view. Its icon sits in the View settings header by default; `viewResetPlacement: "toolbar"` moves it beside the View settings button as an outline icon button, like the other toolbar icons, in both editions (phones keep it in the settings sheet). Covered by `tests/filter-menu-ui.test.tsx` and the Vue `filter-reset` suite.
 
@@ -613,11 +628,14 @@ The parity contract covers user-visible behavior and serializable catalogue/acti
 | Catalogue forms | Generated fields, conditions, async values/options, nested collections, validation, transforms, patch mode | Shared `form-scenarios.json`; both form-contract suites and mounted form suites |
 | Table picker | Local/server query, controlled single/multiple selection, typed IDs, isolated URL state | React `table-picker-parity.test.tsx` and picker unit tests; Vue form-component tests |
 | Bulk actions | Permissions, catalogue editing, frozen targets, partial failure retry, callback precedence | Shared bulk fixtures; React form/bulk suites; Vue bulk suites |
-| Inline editing | Catalogue validation, debounce, cancellation, permissions, optimistic rollback | React inline-form suites; Vue inline-edit suites |
+| Inline editing | Catalogue validation, debounce, cancellation, permissions, optimistic rollback; anchored panel, spreadsheet keyboard, errors in the panel, undo, paste and fill previews | React inline-form suites, `inline-edit-redesign.test.tsx`; Vue inline-edit suites, `inline-edit-redesign.test.ts`; shared `tests/inline-edit-suite.ts`; Playwright `e2e/inline-edit-popover.spec.ts` |
 | Export and refresh | All matching pages, current query/order, partial-result protection, mutation refresh/clamping | Shared paginated fixtures; both action suites |
 | Export screen and CSV | `enableExport`, `accessorFn` values, "Choose columns", view file name, French labels, yes/no, safe CSV, `exportCsvSeparator` | `tests/export-model-suite.ts`; React `tests/export-screen.test.tsx`, Vue `export-screen.test.ts`; `e2e/view-tabs.spec.ts` |
 | Accessibility and i18n | Translated controls, menu/dialog focus, row activation, column/Kanban keyboard alternatives | Vue keyboard suites; React mounted interaction suites |
 | URL state | Compatible query keys when enabled; a link's page kept on arrival and on back/forward; a new search, filter or sort on the first page, a repeated one on its page; a page past the last one moved to the last; back/forward sets only what changed, so the same query loads nothing again; isolated in-memory state when disabled | React `url-sync-parity.test.tsx` and `url-page-parity.test.tsx`; Vue `use-table-state.test.ts`, `yayaw-data-table.test.ts`, `table-actions-parity.test.ts` and state/catalogue-control suites; `queries` fixtures of `parity.json` in both contract suites; Playwright `e2e/views.spec.ts` and `e2e/filetree.spec.ts` |
+| Layers | `--z-*` levels, surface depth (`surface + 10 × depth`), popovers portalled into their surface, Escape and outside click close one layer at a time with focus return | Shared `tests/layers-suite.ts`; React `layers.test.ts`; Vue `layers.test.ts`, `inline-options-layer.test.ts`, `tag-items.test.ts`; Playwright `e2e/layers.spec.ts` (`?example=layers`) |
+| Value formats and field kit | `defineValueFormat` contract, cascade library < table < column < row, per-usage overrides, tolerant locale parsing, export/import round trip; one editor spec per type for forms and inline cells (formatted number input, one date input for date and date-time, week start per language), EN/FR labels | Shared `tests/value-format-contract-suite.ts`; React `value-format-contract.test.ts`, `data-type-editors.test.tsx`, `relative-dates-ui.test.tsx`; Vue `value-format-contract.test.ts`, `inline-edit.test.ts`, `relative-dates-ui.test.ts`; Playwright `e2e/layers.spec.ts`, `e2e/value-formats.spec.ts` |
+| Field types | `money`, `range`, `priceOrPercent`, `measure`, `time`, `dateRange`, `zonedDateTime` (skipped and repeated times), `timeZone`, `color`, `file`, `image` (form), `richText` (sanitized HTML or Markdown), `templateText`, `pastedList`, `keyValue`, ordered and primary `choices`, rich options (flag, avatar, color, icon, detail), link inference: one declaration (`typeOptions`) for text, checks, export, import and filters; the same kit editor in forms, inline cell panels and bulk editing, EN/FR labels | Shared `tests/field-types-suite.ts`; React `field-types.test.ts`, `field-type-editors.test.tsx`; Vue `field-types.test.ts`, `field-kit/types/field-type-editors.test.ts`; Playwright `e2e/field-types.spec.ts` (`?example=field-types`) |
 | Distribution | TanStack Table 9.2.4 with matched explicit features, generated React and Vue registries, and the repository Vue example | Adapter compatibility tests, type checks, full tests, Vue builds, registry sync/pages build |
 
 ## Verification and distribution
@@ -663,6 +681,28 @@ Actions follow the table density like row actions: their height is the density's
 They render wherever the cell renders: the grid, List, Kanban and Gallery cards, and the display value of an inline-editable cell (hidden while it edits). Icons are framework values (a React node, a Vue component), the only difference between the two declarations.
 
 Verification: `utils/cell-actions.test.ts` covers the shared resolution; `tests/cell-actions.test.tsx` and the Vue `components/table/cell-actions.test.ts` render the same column and assert the same markup, labels, link attributes and click isolation. The shared Products example puts a hover link and the copy action on its Name column; both demos render the same sizes at 2XS and M, and React was also checked at S and in the List view.
+## Inline editing in an anchored panel
+
+Both editions edit a cell in a panel anchored over it (`inlineEdit.surface: "popover"`, the default; `"cell"` keeps the former editor inside the cell). The panel is at least `INLINE_PANEL_MIN_WIDTH` (280 px) wide, 420 px for long text, JSON and custom editors, flips above the cell near the bottom of the viewport and sits on the layer stack (`--z-popover`, inside the surface around the table), so the row keeps its width and height. The cell's display stays in place underneath (`aria-expanded`, `aria-haspopup="dialog"`). The panel (`role="dialog"`, `data-inline-panel`, named "Edit {label}") holds the same editors as before (field kit, searchable lists, chips), the error of the last refused value (`role="alert"`, linked with `aria-invalid` and `aria-describedby`) and a reminder of the keys. Booleans flip in one click and places and tags keep their own floating editors (`inlineEditorUsesPanel`). React stops the panel's events from bubbling through the portal to the row; both editions treat a list the panel controls (`aria-controls`) as part of it (`inlinePanelOwns`), so picking an option does not close the panel first.
+
+Spreadsheet keyboard (shared `inlineCellKeyAction` and `inlineEditorKeyAction`): arrows move between editable cells (`adjacentInlineCell`); Enter or F2 open the editor; a printable key opens a typed editor with that key and Backspace/Delete open it empty; Enter saves (Ctrl/⌘+Enter in multi-line text and JSON); Tab and Shift+Tab save and move to the next or previous editable cell; Escape cancels. Focus goes back to the cell each time.
+
+Errors: a precise, translated message (`inline.invalid_json`, `inline.invalid_url`, `inline.unknown_option`, the field kit's parse messages, the column's `inlineEdit.validate(value, row)`) blocks Enter and keeps the input. A catalogue field that a rule hides or locks while its editor is open is refused with `inline.not_editable` ("This field cannot be edited inline." / « Ce champ ne peut pas être modifié dans le tableau. »): React's `validateInlineFormValue`, Vue's inline save, paste and fill. A refusal from the host's `update` (`success: false` with `fieldErrors[field]` or `error`, such as a 422) shows in the same place: React calls the provider's `update` directly when there is one, Vue already did.
+
+"Editable is visible": the outline and the icon show on hover and focus only on editable cells (`inlineEdit.hint: "always"` draws the outline at rest); in a table that edits in place, the header of each read-only column shows a lock (`data-inline-locked`, "Read-only" / « Lecture seule »). `inlineEdit.canEdit(row)` refuses a cell per row, on top of `canEditRow`.
+
+After a save the cell lights up (`data-inline-saved`) and a toast says "{label} updated" / « {label} modifié » with Undo; Ctrl/⌘+Z outside a field undoes the last change of the last 10 s (`createInlineUndoStack`). A save slower than 600 ms shows "Sending…" / « Envoi… » in the cell (`data-inline-slow`). `inlineEdit.saveMode: "confirm"` waits for Enter instead of the `debounceMs` autosave.
+
+Paste and fill (`inlineEdit.paste`, `inlineEdit.fill`, default on): pasting a spreadsheet column on a focused cell (`parseClipboardColumn`), dragging the fill handle, or Shift+↓/↑ then Ctrl/⌘+D, plan the change with each target cell's own reader and validation (`planInlinePaste`, `planInlineFill`) and preview it: "N values will change", refused and ignored counts, before and after. Apply saves the changed cells through their own update and offers one Undo for the batch.
+
+Other column options: `inlineEdit.component` (React `ComponentType<InlineCustomEditorProps>`: `value`, `row`, `label`, `error`, `errorId`, `onChange`, `onCommit(value?)`, `onCancel`; Vue a component with `modelValue`, `row`, `label`, `error`, `errorId` emitting `update:modelValue`, `commit` and `cancel`) edits a custom type in the panel; `inlineEdit.onCreateOption(label, { row, signal })` offers "Create "{label}"" in a select or multi-select cell when the column has no remote search (a stand-in for a field-level creation hook); `inlineEdit.primary` puts a star on the chips of a multi-select and moves the chosen one first (the first item of a list is its main one, `withPrimaryFirst`). `surface`, `hint`, `saveMode`, `paste`, `fill` are also table options (`table.inlineEdit`, plus `undo`); the column wins (`resolveInlineEditBehavior`).
+
+Outside a table, `InlineEditField` (React and Vue) renders the same cell editor for one field of a record (a record sheet, a card) and saves through `onSave(value, row)` (resolve `false` or `{ success: false, error }` to keep the editor open with the message).
+
+Labels are in the shared `inline.*` keys (EN and FR), overridable by the host's translations. Verification: shared `tests/inline-edit-suite.ts` (React `tests/inline-edit-contract.test.ts`, Vue `src/inline-edit-contract.test.ts`); React `tests/inline-edit-redesign.test.tsx`; Vue `components/table/inline-edit-redesign.test.ts`; Playwright `e2e/inline-edit-popover.spec.ts` on `?example=data-types` in both editions.
+
+Known gaps: the display of a list does not mark its main item beyond putting it first; while a list is open, Base UI (React) and Reka (Vue) hide the rest of the page, the chips included, from assistive technologies, so the star and remove buttons are reached by pointer, Backspace removes the last chip; Vue's portalled option list is hidden from the accessibility tree by Reka's combobox, as before this change.
+
 ## Editable cell affordance
 
 Number columns are end-aligned in both editions: the header, every cell (custom `cellRenderer` output included) and the footer calculation. Vue marks those header and body cells with `data-align="end"`.
@@ -4188,3 +4228,64 @@ mapped column. Both view and selection row loaders use the shared file export
 formatter for displayed values. Pull and two-way sync keep native values.
 Shared connector and destination suites cover both behaviors, and
 `e2e/connectors.spec.ts` covers the saved format selection in both editions.
+
+## Record form experience
+
+React and Vue draw record forms (the table's create and edit forms and the
+standalone `RecordForm`) from the shared `utils/form-experience.ts` and
+`utils/form-experience.css`: sections from `field.section` or a column's
+`group`, a 6-column grid, anchors or tabs (`sectionNav`), required markers
+and rule hints, an error summary that focuses fields, changed fields with
+Revert, a status line with the Ctrl/⌘+Enter shortcut, a discard confirmation,
+session drafts, "Create another", steps, automatic or immediate saving, locked
+uncertain saves and separate saves. Fields share the choice control rule
+(`control`, a list up to 7 options, a search above, segmented on request),
+date shortcuts, follow-ups, computed and read-only values (shown, not sent),
+prefill after a choice, linked records and inline collection tables (totals,
+uniqueness, a primary item, templates). `field.create` proposes similar
+records, checks `canCreate`, creates inline or in a stacked form and offers
+undo (a toast in React, an inline button in Vue).
+
+APIs: React `RecordForm` (`onSubmit`, `onSavePatch`, `queryClient`),
+`useFormSession`, `useFieldCreate`; Vue `RecordForm` (`submit`, `savePatch`),
+`useFormSession`, `useFieldCreate`, `useStackedCreate`, `useFormUx`,
+`createPanelKey`, `formUxLocaleKey`. Steps name sections by id or by the
+title their fields declare.
+
+Shared `tests/form-experience-suite.ts` (runners `tests/form-experience.test.ts`
+and Vue `src/form-experience.test.ts`); React
+`tests/record-form-experience.test.tsx` and Vue
+`components/forms/record-form.test.ts` run the same scenarios;
+`e2e/forms-experience.spec.ts` drives `?example=record-form` in both editions
+(`&steps=1`, `&mode=edit`, `&create=denied`, `&lang=fr`).
+
+## Field types
+
+Each field type is declared once in `utils/field-types/registry.ts`
+(copied into the Vue package by `contracts:sync`): its text in the reader's
+language, its checks, its raw export and import (`12.5 EUR`, `10..20`,
+`15%`, `12 kg`, `2027-03-01/2027-03-10`,
+`2026-03-29T03:30:00+02:00[Europe/Paris]`, JSON for files and free keys)
+and the value its filter reads. Columns and form fields take
+`typeOptions` (currency fixed, per row or picked; unit per row; bounds;
+accepted files and size; the host's `upload`, `library` and `infer`
+hooks; template variables; list checks). React renders the kit's editors
+with `FieldTypeEditor`, `FieldTypeField` and `FieldTypeInlineCell`; Vue
+with `FieldTypeEditor.vue` and `FieldTypeInlinePanel.vue`, registered in
+`DynamicField.vue` and `CellRenderer.vue`. Cells show `FieldTypeValue`
+in both editions. Images keep their cell, link editor and import; their
+form uses the kit's image editor. A field-type cell opens its panel as
+the other inline editors do: the cell is the trigger (`data-inline-cell`,
+`data-inline-trigger`, `aria-haspopup="dialog"`), a click, Enter, F2 or a
+printable key opens the panel with the value as it is (a key never seeds a
+field-type value), the arrows move between editable cells, and the pencil
+(`data-inline-icon="pencil"`) only hints it on hover and focus; React no
+longer draws a separate edit button. A cell panel saves with Enter
+(⌘/Ctrl + Enter in multi-line editors), Done or a click outside, and stays
+open while a part holds text that does not read as a value. A refused value
+keeps the danger border on its focused input in both editions (Vue's shared
+`aria-invalid` rule on `.yayaw-input`, `.yayaw-select` and
+`.yayaw-textarea`, theme tokens only). Coverage: React
+`field-type-editors.test.tsx`, Vue `field-type-editors.test.ts` (click,
+F2 and typing) and `e2e/field-types.spec.ts` (keyboard path, error colour).
+

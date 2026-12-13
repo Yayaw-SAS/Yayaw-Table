@@ -1,10 +1,18 @@
 /** Framework-independent adapters. Also copied into the standalone Vue registry. */
+
 import {
   calendarDay,
   isRelativeDateToken,
   type RelativeDateContext,
   resolveRelativeDateRule,
 } from "./date-filter-days";
+import {
+  type FieldTypeOptions,
+  fieldTypeText,
+  filterScalar,
+  isFieldType,
+  validateFieldType,
+} from "./field-types/registry";
 import {
   formatLocation,
   locationValueError,
@@ -54,7 +62,7 @@ export const TABLE_DATA_TYPES = {
   custom: { form: null, inline: null, filter: "text" },
   date: { form: "date", inline: "date", filter: "date" },
   dynamicType: { form: null, inline: null, filter: "text" },
-  image: { form: "url", inline: "url", filter: "text" },
+  image: { form: "image", inline: "url", filter: "text" },
   json: { form: "json", inline: "json", filter: "text" },
   location: { form: "location", inline: "location", filter: "location" },
   multiSelect: {
@@ -68,6 +76,33 @@ export const TABLE_DATA_TYPES = {
   tag: { form: "select", inline: "select", filter: "select" },
   text: { form: "text", inline: "text", filter: "text" },
   url: { form: "url", inline: "url", filter: "text" },
+  // Field types (utils/field-types): one kit editor on every surface.
+  money: { form: "money", inline: "money", filter: "number" },
+  range: { form: "range", inline: "range", filter: "number" },
+  priceOrPercent: {
+    form: "priceOrPercent",
+    inline: "priceOrPercent",
+    filter: "number",
+  },
+  measure: { form: "measure", inline: "measure", filter: "number" },
+  time: { form: "time", inline: "time", filter: "text" },
+  dateRange: { form: "dateRange", inline: "dateRange", filter: "date" },
+  zonedDateTime: {
+    form: "zonedDateTime",
+    inline: "zonedDateTime",
+    filter: "date",
+  },
+  timeZone: { form: "timeZone", inline: "timeZone", filter: "text" },
+  color: { form: "color", inline: "color", filter: "text" },
+  file: { form: "file", inline: "file", filter: "text" },
+  richText: { form: "richText", inline: "richText", filter: "text" },
+  templateText: {
+    form: "templateText",
+    inline: "templateText",
+    filter: "text",
+  },
+  pastedList: { form: "pastedList", inline: "pastedList", filter: "text" },
+  keyValue: { form: "keyValue", inline: "keyValue", filter: "text" },
 } as const;
 
 export type TableDataType = keyof typeof TABLE_DATA_TYPES;
@@ -200,6 +235,46 @@ export interface DataTypeColumn {
   options?: unknown;
   withTime?: boolean;
   timeZone?: string;
+  numberFormat?: unknown;
+  dateFormat?: string;
+  dateDisplayPreset?: string;
+  valueFormat?: unknown;
+  /** Options of a field type (money, files, rich text…). */
+  typeOptions?: FieldTypeOptions;
+}
+
+/**
+ * The column's time and format options a generated field keeps: typed
+ * numbers and dates read in the table's language, with the column's unit
+ * and zone (field kit).
+ */
+function dataTypeFieldFormat(
+  column: DataTypeColumn,
+  type: string
+): Record<string, unknown> {
+  const format: Record<string, unknown> = {};
+  if (type === "date" && column.withTime) {
+    format.withTime = true;
+    if (column.timeZone) {
+      format.timeZone = column.timeZone;
+    }
+  }
+  if (type === "number" && column.numberFormat !== undefined) {
+    format.numberFormat = column.numberFormat;
+  }
+  if (type === "date" && column.dateFormat) {
+    format.dateFormat = column.dateFormat;
+  }
+  if (type === "date" && column.dateDisplayPreset) {
+    format.dateDisplayPreset = column.dateDisplayPreset;
+  }
+  if (column.valueFormat !== undefined) {
+    format.valueFormat = column.valueFormat;
+  }
+  if (column.typeOptions !== undefined) {
+    format.typeOptions = column.typeOptions;
+  }
+  return format;
 }
 
 /** Custom and computed values require a catalogue field describing how to edit them. */
@@ -239,12 +314,7 @@ export function generateDataTypeFields(
         ...(type === "select" || type === "multiSelect"
           ? { options: column.options ?? [] }
           : {}),
-        ...(type === "date" && column.withTime
-          ? {
-              withTime: true,
-              ...(column.timeZone ? { timeZone: column.timeZone } : {}),
-            }
-          : {}),
+        ...dataTypeFieldFormat(column, type),
       },
     ];
   });
@@ -813,11 +883,13 @@ export const hasFilterToken = (rule: unknown): boolean => {
  * and locale without one).
  */
 export function matchesContractFilter(
-  actual: unknown,
+  actualValue: unknown,
   input: ContractRecord,
   context: FilterTokenContext = {}
 ): boolean {
   const filter = resolveFilterRuleTokens(input, context);
+  // Field type objects (an amount, a date range) filter by their scalar.
+  const actual = filterScalar(actualValue, filter.type);
   const values = Array.isArray(filter.values) ? filter.values : [filter.values];
   const items = Array.isArray(actual) ? actual : [actual];
   const empty =
@@ -996,6 +1068,7 @@ export function dataTypeOptionLabel(value: unknown, options?: unknown): string {
 export interface FieldTextColumn extends ColumnValueFormat {
   options?: unknown;
   typeKey?: string;
+  typeOptions?: FieldTypeOptions;
 }
 
 const matchingOption = (value: unknown, options: unknown) =>
@@ -1016,6 +1089,12 @@ export function fieldText(
   locale?: string,
   row?: ContractRecord
 ): string {
+  const kitType = column
+    ? resolveDataType(column.type, row, column.typeKey)
+    : undefined;
+  if (isFieldType(kitType)) {
+    return fieldTypeText(kitType, value, column?.typeOptions, { locale, row });
+  }
   if (Array.isArray(value)) {
     return value
       .map((item) => fieldText(item, column, locale, row))
@@ -1181,6 +1260,12 @@ export function dataTypeValueError(
   if (value == null || value === "") {
     return;
   }
+  return isFieldType(type)
+    ? validateFieldType(type, value)
+    : builtInValueError(type, value);
+}
+
+function builtInValueError(type: string, value: unknown): string | undefined {
   if (type === "location") {
     return locationValueError(value);
   }

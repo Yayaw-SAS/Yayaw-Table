@@ -2,11 +2,7 @@
 
 import { CalendarDays, ChevronDown, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { type FilterMenu, useFilterMenu } from "../../hooks/use-filter-menu";
 import { useTableConfig } from "../../hooks/use-table-config";
@@ -26,6 +22,7 @@ import {
   filterRuleSummary,
 } from "../../utils/filter-menu";
 import { tableFilterContext } from "../../utils/table-contracts";
+import { PopoverContent } from "../layers/layered-content";
 import { DateValueEditor } from "./menu/date-value-editor";
 import { FILTER_POPOVER } from "./menu/filter-chip";
 

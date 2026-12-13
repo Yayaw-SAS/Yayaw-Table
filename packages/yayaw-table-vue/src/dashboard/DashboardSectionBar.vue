@@ -6,6 +6,9 @@ import {
 import type { DashboardSectionMove } from "./dashboard-editor-model";
 import type { DashboardSection } from "./dashboard-schema";
 import type { DashboardLabel } from "./dashboard-types";
+import { useLayerTarget } from "../composables/use-layer";
+
+const layerTarget = useLayerTarget();
 
 /** A section in edit mode: its title and its menu (move, add a widget, remove). */
 const props = defineProps<{
@@ -53,7 +56,7 @@ const emit = defineEmits<{
           <MoreHorizontal :size="16" aria-hidden="true" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuPortal>
+      <DropdownMenuPortal :to="layerTarget">
         <DropdownMenuContent class="yayaw-row-actions-menu yayaw-dashboard-menu" align="end" :side-offset="4" :collision-padding="8">
           <DropdownMenuItem as-child :disabled="!props.canMove('up')" @select="emit('move', 'up')">
             <button type="button" class="yayaw-row-action-item" :disabled="!props.canMove('up')">

@@ -10,6 +10,10 @@ import type { DataTableTranslations } from "../../types/translations";
 import type { TableView } from "../../types/view-types";
 import type { ConditionField, FormRule } from "../../utils/form-conditions";
 import type {
+  FormExperienceOptions,
+  FormFieldExperience,
+} from "../../utils/form-experience";
+import type {
   FormLayoutAction,
   FormLayoutBlock,
   FormLayoutRuntime,
@@ -94,6 +98,10 @@ export interface FormSectionDefinition<
   id: string;
   title?: string;
   titleKey?: string;
+  /** The section can be folded; its title becomes a button. */
+  collapsible?: boolean;
+  /** `"auto"`: open when it holds a required field or an error, or comes first. */
+  defaultOpen?: boolean | "auto";
 }
 
 /**
@@ -116,11 +124,18 @@ export type AnyFieldDefinition<TFieldValues extends FieldValues = FieldValues> =
   | TextareaFieldDefinition<TFieldValues>
   | TextFieldDefinition<TFieldValues>
   | UrlFieldDefinition<TFieldValues>
-  | ValueTypeFieldDefinition<TFieldValues>;
+  | ValueTypeFieldDefinition<TFieldValues>
+  | FieldTypeFieldDefinition<TFieldValues>;
 
 export interface FormSelectOption {
   /** URL of a monochrome icon that follows the option label color. */
   iconUrl?: string;
+  /** Country or region code (ISO 3166-1 alpha-2) shown as a flag. */
+  flag?: string;
+  /** Picture of the option (a person's photo); initials otherwise. */
+  avatar?: string;
+  /** A second, quieter line under the label. */
+  description?: string;
   label: string;
   value: boolean | number | string;
   disabled?: boolean;
@@ -137,12 +152,25 @@ export type FormOptions =
  */
 export interface BaseFieldDefinition<
   TFieldValues extends FieldValues = FieldValues,
-> {
+> extends FormFieldExperience<FormConfigContext, AnyFieldDefinition> {
   description?: string;
   descriptionKey?: string;
   disabled?: boolean | ((context: FormConfigContext) => boolean);
   hidden?: boolean | ((context: FormConfigContext) => boolean);
   bulkEdit?: boolean;
+  /**
+   * Bulk editing: `false` keeps the field out; `{ ops }` lists the operations
+   * offered (see `utils/bulk-operations.ts`), `{ irreversible: true }` always
+   * confirms.
+   */
+  bulk?: import("../../utils/bulk-operations").BulkFieldSetting;
+  /**
+   * `true`: values unique per row (codes, e-mails…) are never bulk edited.
+   * On a collection, the item fields that must not repeat.
+   */
+  unique?: boolean | string[];
+  /** Shown but never edited, bulk included. */
+  readOnly?: boolean;
   defaultValue?: unknown;
   schema?: z.ZodType;
   options?: FormOptions;
@@ -175,6 +203,8 @@ export interface BaseFieldDefinition<
   dependsOn?: { field: string; transform: (value: unknown) => unknown };
   label: string;
   labelKey?: string;
+  /** Options of a field type (money, ranges, files, rich text…) or of the `choices` editor. */
+  typeOptions?: import("../../utils/field-types/registry").FieldTypeOptions;
   name: Path<TFieldValues>;
   placeholder?: string;
   placeholderKey?: string;
@@ -288,6 +318,11 @@ export interface DateFieldDefinition<
   withTime?: boolean;
   /** IANA zone the date and time are picked in; the runtime's without one. */
   timeZone?: string;
+  /** The column's date pattern: its day order drives typing. */
+  dateFormat?: string;
+  dateDisplayPreset?: import("../../utils/value-format").DateDisplayPreset;
+  /** The column's value format contract (field kit). */
+  valueFormat?: import("../../utils/value-format").ColumnFormatSpec;
 }
 
 /**
@@ -324,8 +359,12 @@ export type FieldType = AnyFieldDefinition["type"];
 /**
  * Form configuration
  */
-export interface FormConfig<TFieldValues extends FieldValues = FieldValues> {
-  defaultValues?: Partial<TFieldValues>;
+export interface FormConfig<TFieldValues extends FieldValues = FieldValues>
+  extends FormExperienceOptions {
+  /** Default values, or a function of the context (mode, row, table). */
+  defaultValues?:
+    | Partial<TFieldValues>
+    | ((context: FormConfigContext) => Partial<TFieldValues>);
   title?: string | ((mode: FormConfigMode, row?: FieldValues) => string);
   description?: string;
   /** Legacy per-form fallback. Prefer the table-wide presentation option. */
@@ -374,6 +413,10 @@ export interface NumberFieldDefinition<
   min?: number;
   step?: number;
   type: "number";
+  /** The column's number format: typed amounts read in the table's language. */
+  numberFormat?: import("../../utils/value-format").NumberFormatConfig;
+  /** The column's value format contract (field kit). */
+  valueFormat?: import("../../utils/value-format").ColumnFormatSpec;
 }
 
 /**
@@ -466,6 +509,13 @@ export interface TablePickerFieldConfig<
   syncUrl?: boolean;
   /** The nested table catalogue identifier. */
   tableType: string;
+  /**
+   * `linked` (default): the chosen records as chips with a Browse button
+   * opening the table in a stacked panel; `table`: the table inside the form.
+   */
+  display?: "linked" | "table";
+  /** The chip label of a row (its `name`, `title` or `label` by default). */
+  getLabel?: (row: TRow) => string;
   translations?: DataTableTranslations;
 }
 
@@ -525,4 +575,15 @@ export interface ValueTypeFieldDefinition<
   supportedTypes?: Array<"boolean" | "json" | "number" | "string">;
   type: "value-type";
   valueTypeField: Path<TFieldValues>;
+}
+
+/**
+ * A field type of the kit (money, range, priceOrPercent, measure, time,
+ * dateRange, zonedDateTime, timeZone, color, file, image, richText,
+ * templateText, pastedList, keyValue), configured with `typeOptions`.
+ */
+export interface FieldTypeFieldDefinition<
+  TFieldValues extends FieldValues = FieldValues,
+> extends BaseFieldDefinition<TFieldValues> {
+  type: import("../../utils/field-types/registry").FieldTypeId;
 }

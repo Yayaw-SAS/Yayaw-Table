@@ -8,12 +8,15 @@ import { useAtom } from "jotai";
 import { useCallback, useMemo } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
+import { translateWithFallback } from "../components/filters/i18n-utils";
 import {
   type CatalogueFormState,
   catalogueFormAtom,
   openUpdateForm,
 } from "../components/forms/atoms/catalogue-form-atoms";
+import { useOptionalTranslations } from "../providers/table-provider";
 import type { Row } from "../tanstack";
+import { type FieldLabelKey, fieldLabel } from "../utils/field-kit";
 
 /**
  * Configuration for bulk edit
@@ -74,6 +77,21 @@ export function useBulkEdit<TData extends Record<string, unknown>>({
 }: BulkEditConfig<TData>): BulkEditReturn<TData> {
   const [formState, setFormState] = useAtom(catalogueFormAtom);
   const queryClient = useQueryClient();
+  // Messages in the table's language (English outside a table provider).
+  const translations = useOptionalTranslations();
+  const label = useCallback(
+    (key: FieldLabelKey, params?: Record<string, number | string>) =>
+      fieldLabel(
+        key,
+        translations?.locale,
+        translations
+          ? (name, fallback) =>
+              translateWithFallback(translations.t, name, fallback)
+          : undefined,
+        params
+      ),
+    [translations]
+  );
 
   // Determine the form type for bulk edit
   const bulkFormType = formType || `${tableId}-bulk`;
@@ -165,14 +183,14 @@ export function useBulkEdit<TData extends Record<string, unknown>>({
         const ids = extractRowIds(selectedRows);
 
         if (ids.length === 0) {
-          toast.error("No valid IDs found for update");
+          toast.error(label("bulk.noIds"));
           return false;
         }
 
         const cleanData = cleanFormData(formData);
 
         if (Object.keys(cleanData).length === 0) {
-          toast.error("No changes to apply");
+          toast.error(label("bulk.noChanges"));
           return false;
         }
 
@@ -190,21 +208,24 @@ export function useBulkEdit<TData extends Record<string, unknown>>({
           }
 
           toast.success(
-            `Successfully updated ${ids.length} item${ids.length > 1 ? "s" : ""}`
+            ids.length === 1
+              ? label("bulk.updatedOne")
+              : label("bulk.updatedMany", { count: ids.length })
           );
           return true;
         }
 
-        toast.error("Failed to update items");
+        toast.error(label("bulk.updateFailed"));
         return false;
       } catch {
-        toast.error("Failed to update items");
+        toast.error(label("bulk.updateFailed"));
         return false;
       }
     },
     [
       extractRowIds,
       cleanFormData,
+      label,
       performUpdate,
       queryClient,
       tableId,
@@ -216,7 +237,7 @@ export function useBulkEdit<TData extends Record<string, unknown>>({
   const openBulkEdit = useCallback(
     (selectedRows: Row<TData>[]) => {
       if (selectedRows.length === 0) {
-        toast.error("No rows selected");
+        toast.error(label("bulk.noRows"));
         return;
       }
 
@@ -257,7 +278,14 @@ export function useBulkEdit<TData extends Record<string, unknown>>({
         newFormState as unknown as CatalogueFormState<Record<string, unknown>>
       );
     },
-    [bulkFormType, tableId, extractCommonValues, handleBulkUpdate, setFormState]
+    [
+      bulkFormType,
+      tableId,
+      extractCommonValues,
+      handleBulkUpdate,
+      label,
+      setFormState,
+    ]
   );
 
   // Close bulk edit form

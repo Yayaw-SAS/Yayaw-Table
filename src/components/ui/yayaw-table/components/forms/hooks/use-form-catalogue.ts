@@ -11,11 +11,22 @@ import {
   useTableConfig,
 } from "../../../providers/table-provider";
 
-import { formSubmissionValues, initialFormValues } from "../form-runtime";
+import {
+  formSubmissionValues,
+  initialFormValues,
+  validateForm,
+  withFormRules,
+} from "../form-runtime";
+import {
+  changedFieldNames,
+  normalizeFieldErrors,
+  splitSeparateSaves,
+} from "../../../utils/form-experience";
 import { generateFormConfig } from "../generated-form-config";
 import type {
   FieldValues,
   FormConfig,
+  FormConfigContext,
 } from "../types";
 import { createFormConfigContext } from "./form-config-context";
 import { useFormBuilder } from "./use-form-builder";
@@ -69,6 +80,53 @@ function areFieldValuesEqual(
     return JSON.stringify(left ?? {}) === JSON.stringify(right ?? {});
   } catch {
     return false;
+  }
+}
+
+type SaveResult = {
+  success?: boolean;
+  error?: string;
+  data?: unknown;
+  fieldErrors?: unknown;
+  uncertain?: boolean;
+} | null | undefined;
+
+/** A save that did not succeed throws: uncertain answers lock the form, field errors go to their fields. */
+function ensureSaved<TResult extends SaveResult>(
+  result: TResult,
+  fallback: string,
+  showFieldErrors: (fields: Record<string, string>) => void
+): NonNullable<TResult> {
+  if (result?.uncertain) {
+    throw Object.assign(new Error(result.error ?? ""), { uncertain: true });
+  }
+  if (!result?.success) {
+    if (result && "fieldErrors" in result) {
+      showFieldErrors(normalizeFieldErrors(result.fieldErrors));
+    }
+    throw new Error(result?.error ?? fallback);
+  }
+  return result as NonNullable<TResult>;
+}
+
+/** The saved record: the edited row with what the server sent back. */
+function savedRowOf(row: FieldValues | undefined, data: unknown): FieldValues {
+  return {
+    ...row,
+    ...(data && typeof data === "object" ? data : {}),
+  } as FieldValues;
+}
+
+/** Sub-objects saved apart (`field.saveSeparately`), one after the other. */
+async function saveSeparateEntries(
+  entries: { field: { saveSeparately?: unknown }; value: unknown }[],
+  context: FormConfigContext
+) {
+  for (const entry of entries) {
+    const save = entry.field.saveSeparately as
+      | ((value: unknown, context: FormConfigContext, signal: AbortSignal) => unknown)
+      | undefined;
+    await save?.(entry.value, context, new AbortController().signal);
   }
 }
 
@@ -192,22 +250,63 @@ export function useFormCatalogue<TFieldValues extends FieldValues>({
     if (mode === "update" && configuredId == null) {
       throw new Error(`ID not found for update operation on ${formType}`);
     }
-    const updatePayload = { ...payload };
+    // Sub-objects saved apart leave the record's payload and are saved by their own handler.
+    const changedNames = new Set(
+      changedFieldNames(
+        values as FieldValues,
+        baseline,
+        config.fields.map((field) => String(field.name))
+      )
+    );
+    const split = splitSeparateSaves(payload, config.fields, changedNames);
+    const updatePayload = { ...split.main };
     updatePayload.id = undefined;
     const result =
       mode === "update"
-        ? await actions.update?.(String(configuredId), updatePayload, { row: { ...row } })
-        : await actions.create?.(payload);
-    if (!result?.success) {
-      if (result && "fieldErrors" in result) {
-        builderRef.current?.setErrorMap({
-          onServer: { fields: result.fieldErrors },
-        } as never);
-      }
-      throw new Error(result?.error ?? `Failed to ${mode} ${formType}`);
-    }
-    return result.data;
+        ? await actions.update?.(String(configuredId), updatePayload, {
+            row: { ...row },
+          })
+        : await actions.create?.(split.main);
+    const saved = ensureSaved(result, `Failed to ${mode} ${formType}`, (fields) =>
+      builderRef.current?.setErrorMap({ onServer: { fields } } as never)
+    );
+    await saveSeparateEntries(split.separate, {
+      ...formConfigContext,
+      row: savedRowOf(row, saved.data),
+    });
+    return saved.data;
   };
+  /** Automatic and immediate saving: send changed fields of an edit form. */
+  const savePatch = async (patch: Record<string, unknown>) => {
+    const row = initialData as FieldValues | undefined;
+    const configuredId = row?.id ?? row?._id;
+    if (configuredId == null) {
+      return { success: false, error: "ID not found" };
+    }
+    const split = splitSeparateSaves(
+      patch,
+      config.fields,
+      new Set(Object.keys(patch))
+    );
+    await saveSeparateEntries(split.separate, { ...formConfigContext, row });
+    if (!Object.keys(split.main).length) {
+      return { success: true };
+    }
+    return await actions.update?.(String(configuredId), split.main, {
+      row: { ...row },
+    });
+  };
+  const validateValues = async (values: FieldValues) =>
+    (
+      await validateForm(
+        config as FormConfig,
+        values,
+        withFormRules(config as FormConfig, {
+          ...formConfigContext,
+          values,
+        })
+      )
+    ).errors;
   const builder = useFormBuilder<TFieldValues>({
     config,
     context: formConfigContext,
@@ -231,6 +330,8 @@ export function useFormCatalogue<TFieldValues extends FieldValues>({
     ...builder,
     config,
     handleSubmit,
+    savePatch,
+    validateValues,
     loadingInitial,
     loadError,
     retryInitial: () => setRetry((value) => value + 1),

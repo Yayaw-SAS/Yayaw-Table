@@ -5,7 +5,6 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/src/components/ui/button";
 import {
   Popover,
-  PopoverContent,
   PopoverTrigger,
 } from "@/src/components/ui/popover";
 import { type FilterMenu, useFilterMenu } from "../../hooks/use-filter-menu";
@@ -28,6 +27,9 @@ import {
 import { tableFilterContext } from "../../utils/table-contracts";
 import { FILTER_POPOVER } from "./menu/filter-chip";
 import { DateValueEditor } from "./menu/date-value-editor";
+import {
+  PopoverContent,
+} from "../layers/layered-content";
 
 const OPERATORS = [
   "equals",

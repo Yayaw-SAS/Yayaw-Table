@@ -8,13 +8,14 @@ import {
   resolveDataType,
 } from "../../utils/table-contracts";
 import { rowNumberFormat } from "../../utils/value-format";
+import { fieldKitEditor } from "../../utils/field-types/registry";
+import { FieldTypeValue } from "../field-kit/types/field-type-value";
 import { resolveTagActions } from "../../utils/tag-items";
 import { BooleanCell } from "./boolean-cell";
 import { CodeCell } from "./code-cell";
 import { DateCell } from "./date-cell";
 import {
   Tooltip,
-  TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "@/src/components/ui/tooltip";
@@ -31,6 +32,9 @@ import { NumberCell } from "./number-cell";
 import { StringCell } from "./string-cell";
 import { TagCell } from "./tag-cell";
 import { UrlCell } from "./url-cell";
+import {
+  TooltipContent,
+} from "../layers/layered-content";
 
 /** Table cells and cards receive the same column declaration, including dynamic row types. */
 export function DataTypeCell({
@@ -75,6 +79,23 @@ export function DataTypeCell({
   }
   if (value == null) {
     return <span className="text-muted-foreground">—</span>;
+  }
+  // Field types (money, ranges, files…) and rich choices show as the kit reads them.
+  const kitEditor = fieldKitEditor({
+    type,
+    typeOptions: column.typeOptions,
+    options: column.options,
+  });
+  if (kitEditor && kitEditor !== "image" && kitEditor !== "inferUrl") {
+    return (
+      <FieldTypeValue
+        choices={Array.isArray(column.options) ? column.options : undefined}
+        editor={kitEditor}
+        options={column.typeOptions}
+        row={row}
+        value={value}
+      />
+    );
   }
   switch (type) {
     case "boolean":

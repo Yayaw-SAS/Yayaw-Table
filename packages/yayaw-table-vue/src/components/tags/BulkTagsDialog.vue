@@ -22,6 +22,7 @@ import {
 import type { TableRecord } from "../../types";
 import FieldSelect from "../forms/FieldSelect.vue";
 import TagPicker from "./TagPicker.vue";
+import { provideLayerSurface } from "../../composables/use-layer";
 
 /**
  * Bulk "Add tags" and "Remove tags": pick tags (create them on the fly when
@@ -188,13 +189,16 @@ const apply = (): void => {
       context.status.value = { type: "error", message: errorText(cause) };
     });
 };
+// A nested surface: one step above the surface that opened it, with a host for its lists.
+const layerHost = ref<HTMLElement>();
+const layer = provideLayerSurface({ host: layerHost, open });
 </script>
 
 <template>
   <DialogRoot v-if="catalog && labels" :open="open" @update:open="!$event && emit('close')">
     <DialogPortal>
-      <DialogOverlay class="yayaw-tags-overlay" />
-      <DialogContent class="yayaw-tags-dialog" :data-bulk-tags="mode ?? undefined">
+      <DialogOverlay class="yayaw-tags-overlay" :style="layer.overlayStyle" />
+      <DialogContent class="yayaw-tags-dialog" :style="layer.surfaceStyle" :data-bulk-tags="mode ?? undefined">
         <header class="yayaw-tags-dialog-header">
           <DialogTitle as="h2">{{ title }}</DialogTitle>
           <DialogDescription>{{ labels.chooseTags }}</DialogDescription>
@@ -241,7 +245,8 @@ const apply = (): void => {
             {{ mode === "remove" ? labels.remove : labels.add }}
           </button>
         </div>
-      </DialogContent>
+      <div ref="layerHost" class="yayaw-layer-host" :data-yayaw-layer="layer.depth" />
+        </DialogContent>
     </DialogPortal>
   </DialogRoot>
 </template>

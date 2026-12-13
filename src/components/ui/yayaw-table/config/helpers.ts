@@ -5,6 +5,7 @@ import {
   resolveDisplayModes,
 } from "../utils/display-modes";
 import type { RecordPresentationConfig } from "../utils/record-presentation";
+import type { FieldCreateConfig } from "../utils/form-experience";
 import type { FieldChoiceOrder } from "../utils/table-contracts";
 import type { ActionAppearanceConfig } from "../utils/table-contracts";
 /**
@@ -22,8 +23,18 @@ import type {
   ToolbarActionsInput,
   ToolbarActionsPlacement,
 } from "../types/toolbar-types";
+import type {
+  InlineEditHint,
+  InlineEditSaveMode,
+  InlineEditSurface,
+} from "../utils/inline-edit";
 import { defaultTableConfig, defaultTranslations } from "./defaults";
 import type { TableFormConfig } from "./form-config";
+import {
+  applyTableFormats,
+  type ColumnValueFormat,
+  type TableFormatsConfig,
+} from "../utils/value-format";
 
 /**
  * Supported editor types for inline cell editing.
@@ -40,7 +51,9 @@ export type InlineEditEditor =
   | "select"
   | "text"
   | "textarea"
-  | "url";
+  | "url"
+  /** A field type's kit editor (money, dateRange, color, file…). */
+  | import("../utils/field-types/registry").FieldKitEditorId;
 
 /**
  * Option used by inline edit select editors.
@@ -88,6 +101,58 @@ export interface InlineEditColumnConfig {
    * Mark this column as read-only in inline mode.
    */
   readonly?: boolean;
+
+  /** Where the editor opens: an anchored panel (default) or in the cell. */
+  surface?: InlineEditSurface;
+  /** Outline of editable cells: on hover and focus (default) or always. */
+  hint?: InlineEditHint;
+  /** `"debounce"` saves after `debounceMs` while typing (default); `"confirm"` waits for Enter, Tab or leaving. */
+  saveMode?: InlineEditSaveMode;
+  /** Ctrl/⌘+V of a spreadsheet column fills the cells below, after a preview. Default true. */
+  paste?: boolean;
+  /** Fill handle and Shift+↓ then Ctrl/⌘+D copy the value down, after a preview. Default true. */
+  fill?: boolean;
+  /** Per-row (and per-field) permission, checked with the table's `canEditRow`. */
+  canEdit?: (row: Record<string, unknown>) => boolean;
+  /** The column's own editor, for custom types: shown in the panel like a built-in one. */
+  component?: ComponentType<InlineCustomEditorProps>;
+  /** Checks a value before it is saved; returns the message to show. */
+  validate?: (
+    value: unknown,
+    row: Record<string, unknown>
+  ) => string | undefined;
+  /**
+   * Creates an option from the text typed in a select or multi-select
+   * editor (the "Create “text”" entry). Resolve with the saved option.
+   */
+  onCreateOption?: (
+    label: string,
+    context: { row: Record<string, unknown>; signal: AbortSignal }
+  ) => InlineEditOption | Promise<InlineEditOption>;
+  /**
+   * Creation from the cell with the same config as a form field's `create`
+   * (`onCreate`, `canCreate`, `prefill`), the row as context. Used when
+   * `onCreateOption` is absent, with or without a server search.
+   */
+  create?: FieldCreateConfig<Record<string, unknown>>;
+  /** Multi-select: the first value is the main one; a star on each chip makes it first. */
+  primary?: boolean;
+}
+
+/** Props of a column's own inline editor (`inlineEdit.component`). */
+export interface InlineCustomEditorProps {
+  value: unknown;
+  row: Record<string, unknown>;
+  /** Column label, for the editor's accessible name. */
+  label: string;
+  /** Message of the last refused value, shown under the editor. */
+  error?: string;
+  /** Id of that message, for `aria-describedby`. */
+  errorId?: string;
+  onChange: (value: unknown) => void;
+  /** Saves and closes (Enter), with the final value when it is given. */
+  onCommit: (value?: unknown) => void;
+  onCancel: () => void;
 }
 
 /**
@@ -118,6 +183,19 @@ export interface TableInlineEditConfig {
    * Whether to show the debounce progress indicator.
    */
   showDelayIndicator?: boolean;
+
+  /** Where editors open: an anchored panel at least 280 px wide (default) or in the cell. */
+  surface?: InlineEditSurface;
+  /** Outline of editable cells: on hover and focus (default) or always. */
+  hint?: InlineEditHint;
+  /** `"debounce"` saves after `debounceMs` while typing (default); `"confirm"` waits for Enter, Tab or leaving. */
+  saveMode?: InlineEditSaveMode;
+  /** Ctrl/⌘+V of a spreadsheet column fills the cells below, after a preview. Default true. */
+  paste?: boolean;
+  /** Fill handle and Shift+↓ then Ctrl/⌘+D copy a value down, after a preview. Default true. */
+  fill?: boolean;
+  /** A toast "X updated · Undo" and Ctrl/⌘+Z after each change. Default true. */
+  undo?: boolean;
 }
 
 /**
@@ -277,10 +355,43 @@ export function withTableDatePreset<
   return filled;
 }
 
+const TABLE_FORMATS_CACHE = new WeakMap<
+  object,
+  WeakMap<TableFormatsConfig, unknown[]>
+>();
+
+/**
+ * Columns with the table's `formats` defaults applied (`applyTableFormats`).
+ * The same definitions and formats give the same array.
+ */
+export function withTableFormats<T extends ColumnValueFormat>(
+  definitions: T[],
+  formats: TableFormatsConfig | undefined
+): T[] {
+  if (!formats) {
+    return definitions;
+  }
+  const cached = TABLE_FORMATS_CACHE.get(definitions)?.get(formats);
+  if (cached) {
+    return cached as T[];
+  }
+  const applied = applyTableFormats(definitions, formats);
+  const byFormats = TABLE_FORMATS_CACHE.get(definitions) ?? new WeakMap();
+  byFormats.set(formats, applied);
+  TABLE_FORMATS_CACHE.set(definitions, byFormats);
+  return applied;
+}
+
 /**
  * Column definition for a data table
  */
 export interface ColumnDefinition {
+  /** Title of the form section generated forms put this column's field in. */
+  group?: string;
+  /** Bulk editing of the generated field: `false`, or `{ ops, irreversible }`. */
+  bulk?: import("../utils/bulk-operations").BulkFieldSetting;
+  /** Values unique per row are never bulk edited. */
+  unique?: boolean;
   /** Application filter control; writes the same state as saved views and reset. */
   /** Operators supported by this column's server contract; omitted offers every operator for its type. */
   filterOperators?: string[];
@@ -460,6 +571,20 @@ export interface ColumnDefinition {
   numberFormat?: import("../utils/value-format").NumberFormatConfig;
 
   /**
+   * The column's value format contract: a format id (`"money"`, `"date"`…,
+   * or one added with `defineValueFormat`) or its options, per-row options
+   * and per-usage overrides (display, edit, export, sync, filter).
+   */
+  valueFormat?: import("../utils/value-format").ColumnFormatSpec;
+
+  /**
+   * Options of a field type (`money`, `range`, `file`, `richText`…), or of
+   * the `choices` editor of a select (`ordered`, `primary`). Forms, inline
+   * cells, bulk editing, exports and imports read them.
+   */
+  typeOptions?: import("../utils/field-types/registry").FieldTypeOptions;
+
+  /**
    * Inline edit configuration for this column.
    */
   inlineEdit?: boolean | InlineEditColumnConfig;
@@ -559,6 +684,22 @@ export interface ColumnDefinition {
  * Configuration for the table behavior
  */
 /** Per-mode defaults (`list`, …) come from the display mode registry. */
+/** Table-wide bulk edit behavior (`table.bulkEdit`). */
+export interface TableBulkEditConfig {
+  /**
+   * Ask for a strong confirmation (a checkbox to tick) when more rows than
+   * this change at once. Clearing a value or an irreversible field always
+   * asks. Default 50.
+   */
+  confirmAbove?: number;
+  /** Offer "Undo" for 10 seconds after a bulk edit (default true). */
+  undo?: boolean | { durationMs?: number };
+  /** Show the preview step before applying (default true). */
+  preview?: boolean;
+  /** "Show row" in the result list; without it, the row is scrolled into view. */
+  onShowRow?: (id: string) => void;
+}
+
 export interface TableBehaviorConfig
   extends GenericModeTableConfigs,
     ActionAppearanceConfig<ComponentType<{ className?: string; size?: number }>> {
@@ -595,6 +736,9 @@ export interface TableBehaviorConfig
    * Allow bulk edit action
    */
   allowBulkEdit: boolean;
+
+  /** Bulk edit preview, confirmation threshold and undo. */
+  bulkEdit?: TableBulkEditConfig;
 
   /**
    * Allow bulk delete action
@@ -895,6 +1039,13 @@ export interface TableBehaviorConfig
   timeZone?: string;
 
   /**
+   * Table-level value formats: defaults (locale, currency, separators, date
+   * order, empty values…) over the library's, under each column's own, and
+   * formats registered for this table.
+   */
+  formats?: import("../utils/value-format").TableFormatsConfig;
+
+  /**
    * First day of the week for relative date filters (`"$thisWeek"`…):
    * 0 Sunday, 1 Monday … 6 Saturday. The table locale's first day when
    * omitted.
@@ -1107,6 +1258,12 @@ export function defineTableConfig(config: {
       showDelayIndicator:
         config.table?.inlineEdit?.showDelayIndicator ??
         defaultTableConfig.inlineEdit?.showDelayIndicator,
+      surface: config.table?.inlineEdit?.surface,
+      hint: config.table?.inlineEdit?.hint,
+      saveMode: config.table?.inlineEdit?.saveMode,
+      paste: config.table?.inlineEdit?.paste,
+      fill: config.table?.inlineEdit?.fill,
+      undo: config.table?.inlineEdit?.undo,
     },
     emptyState: {
       ...defaultTableConfig.emptyState,
@@ -1119,10 +1276,13 @@ export function defineTableConfig(config: {
 
   return {
     columns: {
-      definitions: withTableDatePreset(
-        config.columns.definitions,
-        tableDefaults.dateDisplayPreset,
-        tableDefaults.timeZone
+      definitions: withTableFormats(
+        withTableDatePreset(
+          config.columns.definitions,
+          tableDefaults.dateDisplayPreset,
+          tableDefaults.timeZone
+        ),
+        tableDefaults.formats
       ),
       mandatory: config.columns.mandatory,
       order: config.columns.order,

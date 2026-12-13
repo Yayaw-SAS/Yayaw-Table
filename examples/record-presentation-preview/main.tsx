@@ -5,10 +5,14 @@ import { createRoot } from "react-dom/client";
 import { Toaster } from "sonner";
 import { AssetsExample } from "../assets-react";
 import { DashboardExample } from "../dashboard-react";
+import { DataTypesExample } from "../data-types-react";
 import { DefaultSortExample } from "../default-sort-react";
 import { FeedExample } from "../feed-react";
+import { FieldTypesExample } from "../field-types-react";
 import { FormExample } from "../form-react";
+import { LayersExample } from "../layers-react";
 import { ProductsExample } from "../products-react";
+import { RecordFormExample } from "../record-form-react";
 import { RecordPresentationExample } from "../record-presentation-react";
 import { ScreenExample } from "../screen-react";
 import { ServerKanbanExample } from "../server-kanban-react";
@@ -53,6 +57,18 @@ const renderExample = () => {
   }
   if (example === "formats") {
     return <ValueFormatsExample />;
+  }
+  if (example === "layers") {
+    return <LayersExample />;
+  }
+  if (example === "record-form") {
+    return <RecordFormExample />;
+  }
+  if (example === "data-types") {
+    return <DataTypesExample />;
+  }
+  if (example === "field-types") {
+    return <FieldTypesExample />;
   }
   if (example === "formats-dashboard") {
     return <ValueFormatsDashboardExample />;

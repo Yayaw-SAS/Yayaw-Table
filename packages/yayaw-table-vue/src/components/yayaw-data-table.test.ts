@@ -985,8 +985,12 @@ describe("YayawDataTable", () => {
       );
     kind?.vm.$emit("update:modelValue", "number");
     await nextTick();
+    // A number is typed in the table's format (field kit), not a native
+    // number input.
     expect(
-      wrapper.get('[data-field-name="value"] input').attributes("type")
+      wrapper
+        .get('[data-field-name="value"] input')
+        .attributes("data-field-kind")
     ).toBe("number");
     expect(getFormConfig).toHaveBeenCalledWith(
       "test",

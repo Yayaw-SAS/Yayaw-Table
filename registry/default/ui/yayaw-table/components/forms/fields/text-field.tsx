@@ -5,18 +5,14 @@
 
 import { useId } from "react";
 
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-} from "@/components/ui/field";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useTranslations } from "../../../providers/table-provider";
 import type { FormFieldApi, TextFieldDefinition } from "../types";
+import { type FieldFrameProps, FieldHelp, fieldA11y } from "./field-a11y";
 
 interface TextFieldProps<TFieldValues extends Record<string, unknown>> {
-  field: TextFieldDefinition<TFieldValues>;
+  field: TextFieldDefinition<TFieldValues> & FieldFrameProps;
   fieldApi: FormFieldApi<string>;
 }
 
@@ -30,14 +26,21 @@ export function TextField<TFieldValues extends Record<string, unknown>>({
   const errorMessages = Array.isArray(errors)
     ? errors.map((e) => (typeof e === "string" ? e : String(e)))
     : [];
+  const invalid = errorMessages.length > 0;
+  const a11y = fieldA11y(field, controlId, invalid);
 
   return (
-    <Field data-invalid={!fieldApi.state.meta.isValid}>
+    <Field data-invalid={invalid}>
       <FieldLabel htmlFor={controlId}>
         {field.labelKey ? t(field.labelKey) : field.label}
       </FieldLabel>
+      <FieldHelp id={a11y.descriptionId}>
+        {field.descriptionKey ? t(field.descriptionKey) : field.description}
+      </FieldHelp>
       <Input
-        aria-invalid={!fieldApi.state.meta.isValid}
+        {...a11y.control}
+        {...a11y.input}
+        aria-invalid={invalid}
         disabled={field.disabled === true}
         id={controlId}
         name={fieldApi.name}
@@ -49,12 +52,10 @@ export function TextField<TFieldValues extends Record<string, unknown>>({
         type={field.inputType ?? "text"}
         value={fieldApi.state.value ?? ""}
       />
-      {field.description != null && (
-        <FieldDescription>
-          {field.descriptionKey ? t(field.descriptionKey) : field.description}
-        </FieldDescription>
-      )}
-      <FieldError errors={errorMessages.map((message) => ({ message }))} />
+      <FieldError
+        errors={errorMessages.map((message) => ({ message }))}
+        id={a11y.errorId}
+      />
     </Field>
   );
 }

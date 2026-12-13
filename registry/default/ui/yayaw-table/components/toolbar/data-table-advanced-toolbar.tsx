@@ -32,7 +32,6 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
-  TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
@@ -144,6 +143,7 @@ import {
   catalogueFormAtom,
   openCreateForm,
 } from "../forms/atoms/catalogue-form-atoms";
+import { TooltipContent } from "../layers/layered-content";
 import { lazyComponent } from "../lazy-component";
 import { importScreen } from "./import-screen";
 import { useMobileSettingsScreens } from "./mobile-settings-screens";

@@ -21,7 +21,10 @@ export interface DataTableTranslations {
     view: string;
   };
   bulk: {
-    editor?: Partial<import("../utils/bulk-editor").BulkEditorMessages>;
+    editor?: Partial<
+      import("../utils/bulk-editor").BulkEditorMessages &
+        import("../utils/bulk-operations").BulkEditorWords
+    >;
     feedback?: Partial<import("../utils/bulk-feedback").BulkFeedbackMessages>;
     close_menu: string;
     confirm_copy_description: string;

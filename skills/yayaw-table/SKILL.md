@@ -278,6 +278,7 @@ runs where you implement it (fetch, server action, RPC), so authorize there.
 | `actions.duplicate` | Duplicate and Ctrl/Cmd+D | No Duplicate |
 | `actions.bulkDelete` | Deleting a selection in one call | Deletes row by row with `delete` |
 | `actions.bulkUpdate` | The built-in bulk editor (when there is no `onBulkEdit`) | No bulk edit unless `onBulkEdit` is passed |
+| `actions.onBulkUpdate` | The built-in bulk editor in one request (each row with its own patch) | Rows sharing a patch go through `bulkUpdate`, else `update` row by row |
 | `actions.bulkCopy` | Bulk Copy (after `onBulkCopy`) | React copies the rows as JSON; Vue hides Copy |
 | `actions.reorder` | "Manual order" sort (`table.manualOrder`) | No manual order |
 | `actions.views` | Saved views, the personal favorite and order | Views, favorite and order in `localStorage`, per browser |

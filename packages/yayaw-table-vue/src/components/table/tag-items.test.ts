@@ -364,7 +364,7 @@ it("closes when the last action becomes hidden without reopening when it returns
   expect(body().find('[role="menu"]').exists()).toBe(false);
 });
 
-it("places the portal above the tag's nested overlay layers", async () => {
+it("places the portal in the popover layer of the layer contract", async () => {
   const { wrapper } = mountCell(
     {
       id: "status",
@@ -382,8 +382,12 @@ it("places the portal above the tag's nested overlay layers", async () => {
   (wrapper.element as HTMLElement).style.cssText = "position:fixed;z-index:600";
   await wrapper.get(".yayaw-tag").trigger("click");
   await settle();
+  // No z-index is computed from the ancestors any more: outside a layer
+  // surface the menu takes the popover layer (`--z-popover`); hosts whose own
+  // overlays use other z-indices declare the `--z-*` variables or provide a
+  // layer surface.
   expect(body().get<HTMLElement>('[role="menu"]').element.style.zIndex).toBe(
-    "601"
+    "var(--z-popover, 60)"
   );
   expect(outer.querySelector('[role="menu"]')).toBeNull();
 });
