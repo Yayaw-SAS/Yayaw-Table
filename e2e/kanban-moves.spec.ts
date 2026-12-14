@@ -38,3 +38,23 @@ test("moves a remote card by dragging, then recovers a failed keyboard move", as
   await expect(page.getByRole("alert")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("takes a card move back with Ctrl/Cmd+Z and moves it again with Ctrl/Cmd+Shift+Z", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/?example=server-kanban");
+  const lane = (value: string) => page.locator(`[data-kanban-lane="${value}"]`);
+  const card = () => page.locator('[data-row-id="1"]');
+  await expect(lane("working").locator('[data-row-id="1"]')).toBeVisible();
+  await card().dragTo(lane("done"));
+  await expect(lane("done").locator('[data-row-id="1"]')).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(lane("working").locator('[data-row-id="1"]')).toBeVisible();
+  await expect(lane("done").locator('[data-row-id="1"]')).toHaveCount(0);
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+  await expect(lane("done").locator('[data-row-id="1"]')).toBeVisible();
+  await expect(lane("working").locator('[data-row-id="1"]')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

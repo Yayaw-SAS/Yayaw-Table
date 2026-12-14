@@ -161,14 +161,14 @@ export function createServerKanban(
     rowId: string,
     target: string,
     write: (row: Record<string, unknown>, target: string) => Promise<void>
-  ) => {
+  ): Promise<boolean> => {
     if (
       controller.signal.aborted ||
       state.loading ||
       state.moving ||
       state.lanes.some((lane) => lane.loading)
     ) {
-      return;
+      return false;
     }
     const from = state.lanes.find((lane) =>
       lane.rows.some((row) => id(row) === rowId)
@@ -179,12 +179,14 @@ export function createServerKanban(
       from?.value === target ||
       !state.lanes.some((lane) => lane.value === target)
     ) {
-      return;
+      return false;
     }
     state = { ...state, moving: rowId, moveError: undefined };
     emit();
+    let written = false;
     try {
       await write(row, target);
+      written = true;
       // Re-read counts, filters and cursors from the server after a confirmed write.
       if (!controller.signal.aborted) {
         await load();
@@ -200,6 +202,7 @@ export function createServerKanban(
       state = { ...state, moving: undefined };
       emit();
     }
+    return written;
   };
   const ensureLane = (value: string) => {
     if (

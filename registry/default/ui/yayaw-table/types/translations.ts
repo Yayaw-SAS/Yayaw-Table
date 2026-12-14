@@ -436,6 +436,10 @@ export interface DataTableTranslations {
       laneColor?: string;
       /** Color choice keeping the lane's own color (option or automatic). */
       laneColorAutomatic?: string;
+      /** Feedback after Ctrl/Cmd+Z moved a card back. */
+      moveUndone?: string;
+      /** Feedback after Ctrl/Cmd+Shift+Z moved a card forward again. */
+      moveRedone?: string;
     };
     /**
      * Timeline vocabulary. Every key is optional: an omitted key keeps the

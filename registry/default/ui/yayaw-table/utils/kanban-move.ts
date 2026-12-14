@@ -102,3 +102,99 @@ export function kanbanKeyboardDirection(
   }
   return event.key === "ArrowRight" ? 1 : 0;
 }
+
+/** A card move the board can take back: the card, its lane before and after. */
+export interface KanbanMoveRecord {
+  rowId: string;
+  from: string;
+  to: string;
+}
+
+export type KanbanHistoryStep = "undo" | "redo";
+
+/** Writes a card into a lane; resolves false when the board refused the move. */
+export type KanbanMoveApply = (
+  rowId: string,
+  target: string
+) => Promise<boolean>;
+
+export interface KanbanMoveHistory {
+  record: (move: KanbanMoveRecord) => void;
+  canUndo: () => boolean;
+  canRedo: () => boolean;
+  /** Moves the newest card back; resolves the move taken back, if any. */
+  undo: (apply: KanbanMoveApply) => Promise<KanbanMoveRecord | undefined>;
+  /** Moves the newest card taken back forward again. */
+  redo: (apply: KanbanMoveApply) => Promise<KanbanMoveRecord | undefined>;
+  clear: () => void;
+}
+
+const KANBAN_HISTORY_LIMIT = 50;
+
+/**
+ * Ctrl/Cmd+Z history of card moves. Undo and redo write through the board's
+ * own move path, so permissions, server checks and refreshes still apply; a
+ * refused or failed step leaves the history as it was. A new move clears redo.
+ */
+export function createKanbanMoveHistory(
+  limit = KANBAN_HISTORY_LIMIT
+): KanbanMoveHistory {
+  const done: KanbanMoveRecord[] = [];
+  const undone: KanbanMoveRecord[] = [];
+  let running = false;
+  const step = async (
+    kind: KanbanHistoryStep,
+    apply: KanbanMoveApply
+  ): Promise<KanbanMoveRecord | undefined> => {
+    const source = kind === "undo" ? done : undone;
+    const target = kind === "undo" ? undone : done;
+    const move = source.at(-1);
+    if (!move || running) {
+      return;
+    }
+    running = true;
+    try {
+      const applied = await apply(
+        move.rowId,
+        kind === "undo" ? move.from : move.to
+      );
+      if (!applied) {
+        return;
+      }
+      source.pop();
+      target.push(move);
+      return move;
+    } finally {
+      running = false;
+    }
+  };
+  return {
+    record: (move) => {
+      if (move.from === move.to) {
+        return;
+      }
+      done.push(move);
+      if (done.length > limit) {
+        done.shift();
+      }
+      undone.length = 0;
+    },
+    canUndo: () => done.length > 0 && !running,
+    canRedo: () => undone.length > 0 && !running,
+    undo: (apply) => step("undo", apply),
+    redo: (apply) => step("redo", apply),
+    clear: () => {
+      done.length = 0;
+      undone.length = 0;
+    },
+  };
+}
+
+/** Default English and French feedback after Ctrl/Cmd+Z on a board. */
+export function kanbanHistoryLabels(
+  locale: string
+): Record<KanbanHistoryStep, string> {
+  return locale.toLowerCase().startsWith("fr")
+    ? { undo: "Déplacement annulé", redo: "Déplacement rétabli" }
+    : { undo: "Move undone", redo: "Move redone" };
+}

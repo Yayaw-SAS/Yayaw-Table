@@ -8,6 +8,7 @@ import { GripVertical } from "lucide-vue-next";
 import TableEmptyState from "../table/TableEmptyState.vue";
 import { computed, ref, watch } from "vue";
 import { useKanbanSettings } from "../../composables/use-kanban-settings";
+import { useKanbanMoveHistory } from "../../composables/use-kanban-move-history";
 import { displayCellValue, imageSource } from "../../core";
 import type { ColumnDefinition, TableRecord } from "../../types";
 import { useCardRows } from "../../composables/use-card-rows";
@@ -145,32 +146,52 @@ const startDrag = (row: TableRecord, event: DragEvent): void => {
   if (!isDraggable(row) || isKanbanDragControl(event.target)) { event.preventDefault(); return; }
   dragged.value = row;
 };
-const moveRow = async (
+/** Writes a card into a lane; resolves whether the move was saved. */
+const writeMove = async (
   row: TableRecord | undefined,
   target: string
-): Promise<void> => {
+): Promise<boolean> => {
   if (
     !canDrag.value || pending.value ||
     !(row && groupBy.value) ||
-    String(value(row, groupBy.value)) === target ||
+    groupValueKey(value(row, groupBy.value)) === target ||
     !context.actions.value?.update ||
     context.config.table.canEditRow?.(row) === false
   ) {
-    return;
+    return false;
   }
   const id = context.getRowId(row);
   pending.value = id;
   try {
     await writeRow(row, target);
     await context.refresh();
+    return true;
   } catch (cause) {
     context.status.value = {
       type: "error",
       message: cause instanceof Error ? cause.message : String(cause),
     };
+    return false;
   } finally {
     dragged.value = undefined;
     pending.value = undefined;
+  }
+};
+const board = ref<HTMLElement>();
+const recordMove = useKanbanMoveHistory({
+  root: board,
+  enabled: () => Boolean(canDrag.value),
+  resetKey: () => groupBy.value,
+  apply: (id, target) =>
+    writeMove(rows.value.find(row => context.getRowId(row) === id), target),
+});
+const moveRow = async (
+  row: TableRecord | undefined,
+  target: string
+): Promise<void> => {
+  const from = row && groupBy.value ? groupValueKey(value(row, groupBy.value)) : undefined;
+  if (row && from !== undefined && await writeMove(row, target)) {
+    recordMove({ rowId: context.getRowId(row), from, to: target });
   }
 };
 const writeRow = async (row: TableRecord, target: string): Promise<void> => {
@@ -231,7 +252,7 @@ const toggleSelection = (row: TableRecord, checked: boolean): void => {
   <div v-else class="yayaw-card-view-shell">
 
     <KanbanLanePicker :lanes="laneWindow.choices" :selected="laneWindow.selected" @change="selectedLane = $event" />
-    <div class="yayaw-kanban" data-kanban-board="">
+    <div ref="board" class="yayaw-kanban" data-kanban-board="">
       <section v-for="group in groups" :key="group.value" class="yayaw-kanban-lane" :data-kanban-lane="group.value" v-bind="kanbanLaneAttributes(laneColorOf(group.value))" @dragover.prevent @drop="drop(group.value)">
         <header><KanbanLaneTitle :color="laneColorOf(group.value)" :label="group.label" /><span class="yayaw-count yayaw-kanban-lane-count">{{ rowsFor(group.value).length }}</span></header>
         <div class="yayaw-kanban-cards">

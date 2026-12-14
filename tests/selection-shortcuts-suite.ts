@@ -100,6 +100,46 @@ export function selectionShortcutsSuite(
       f.destroy();
     }
   });
+  test("lets a nested board take undo and leaves its other shortcuts to the table", () => {
+    const f = setup();
+    try {
+      const table = f.scope();
+      const board = document.createElement("div");
+      Object.defineProperty(board, "getClientRects", {
+        value: () => [{ width: 600, height: 300 }],
+        configurable: true,
+      });
+      table.root.append(board);
+      let boardUndone = 0;
+      let canUndo = true;
+      const stop = register({
+        root: board,
+        enabled: () => true,
+        get undo() {
+          return canUndo
+            ? () => {
+                boardUndone += 1;
+              }
+            : undefined;
+        },
+      });
+      try {
+        assert.equal(f.press(board, "z"), true);
+        assert.equal(boardUndone, 1);
+        assert.equal(table.undone, 0);
+        assert.equal(f.press(board, "a"), true);
+        assert.equal(table.selected, 1);
+        canUndo = false;
+        assert.equal(f.press(board, "z"), true);
+        assert.equal(boardUndone, 1);
+        assert.equal(table.undone, 1);
+      } finally {
+        stop();
+      }
+    } finally {
+      f.destroy();
+    }
+  });
   test("routes commands only to the active table on multi-table pages", () => {
     const f = setup();
     try {
