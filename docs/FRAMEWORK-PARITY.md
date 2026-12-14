@@ -2795,6 +2795,7 @@ note "N empty values will be filled in from the other side." in both
 editions (`filledNote`, `filledNoteOne`). Hash-only links store their hashed
 `columns`. The shared engine suite covers each rule and direction, owned and
 manual columns, adopted records, both-empty and removed columns, a field added by Prepare,
+a column the target lacks (a sheet header added later: written from the table),
 partial reads, hash-only and legacy links and idempotence.
 
 ## Connector target health
