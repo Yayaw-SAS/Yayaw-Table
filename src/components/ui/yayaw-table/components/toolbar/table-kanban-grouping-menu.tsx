@@ -18,7 +18,10 @@ import type {
   TableKanbanConfig,
   TableKanbanViewConfig,
 } from "../../types/display-types";
+import { kanbanLaneColor } from "../../utils/kanban-colors";
+import { tagLabels } from "../../utils/tag-catalog";
 import {
+  type KanbanLaneSettings,
   kanbanLaneCandidates,
   kanbanLaneSettings,
   mergeKanbanLanes,
@@ -31,7 +34,10 @@ import {
   viewLimitOptions,
 } from "../../utils/table-contracts";
 import { TableTooltip } from "../../utils/table-tooltip";
-import { KanbanLaneSettingsEditor } from "./kanban-lane-settings";
+import {
+  type KanbanLaneColorSettings,
+  KanbanLaneSettingsEditor,
+} from "./kanban-lane-settings";
 import type { GroupPickerColumn } from "./sections/group-picker";
 import { GroupPicker } from "./sections/group-picker";
 import { ViewSettingsPanel } from "./view-settings-panel";
@@ -82,6 +88,78 @@ function getDefaultPropertyColumnIds({
 }
 
 /** The lanes the settings list: fixed groups, row values and column options, in the board's order. */
+/** The "Color lanes" switch and each lane's color picker, with their words. */
+function kanbanLaneColorSettings({
+  defaultConfig,
+  enabled,
+  groupBy,
+  laneColumn,
+  laneLabel,
+  laneSettings,
+  locale,
+  onEnabledChange,
+  t,
+}: {
+  defaultConfig?: TableKanbanConfig;
+  enabled: boolean;
+  groupBy: string;
+  laneColumn?: TableCatalogueColumnConfig;
+  laneLabel: (key: string, fallback: string) => (lane: string) => string;
+  laneSettings: KanbanLaneSettings;
+  locale: string;
+  onEnabledChange: (enabled: boolean) => void;
+  t: ReturnType<typeof useTranslations>["t"];
+}): KanbanLaneColorSettings {
+  const french = locale.startsWith("fr");
+  const words = tagLabels(locale);
+  const configured = new Map(
+    defaultConfig?.groupBy === groupBy
+      ? (defaultConfig.groups ?? []).map((group) => [
+          groupValueKey(group.value),
+          group.color,
+        ])
+      : []
+  );
+  return {
+    enabled,
+    onEnabledChange,
+    colorOf: (lane) =>
+      kanbanLaneColor({
+        chosen: laneSettings.colors?.[lane],
+        column: laneColumn,
+        configured: configured.get(lane),
+        value: lane,
+      }),
+    labels: {
+      laneColors: translatedOr(
+        t,
+        "views.kanban.laneColors",
+        french ? "Colonnes colorées" : "Color lanes"
+      ),
+      colorOf: laneLabel(
+        "laneColor",
+        french ? "Couleur de {lane}" : "Color of {lane}"
+      ),
+      automatic: translatedOr(
+        t,
+        "views.kanban.laneColorAutomatic",
+        french ? "Automatique" : "Automatic"
+      ),
+      names: {
+        gray: words.colorGray,
+        brown: words.colorBrown,
+        orange: words.colorOrange,
+        yellow: words.colorYellow,
+        green: words.colorGreen,
+        blue: words.colorBlue,
+        purple: words.colorPurple,
+        pink: words.colorPink,
+        red: words.colorRed,
+      },
+    },
+  };
+}
+
 function groupingMenuLanes({
   activeGroupBy,
   defaultConfig,
@@ -222,6 +300,17 @@ export function TableKanbanGroupingMenu({
     });
 
   const french = locale.startsWith("fr");
+  const laneColorSettings = kanbanLaneColorSettings({
+    defaultConfig,
+    enabled: activeConfig.laneColors !== false,
+    groupBy: activeGroupBy,
+    laneColumn: laneColumns?.find((column) => column.id === activeGroupBy),
+    laneLabel,
+    laneSettings,
+    locale,
+    onEnabledChange: (laneColors) => updateKanban({ laneColors }),
+    t,
+  });
   const limitFields = [
     { id: "maxVisibleLanes", en: "Visible lanes", fr: "Colonnes visibles", choices: [0, 4, 6, 8, 12, 16] },
     { id: "cardsPerLane", en: "Cards per lane", fr: "Cartes par colonne", choices: [0, 10, 20, 50] },
@@ -295,6 +384,7 @@ export function TableKanbanGroupingMenu({
           }}
         >
           <KanbanLaneSettingsEditor
+            colors={laneColorSettings}
             labels={{
               lanes: translatedOr(t, "views.kanban.lanes", "Lanes"),
               showLane: laneLabel("showLane", "Show {lane}"),

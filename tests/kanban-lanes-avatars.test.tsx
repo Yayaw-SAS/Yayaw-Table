@@ -331,9 +331,72 @@ it("edits the lanes from the Kanban settings into the view state", async () => {
   expect(lanes()).toEqual(["Open", "Won", "Closed"]);
   await press("Show Closed");
   expect(state?.kanbanParam.lanes?.status?.hidden).toEqual(["Closed"]);
+  // Lane colors: a palette color per lane, and the switch.
+  const color = document.querySelector<HTMLSelectElement>(
+    'select[aria-label="Color of Open"]'
+  );
+  if (!color) {
+    throw new Error("Missing lane color");
+  }
+  await act(() => {
+    color.value = "red";
+    color.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(state?.kanbanParam.lanes?.status?.colors).toEqual({ Open: "red" });
+  const toggleLabel = [...document.querySelectorAll("label")].find(
+    (item) => item.textContent === "Color lanes"
+  );
+  await act(() => document.getElementById(toggleLabel?.htmlFor ?? "")?.click());
+  expect(state?.kanbanParam.laneColors).toBe(false);
+  expect(
+    document.querySelector('select[aria-label="Color of Open"]')
+  ).toBeNull();
   const reset = [...document.querySelectorAll("button")].find(
     (item) => item.textContent === "Reset lanes"
   );
   await act(() => reset?.click());
   expect(state?.kanbanParam.lanes).toBeUndefined();
+});
+
+const PALETTE_TOKEN = /^var\(--yayaw-tag-\w+, #/;
+
+const laneColor = (container: HTMLElement, value: string) =>
+  [...container.querySelectorAll<HTMLElement>("[data-kanban-lane]")]
+    .find((lane) => lane.querySelector("h3")?.textContent === value)
+    ?.style.getPropertyValue("--yayaw-kanban-lane-color");
+
+it("colors each lane by its value, as Notion's boards, from theme tokens", async () => {
+  const container = await mount({
+    defaultDisplayMode: "kanban",
+    kanban: {
+      groupBy: "status",
+      titleColumn: "name",
+      cardColumnIds: [],
+      lanes: { status: { colors: { Won: "green" } } },
+    },
+  });
+  const lanes = container.querySelectorAll("[data-kanban-lane]");
+  expect(lanes.length).toBe(3);
+  for (const lane of lanes) {
+    expect(lane.hasAttribute("data-lane-colored")).toBe(true);
+    expect(lane.querySelector(".yayaw-kanban-lane-title")).not.toBeNull();
+  }
+  expect(laneColor(container, "Won")).toBe("var(--yayaw-tag-green, #16a34a)");
+  expect(laneColor(container, "Open")).toMatch(PALETTE_TOKEN);
+  expect(laneTitles(container)).toEqual(["Open", "Closed", "Won"]);
+});
+
+it("keeps lanes neutral when a view turns lane colors off", async () => {
+  const container = await mount(
+    {},
+    {
+      list: [
+        view("plain", { displayMode: "kanban", kanban: { laneColors: false } }),
+      ],
+      active: "plain",
+    }
+  );
+  expect(container.querySelectorAll("[data-kanban-lane]").length).toBe(3);
+  expect(container.querySelector("[data-lane-colored]")).toBeNull();
+  expect(container.querySelector(".yayaw-kanban-lane-title")).toBeNull();
 });

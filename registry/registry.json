@@ -900,6 +900,11 @@
           "target": "components/ui/yayaw-table/components/kanban-lane-picker.tsx"
         },
         {
+          "path": "registry/default/ui/yayaw-table/components/kanban-lane-title.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/kanban-lane-title.tsx"
+        },
+        {
           "path": "registry/default/ui/yayaw-table/components/kanban-view.tsx",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/components/kanban-view.tsx"
@@ -1973,6 +1978,16 @@
           "path": "registry/default/ui/yayaw-table/utils/inline-grid.ts",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/utils/inline-grid.ts"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/utils/kanban-colors.css",
+          "type": "registry:style",
+          "target": "components/ui/yayaw-table/utils/kanban-colors.css"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/utils/kanban-colors.ts",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/utils/kanban-colors.ts"
         },
         {
           "path": "registry/default/ui/yayaw-table/utils/kanban-lanes.ts",

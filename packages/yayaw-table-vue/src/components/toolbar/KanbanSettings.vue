@@ -15,6 +15,8 @@ const {
   propertyIds,
   showLabels,
   groupBy,
+  laneColors,
+  laneColorOf,
 } = useKanbanSettings();
 const limitFields = [
   { id: "maxVisibleLanes", label: translate("kanbanMaxVisibleLanes", "Visible lanes"), choices: [0, 4, 6, 8, 12, 16] },
@@ -63,7 +65,11 @@ const displayLimitFields = () => limitFields.map(({ id, label, choices }) => {
       :settings="laneSettings"
       :resettable="lanesResettable"
       :translate="translate"
+      :lane-colors="laneColors"
+      :color-of="laneColorOf"
+      :locale="context.locale"
       @change="setLanes"
+      @update:lane-colors="laneColors = $event"
     />
   </ViewSettingsPanel>
 </template>

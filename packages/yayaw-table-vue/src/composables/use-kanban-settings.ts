@@ -1,5 +1,6 @@
 import { computed } from "vue";
 import { useTableContext } from "../context";
+import { kanbanLaneColor } from "../kanban-colors";
 import {
   type KanbanLaneSettings,
   kanbanLaneCandidates,
@@ -82,6 +83,19 @@ export function useKanbanSettings() {
     },
   });
 
+  /** Lanes tinted by their values (Notion-like); the view's choice wins. */
+  const laneColors = computed({
+    get: () =>
+      (context.state.kanban.value.laneColors ??
+        context.config.table.kanban?.laneColors) !== false,
+    set: (value: boolean) => {
+      context.state.kanban.value = {
+        ...context.state.kanban.value,
+        laneColors: value,
+      };
+    },
+  });
+
   // Lanes of the grouping column: the view's settings, else the table's.
   const laneSettings = computed(() =>
     kanbanLaneSettings(
@@ -143,8 +157,28 @@ export function useKanbanSettings() {
     };
   };
 
+  /** A lane's CSS color, or undefined for a neutral lane. */
+  const laneColorOf = (value: string): string | undefined => {
+    const kanban = context.config.table.kanban;
+    return kanbanLaneColor({
+      chosen: laneSettings.value.colors?.[value],
+      column: context.config.columns.definitions.find(
+        (column) => column.id === groupBy.value
+      ),
+      configured:
+        kanban?.groupBy === groupBy.value
+          ? kanban.groups?.find((group) => groupValueKey(group.value) === value)
+              ?.color
+          : undefined,
+      laneColors: laneColors.value,
+      value,
+    });
+  };
+
   return {
     context,
+    laneColors,
+    laneColorOf,
     laneSettings,
     lanes,
     lanesResettable,

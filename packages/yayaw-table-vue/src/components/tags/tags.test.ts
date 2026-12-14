@@ -126,7 +126,9 @@ describe("tags columns backed by actions.tags", () => {
       ?.findAll(".yayaw-tag")
       .find((chip) => chip.text() === "Brand");
     expect(brand?.classes()).toContain("yayaw-tag-tinted");
-    expect(brand?.attributes("style")).toContain("--yayaw-tag-color: #2563eb");
+    expect(brand?.attributes("style")).toContain(
+      "--yayaw-tag-color: var(--yayaw-tag-blue, #2563eb)"
+    );
     expect(tags.list).toHaveBeenCalledTimes(1);
     expect(tags.list).toHaveBeenCalledWith({
       tableId: "assets",
