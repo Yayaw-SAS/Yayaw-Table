@@ -1504,6 +1504,52 @@ function applyOutcome(
   result.toTable[id] = records.target.values[id];
 }
 
+/**
+ * A column mapped since the last sync that one side does not have yet (a
+ * sheet header that does not exist, a Notion property not created): the
+ * other side's value is written there, since providers add missing headers
+ * on write. It stays out of the merged values until both sides hold it, so
+ * the next run compares it as usual (or writes it again while it is still
+ * missing). An empty value, an owned column or a side the direction cannot
+ * write is left alone.
+ */
+function fillUnknownSide(
+  context: PlanContext,
+  pair: Pair,
+  field: SyncField,
+  from: SyncSide,
+  records: PairRecords & { values: FieldValues },
+  result: MergeResult
+) {
+  const to: SyncSide = from === "table" ? "target" : "table";
+  const value = records.values[from];
+  const blocked =
+    isEmptySyncValue(value) ||
+    !canWrite(context.input.direction, to) ||
+    ownerOf(context, field.columnId) === to;
+  if (blocked) {
+    return;
+  }
+  const change = fieldChange(
+    context,
+    pair.link,
+    field.columnId,
+    records.values,
+    records.changes
+  );
+  if (change !== "unsynced") {
+    return;
+  }
+  const conflict = conflictContext(pair, field, records.values, records);
+  reportInitialized(context, pair, conflict, from);
+  const raw = records[from].values[field.columnId];
+  if (to === "target") {
+    result.toTarget[field.columnId] = raw;
+  } else {
+    result.toTable[field.columnId] = raw;
+  }
+}
+
 function mergeRecords(
   context: PlanContext,
   pair: Pair,
@@ -1530,6 +1576,10 @@ function mergeRecords(
       const base = pair.link?.baseValues;
       if (base && Object.hasOwn(base, id)) {
         result.merged[id] = base[id] ?? null;
+      } else if (inTable || inTarget) {
+        const from: SyncSide = inTable ? "table" : "target";
+        const known = { ...records, values };
+        fillUnknownSide(context, pair, field, from, known, result);
       }
     } else if (syncValuesEqual(values.table, values.target)) {
       result.merged[id] = values.table;

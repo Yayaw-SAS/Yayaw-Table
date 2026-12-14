@@ -319,7 +319,10 @@ targetRecords, state, now })` returns a `SyncPlan`:
   A push or pull fills the other side the same way but never clears it with
   an empty source. A column removed from the mapping is left alone on both
   sides. A column unknown on one side (a sheet without that header, a page
-  missing from a partial read) is not recorded as synced. Hash-only links
+  missing from a partial read) is written there from the other side when it
+  has a value and the direction can write that side (Sheets and Excel add the
+  missing header; Notion reports `property_missing` until "Prepare" creates
+  the property), and is not recorded as synced until both sides hold it. Hash-only links
   saved before `columns` existed cover every mapped column: map new columns
   with base values stored, or expect the old record-level comparison.
 - `conflictRule`: `table-wins` (default), `target-wins`, or `latest-wins`,
