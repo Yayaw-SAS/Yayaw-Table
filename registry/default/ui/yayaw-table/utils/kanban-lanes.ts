@@ -4,6 +4,7 @@
  * (`table.kanban.lanes`). Pure and shared by the React and Vue editions
  * (synced to Vue).
  */
+import { isTagColorName, type TagColorName } from "./tag-colors";
 
 /** Lane order and visibility of one grouping column. */
 export interface KanbanLaneSettings {
@@ -14,6 +15,11 @@ export interface KanbanLaneSettings {
   order?: string[];
   /** Stored values of the lanes not shown. Their cards are not shown either. */
   hidden?: string[];
+  /**
+   * A palette color per stored lane value (`{ "won": "green" }`); other lanes
+   * take their option's color, else an automatic one.
+   */
+  colors?: Record<string, TagColorName>;
 }
 
 /** Display limits shared by table defaults and saved Kanban views. Zero means all. */
@@ -125,7 +131,36 @@ export function normalizeKanbanLaneSettings(
   if (hidden?.length) {
     settings.hidden = hidden;
   }
-  return settings.order || settings.hidden ? settings : undefined;
+  const colors = laneColors(value.colors);
+  if (colors) {
+    settings.colors = colors;
+  }
+  return settings.order || settings.hidden || settings.colors
+    ? settings
+    : undefined;
+}
+
+/** Palette colors by lane value, keeping only well-formed ones. */
+function laneColors(value: unknown): Record<string, TagColorName> | undefined {
+  if (!isRecord(value)) {
+    return;
+  }
+  const colors: Record<string, TagColorName> = {};
+  let count = 0;
+  for (const [lane, color] of Object.entries(value)) {
+    if (count >= KANBAN_LANE_LIMIT) {
+      break;
+    }
+    if (
+      !UNSAFE_KEYS.has(lane) &&
+      lane.length <= KANBAN_LANE_TEXT_LIMIT &&
+      isTagColorName(color)
+    ) {
+      colors[lane] = color;
+      count += 1;
+    }
+  }
+  return count ? colors : undefined;
 }
 
 /** Lane settings by column, keeping only well-formed ones; undefined when empty. */
@@ -233,6 +268,20 @@ export function setKanbanLaneHidden(
       hidden: hidden ? [...others, value] : others,
     }) ?? {}
   );
+}
+
+/** Settings after giving one lane a palette color, or its own again (undefined). */
+export function setKanbanLaneColor(
+  settings: KanbanLaneSettings | undefined,
+  value: string,
+  color: TagColorName | undefined
+): KanbanLaneSettings {
+  const colors: Record<string, unknown> = { ...settings?.colors };
+  Reflect.deleteProperty(colors, value);
+  if (color) {
+    colors[value] = color;
+  }
+  return normalizeKanbanLaneSettings({ ...settings, colors }) ?? {};
 }
 
 /** Lanes by column after replacing one column's settings (empty ones are removed). */

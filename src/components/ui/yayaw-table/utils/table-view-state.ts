@@ -117,6 +117,9 @@ function normalizeKanbanViewConfig(
   if (typeof config.showCardLabels === "boolean") {
     normalized.showCardLabels = config.showCardLabels;
   }
+  if (typeof config.laneColors === "boolean") {
+    normalized.laneColors = config.laneColors;
+  }
   const lanes = normalizeKanbanLanes(config.lanes);
   if (lanes) {
     normalized.lanes = lanes;

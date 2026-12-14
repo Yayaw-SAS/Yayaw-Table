@@ -5,6 +5,7 @@ import { KanbanLanePicker } from "./kanban-lane-picker";
 import { flexRender } from "@/components/ui/yayaw-table/tanstack";
 import { GripVertical } from "lucide-react";
 import {
+  type CSSProperties,
   type KeyboardEvent,
   useCallback,
   useEffect,
@@ -36,6 +37,10 @@ import { shouldActivateCardFromKeyboard } from "../utils/card-interaction";
 import { resolveImageSource } from "../utils/image-source";
 import { resolveAvatarConfig } from "../utils/initials-avatar";
 import {
+  kanbanLaneAttributes,
+  kanbanLaneColor,
+} from "../utils/kanban-colors";
+import {
   arrangeKanbanLanes,
   kanbanLaneSettings,
   limitKanbanLanes,
@@ -52,11 +57,14 @@ import {
 import { isBlankCardValue } from "../utils/value-format";
 
 import { type CardAvatar, RecordAvatar } from "./cells/initials-avatar";
+import { KanbanLaneTitle } from "./kanban-lane-title";
 import { ServerKanbanView } from "./server-kanban-view";
 
 const SYSTEM_COLUMN_IDS = new Set(["actions", "select"]);
 
 export interface KanbanGroup {
+  /** A color the host set for the lane (`kanban.groups[].color`). */
+  color?: string;
   id: string;
   label: string;
   value: string;
@@ -108,6 +116,8 @@ interface KanbanCardPropertiesProps<TData extends Record<string, unknown>> {
 }
 
 interface DataTableKanbanColumn extends KiboKanbanColumnProps {
+  /** The lane's CSS color, or undefined for a neutral lane. */
+  color?: string;
   label: string;
   value: string;
 }
@@ -143,6 +153,7 @@ export function createConfiguredGroups(
   return groups.map((group) => {
     const value = groupValueKey(group.value);
     return {
+      color: group.color,
       id: `kanban-group-${value || "empty"}`,
       label:
         group.label ??
@@ -197,8 +208,12 @@ export function createKanbanGroups<TData extends Record<string, unknown>>({
   return groups;
 }
 
-function createKanbanColumns(groups: readonly KanbanGroup[]): DataTableKanbanColumn[] {
+function createKanbanColumns(
+  groups: readonly KanbanGroup[],
+  colorOf: (group: KanbanGroup) => string | undefined
+): DataTableKanbanColumn[] {
   return groups.map((group) => ({
+    color: colorOf(group),
     id: group.id,
     label: group.label,
     name: group.label,
@@ -400,7 +415,7 @@ function DataTableKanbanCard<TData extends Record<string, unknown>>({
   titleCell,
 }: KanbanCardProps<TData>) {
   const cardClassName = cn(
-    "group relative rounded-md border bg-background p-2 pr-10 shadow-xs transition",
+    "yayaw-kanban-card-surface group relative rounded-md border bg-background p-2 pr-10 shadow-xs transition",
     isClickable && "hover:border-primary/40 hover:bg-muted/20",
     isActive && "border-primary/50 shadow-[inset_2px_0_0_var(--primary)]"
   );
@@ -572,9 +587,20 @@ function LocalDataTableKanbanView<TData extends Record<string, unknown>>({
     () => limitKanbanLanes(lanes.visible, config?.maxVisibleLanes, selectedLane),
     [config?.maxVisibleLanes, lanes.visible, selectedLane]
   );
+  const laneColors = config?.laneColors !== false;
+  const chosenColors = kanbanLaneSettings(config?.lanes, groupBy).colors;
   const kanbanColumns = useMemo(
-    () => createKanbanColumns(laneWindow.visible),
-    [laneWindow.visible]
+    () =>
+      createKanbanColumns(laneWindow.visible, (group) =>
+        kanbanLaneColor({
+          chosen: chosenColors?.[group.value],
+          column: groupColumn,
+          configured: group.color,
+          laneColors,
+          value: group.value,
+        })
+      ),
+    [chosenColors, groupColumn, laneColors, laneWindow.visible]
   );
   // Only build cards for lanes on the board.
   const shownRows = useMemo(() => {
@@ -710,16 +736,15 @@ function LocalDataTableKanbanView<TData extends Record<string, unknown>>({
         {(column) => {
           const limit = config?.cardsPerLane ? (laneCardLimits[column.id] ?? config.cardsPerLane) : undefined;
           return <KanbanBoard
-            className="min-h-[28rem] w-[18rem] bg-muted/20"
+            className="yayaw-kanban-lane min-h-[28rem] w-[18rem] bg-muted/20"
             data-kanban-lane={column.id}
             id={column.id}
             key={column.id}
+            {...(kanbanLaneAttributes(column.color) as { style?: CSSProperties })}
           >
-            <KanbanHeader className="flex h-11 items-center justify-between px-3 py-0">
-              <div className="min-w-0">
-                <h3 className="truncate font-medium text-sm">{column.label}</h3>
-              </div>
-              <span className="rounded-full bg-background px-2 py-0.5 text-muted-foreground text-xs">
+            <KanbanHeader className="flex h-11 items-center justify-between gap-2 px-3 py-0">
+              <KanbanLaneTitle color={column.color} label={column.label} />
+              <span className="yayaw-kanban-lane-count shrink-0 rounded-full bg-background px-2 py-0.5 text-muted-foreground text-xs tabular-nums">
                 {rowCountByColumnId.get(column.id) ?? 0}
               </span>
             </KanbanHeader>
@@ -797,6 +822,10 @@ export function DataTableKanbanView<TData extends Record<string, unknown>>(
       <ServerKanbanView
         avatar={config.avatar}
         canMoveRow={props.canMoveRecord}
+        groupColumn={props.columnDefinitions.find(
+          (definition) => definition.id === props.groupBy
+        )}
+        laneColors={config.laneColors !== false}
         cardsPerLane={config.cardsPerLane}
         columns={props.columnDefinitions}
         dragFromCard={config.dragFromCard}

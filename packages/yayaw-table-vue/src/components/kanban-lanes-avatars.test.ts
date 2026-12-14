@@ -218,3 +218,50 @@ it("labels image cells' initials with the record's name", async () => {
   ]);
   expect(avatars.at(0)?.text()).toBe("AL");
 });
+
+const laneColor = (wrapper: Wrapper, label: string) =>
+  wrapper
+    .findAll(".yayaw-kanban-lane")
+    .find((lane) => lane.get("header strong").text() === label)
+    ?.attributes("style");
+
+it("colors each lane by its value, as Notion's boards, from theme tokens", async () => {
+  const wrapper = mountTable({
+    defaultDisplayMode: "kanban",
+    kanban: {
+      groupBy: "status",
+      titleColumn: "name",
+      cardColumnIds: [],
+      lanes: { status: { colors: { Won: "green" } } },
+    },
+  });
+  await flushPromises();
+  const lanes = wrapper.findAll(".yayaw-kanban-lane");
+  expect(lanes).toHaveLength(3);
+  for (const lane of lanes) {
+    expect(lane.attributes("data-lane-colored")).toBe("");
+    expect(lane.find(".yayaw-kanban-lane-title").exists()).toBe(true);
+  }
+  expect(laneColor(wrapper, "Won")).toContain(
+    "--yayaw-kanban-lane-color: var(--yayaw-tag-green, #16a34a)"
+  );
+  expect(laneTitles(wrapper)).toEqual(["Open", "Closed", "Won"]);
+});
+
+it("edits lane colors from the Kanban settings into the view state", async () => {
+  const wrapper = mountTable({ defaultDisplayMode: "kanban" });
+  await flushPromises();
+  await openViewScreen(wrapper, "Card settings");
+  await wrapper.get('select[aria-label="Color of Open"]').setValue("red");
+  await flushPromises();
+  expect(laneColor(wrapper, "Open")).toContain(
+    "--yayaw-kanban-lane-color: var(--yayaw-tag-red, #dc2626)"
+  );
+  const toggle = wrapper.get('[aria-label="Color lanes"]');
+  await toggle.trigger("click");
+  await flushPromises();
+  expect(wrapper.find("[data-lane-colored]").exists()).toBe(false);
+  expect(wrapper.find('select[aria-label="Color of Open"]').exists()).toBe(
+    false
+  );
+});

@@ -1,6 +1,7 @@
 "use client";
 import { GripVertical } from "lucide-react";
 import {
+  type CSSProperties,
   type KeyboardEvent,
   useEffect,
   useMemo,
@@ -15,6 +16,7 @@ import {
   type AvatarOption,
   resolveAvatarConfig,
 } from "../utils/initials-avatar";
+import { kanbanLaneAttributes, kanbanLaneColor } from "../utils/kanban-colors";
 import {
   arrangeKanbanLanes,
   type KanbanDisplayLimits,
@@ -34,10 +36,13 @@ import { fieldText } from "../utils/table-contracts";
 import { DataTypeCell } from "./cells/data-type-cell";
 import { RecordAvatar } from "./cells/initials-avatar";
 import { KanbanLanePicker } from "./kanban-lane-picker";
+import { KanbanLaneTitle } from "./kanban-lane-title";
 
 export function ServerKanbanView({
   avatar,
   canMoveRow,
+  groupColumn,
+  laneColors = true,
   onMoveRow,
   dragFromCard,
   lanes,
@@ -52,6 +57,10 @@ export function ServerKanbanView({
   /** Avatar before each card title (`kanban.avatar`). */
   avatar?: AvatarOption;
   canMoveRow?: (row: Record<string, unknown>) => boolean;
+  /** The grouping column: its options give the lanes their colors. */
+  groupColumn?: TableCatalogueColumnConfig;
+  /** Color each lane by its value (`kanban.laneColors`). Defaults to true. */
+  laneColors?: boolean;
   onMoveRow?: (row: Record<string, unknown>, target: string) => Promise<void>;
   dragFromCard?: boolean;
   /** Lane order and hidden lanes of the grouping column (`kanban.lanes`). */
@@ -207,27 +216,36 @@ export function ServerKanbanView({
             ? (laneCardLimits.get(lane.value) ?? cardsPerLane)
             : undefined;
           const buffered = limit !== undefined && lane.rows.length > limit;
+          const color = kanbanLaneColor({
+            chosen: lanes?.colors?.[lane.value],
+            column: groupColumn,
+            laneColors,
+            value: lane.value,
+          });
           return (
             // biome-ignore lint/a11y/noNoninteractiveElementInteractions: Native drop target; focused cards provide keyboard movement.
             <section
               aria-label={lane.label}
-              className="w-72 shrink-0 rounded-md border bg-muted/20 p-3"
+              className="yayaw-kanban-lane w-72 shrink-0 rounded-md border bg-muted/20 p-3"
               data-kanban-lane={lane.value}
               key={lane.value}
+              {...(kanbanLaneAttributes(color) as { style?: CSSProperties })}
               onDragOver={(event) => event.preventDefault()}
               onDrop={(event) => {
                 event.preventDefault();
                 drop(lane.value);
               }}
             >
-              <h3 className="mb-3 flex justify-between font-medium">
-                <span>{lane.label}</span>
-                <span>{lane.totalCount}</span>
-              </h3>
+              <header className="mb-3 flex items-center justify-between gap-2">
+                <KanbanLaneTitle color={color} label={lane.label} />
+                <span className="yayaw-kanban-lane-count shrink-0 rounded-full bg-background px-2 py-0.5 text-muted-foreground text-xs tabular-nums">
+                  {lane.totalCount}
+                </span>
+              </header>
               {lane.rows.slice(0, limit).map((row) => (
                 // biome-ignore lint/a11y/noNoninteractiveElementInteractions: Native draggable card; focused cards provide keyboard movement.
                 <article
-                  className="mb-3 rounded-md border bg-background p-3"
+                  className="yayaw-kanban-card-surface mb-3 rounded-md border bg-background p-3"
                   {...cardKeyboardProps(row, laneIndex)}
                   aria-busy={state.moving === rowId(row) || undefined}
                   aria-label={nameOf(row, titleId)}

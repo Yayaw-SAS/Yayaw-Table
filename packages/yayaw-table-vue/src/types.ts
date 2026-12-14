@@ -369,6 +369,12 @@ export interface TableEmptyStateConfig {
 export interface TableKanbanGroupConfig {
   value: string;
   label?: string;
+  /**
+   * Lane color: a palette name (`"green"`, read from the theme's
+   * `--yayaw-tag-green`) or a CSS color. Defaults to the option's color, else
+   * an automatic palette color.
+   */
+  color?: string;
 }
 
 export interface TableKanbanConfig extends KanbanDisplayLimits {
@@ -378,6 +384,12 @@ export interface TableKanbanConfig extends KanbanDisplayLimits {
   titleColumn?: string;
   cardColumnIds?: string[];
   showCardLabels?: boolean;
+  /**
+   * Color each lane by its value, as Notion's boards: a tinted lane, its
+   * title as a colored pill and a colored count. Colors are the option's,
+   * else automatic ones of the theme palette. Defaults to true.
+   */
+  laneColors?: boolean;
   groups?: TableKanbanGroupConfig[];
   allowDragUpdate?: boolean;
   /**
@@ -408,6 +420,8 @@ export interface TableKanbanViewConfig extends KanbanDisplayLimits {
   titleColumn?: string;
   cardColumnIds?: string[];
   showCardLabels?: boolean;
+  /** Color each lane by its value; overrides `table.kanban.laneColors`. */
+  laneColors?: boolean;
   /**
    * Lane order and hidden lanes, by grouping column id. Switching views
    * switches lanes; the board's settings edit them.

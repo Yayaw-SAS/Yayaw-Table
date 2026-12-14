@@ -13,7 +13,11 @@ export const TAG_COLOR_NAMES = [
 
 export type TagColorName = (typeof TAG_COLOR_NAMES)[number];
 
-const TAG_COLOR_VALUES: Record<TagColorName, string> = {
+/**
+ * Each palette color is a theme token (`--yayaw-tag-blue`…), so a theme
+ * recolors every tag, option and Kanban lane; the hex is the fallback.
+ */
+const TAG_COLOR_FALLBACKS: Record<TagColorName, string> = {
   gray: "#71717a",
   brown: "#92400e",
   orange: "#ea580c",
@@ -24,6 +28,40 @@ const TAG_COLOR_VALUES: Record<TagColorName, string> = {
   pink: "#db2777",
   red: "#dc2626",
 };
+
+/** The theme token of a palette color, e.g. `var(--yayaw-tag-blue, #2563eb)`. */
+export const tagPaletteColor = (name: TagColorName): string =>
+  `var(--yayaw-tag-${name}, ${TAG_COLOR_FALLBACKS[name]})`;
+
+/** Palette colors automatic tags take (gray stays for "no value"). */
+const AUTOMATIC_TAG_COLORS = TAG_COLOR_NAMES.filter((name) => name !== "gray");
+
+const valueHash = (value: string): number => {
+  let hash = 5381;
+  for (const character of value.trim().toLowerCase()) {
+    hash = (hash * 33 + character.charCodeAt(0)) % 1_000_000_007;
+  }
+  return hash;
+};
+
+/**
+ * The palette color a value takes when it has none of its own: stable across
+ * sessions and the same in React and Vue.
+ */
+export const automaticTagColorName = (value: string): TagColorName =>
+  AUTOMATIC_TAG_COLORS[valueHash(value) % AUTOMATIC_TAG_COLORS.length] ??
+  "blue";
+
+const AUTOMATIC_HUES = [
+  217, 142, 38, 0, 271, 330, 239, 189, 160, 25, 173, 258, 350, 84, 292, 199,
+];
+
+/**
+ * A hue for drawings that cannot read theme tokens (chart series and map
+ * markers need a concrete color).
+ */
+export const automaticTagHue = (value: string): number =>
+  AUTOMATIC_HUES[valueHash(value) % AUTOMATIC_HUES.length] ?? 217;
 
 const CSS_COLOR =
   /^(?:#[\da-f]{3,8}|[a-z]+|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([\d\s.,%/+a-z-]*\)|var\(--[\w-]+\))$/i;
@@ -42,13 +80,14 @@ export function tagColorValue(color: unknown): string | undefined {
   }
   const value = color.trim();
   if (isTagColorName(value)) {
-    return TAG_COLOR_VALUES[value];
+    return tagPaletteColor(value);
   }
   return CSS_COLOR.test(value) ? value : undefined;
 }
 
 /**
- * Stored values, never translated labels, determine automatic colors. A tag's
+ * Stored values, never translated labels, determine automatic colors: a
+ * palette color of the theme picked from the value. A tag's
  * own `color` (an option's or a catalog tag's) wins over `map` and the
  * automatic hue.
  */
@@ -78,22 +117,19 @@ export function tagAppearance(
   if (className) {
     return { colored: true, className };
   }
-  let hash = 5381;
-  for (const character of normalized) {
-    hash = (hash * 33 + character.charCodeAt(0)) % 1_000_000_007;
-  }
-  const hues = [
-    217, 142, 38, 0, 271, 330, 239, 189, 160, 25, 173, 258, 350, 84, 292, 199,
-  ];
   return {
     colored: true,
-    style: { "--yayaw-tag-hue": String(hues[hash % hues.length]) },
+    className: "yayaw-tag-tinted",
+    style: {
+      "--yayaw-tag-color": tagPaletteColor(automaticTagColorName(value)),
+    },
   };
 }
 
 /**
- * A solid color for a tag's swatch (filter dots, the color picker): its own
- * color, else its automatic hue; undefined when tags are not colored.
+ * A solid color for a tag's swatch (filter dots, the color picker, Kanban
+ * lanes): its own color, else its automatic palette color; undefined when
+ * tags are not colored.
  */
 export function tagSwatchColor(
   value: string,
@@ -107,6 +143,5 @@ export function tagSwatchColor(
   if (tinted) {
     return tinted;
   }
-  const hue = tagAppearance(value, true).style?.["--yayaw-tag-hue"];
-  return hue ? `hsl(${hue} 70% 45%)` : undefined;
+  return tagPaletteColor(automaticTagColorName(value));
 }
