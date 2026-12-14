@@ -16,8 +16,10 @@ import { cn } from "@/lib/utils";
 import { useTranslations } from "../../providers/table-provider";
 import { bulkConditionMessages } from "../../utils/bulk-editor";
 import {
+  type BulkFindReplace,
   type BulkOperationField,
   type BulkOperationId,
+  type BulkValueCount,
   bulkAmountLabel,
   bulkOperationIsAmount,
   bulkOperationLabel,
@@ -35,6 +37,14 @@ import type { BulkWords } from "./use-bulk-words";
 
 const listFields = (names: string[]) => names.join(", ");
 
+/** What the operation still needs. */
+const missingText = (op: BulkOperationId, words: BulkWords): string => {
+  if (op === "findReplace") {
+    return words.findRequired;
+  }
+  return op === "swap" ? words.swapRequired : words.valueRequired;
+};
+
 /** One field of the draft: what it holds now, the operation, and its value. */
 export interface BulkDraftField {
   field: AnyFieldDefinition;
@@ -42,6 +52,11 @@ export interface BulkDraftField {
   operations: BulkOperationId[];
   op: BulkOperationId;
   amount: string;
+  /** The search and replacement of "find and replace". */
+  find?: BulkFindReplace;
+  /** "Replace a value": the values held across the selection, and those ticked. */
+  swapItems?: BulkValueCount[];
+  swapKeys?: string[];
   summary: string;
   missing: boolean;
   /** Mixed fields the field's rules read, with their ids for "Choose … first". */
@@ -100,6 +115,126 @@ function BulkOperationPicker({
   );
 }
 
+/** "Find and replace": the text looked for, its replacement and the case switch. */
+function BulkFindReplaceInputs({
+  draft,
+  disabled,
+  words,
+  onChange,
+}: {
+  draft: BulkDraftField;
+  disabled: boolean;
+  words: BulkWords;
+  onChange: (value: BulkFindReplace) => void;
+}) {
+  const id = useId();
+  const value = draft.find ?? { find: "", replace: "", matchCase: false };
+  return (
+    <div className="grid gap-2" data-bulk-find-replace={draft.field.name}>
+      <div className="grid gap-1.5 sm:grid-cols-2">
+        <div className="grid gap-1.5">
+          <label className="font-medium text-sm" htmlFor={`${id}-find`}>
+            {words.findLabel}
+          </label>
+          <Input
+            aria-invalid={draft.missing || undefined}
+            data-bulk-find={draft.field.name}
+            disabled={disabled}
+            id={`${id}-find`}
+            onChange={(event) =>
+              onChange({ ...value, find: event.target.value })
+            }
+            value={value.find}
+          />
+        </div>
+        <div className="grid gap-1.5">
+          <label className="font-medium text-sm" htmlFor={`${id}-replace`}>
+            {words.replaceWithLabel}
+          </label>
+          <Input
+            data-bulk-replace={draft.field.name}
+            disabled={disabled}
+            id={`${id}-replace`}
+            onChange={(event) =>
+              onChange({ ...value, replace: event.target.value })
+            }
+            value={value.replace}
+          />
+        </div>
+      </div>
+      <label className="inline-flex min-h-11 items-center gap-2 text-sm md:min-h-6">
+        <input
+          checked={value.matchCase === true}
+          className="size-4 accent-primary"
+          data-bulk-match-case={draft.field.name}
+          disabled={disabled}
+          onChange={(event) =>
+            onChange({ ...value, matchCase: event.target.checked })
+          }
+          type="checkbox"
+        />
+        {words.matchCase}
+      </label>
+      <p className="text-muted-foreground text-xs">{words.findReplaceHint}</p>
+    </div>
+  );
+}
+
+/** "Replace a value": tick the values held by the selection that are replaced. */
+function BulkSwapFrom({
+  draft,
+  disabled,
+  words,
+  onChange,
+}: {
+  draft: BulkDraftField;
+  disabled: boolean;
+  words: BulkWords;
+  onChange: (keys: string[]) => void;
+}) {
+  const items = draft.swapItems ?? [];
+  const keys = draft.swapKeys ?? [];
+  return (
+    <fieldset className="grid gap-1.5" data-bulk-swap-from={draft.field.name}>
+      <legend className="mb-1.5 font-medium text-sm">{words.swapFrom}</legend>
+      {items.length ? null : (
+        <p className="text-muted-foreground text-xs">{words.swapFromNone}</p>
+      )}
+      <div className="flex max-h-48 flex-wrap gap-1.5 overflow-y-auto">
+        {items.map((item) => (
+          <label
+            className={cn(
+              "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-2.5 text-sm md:min-h-8",
+              "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
+              keys.includes(item.key)
+                ? "border-primary bg-primary/10"
+                : "bg-background hover:bg-muted"
+            )}
+            data-bulk-swap-item={item.key}
+            key={item.key}
+          >
+            <input
+              checked={keys.includes(item.key)}
+              className="size-4 accent-primary"
+              disabled={disabled}
+              onChange={(event) =>
+                onChange(
+                  event.target.checked
+                    ? [...keys, item.key]
+                    : keys.filter((key) => key !== item.key)
+                )
+              }
+              type="checkbox"
+            />
+            <span>{item.label}</span>
+            <span className="text-muted-foreground text-xs">×{item.count}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
 function BulkFieldValue({
   draft,
   builderField,
@@ -108,6 +243,8 @@ function BulkFieldValue({
   disabled,
   words,
   onAmountChange,
+  onFindChange,
+  onSwapChange,
 }: {
   draft: BulkDraftField;
   builderField?: AnyFieldDefinition;
@@ -116,8 +253,46 @@ function BulkFieldValue({
   disabled: boolean;
   words: BulkWords;
   onAmountChange: (value: string) => void;
+  onFindChange: (value: BulkFindReplace) => void;
+  onSwapChange: (keys: string[]) => void;
 }) {
   const amountId = useId();
+  if (draft.op === "swap") {
+    return (
+      <div className="grid gap-3" data-bulk-swap={draft.field.name}>
+        <BulkSwapFrom
+          disabled={disabled}
+          draft={draft}
+          onChange={onSwapChange}
+          words={words}
+        />
+        <div className="grid gap-1.5">
+          <p className="font-medium text-sm">{words.swapTo}</p>
+          {builderField ? (
+            <FormBuilder
+              asFieldset
+              context={context}
+              disabled={disabled}
+              fields={[builderField]}
+              form={form}
+              showFormErrors={false}
+            />
+          ) : null}
+        </div>
+        <p className="text-muted-foreground text-xs">{words.swapHint}</p>
+      </div>
+    );
+  }
+  if (draft.op === "findReplace") {
+    return (
+      <BulkFindReplaceInputs
+        disabled={disabled}
+        draft={draft}
+        onChange={onFindChange}
+        words={words}
+      />
+    );
+  }
   if (draft.op === "keep") {
     return <p className="text-muted-foreground text-xs">{words.keepHint}</p>;
   }
@@ -168,6 +343,8 @@ export function BulkEditorFields({
   onRemove,
   onOperationChange,
   onAmountChange,
+  onFindChange = () => undefined,
+  onSwapChange = () => undefined,
 }: {
   drafts: BulkDraftField[];
   /** The form engine's fields, for operations that use the field's editor. */
@@ -187,6 +364,8 @@ export function BulkEditorFields({
   onRemove: (name: string) => void;
   onOperationChange: (name: string, op: BulkOperationId) => void;
   onAmountChange: (name: string, value: string) => void;
+  onFindChange?: (name: string, value: BulkFindReplace) => void;
+  onSwapChange?: (name: string, keys: string[]) => void;
 }) {
   const { locale } = useTranslations();
   const conditionWords = bulkConditionMessages(locale);
@@ -262,6 +441,8 @@ export function BulkEditorFields({
               onAmountChange={(value) =>
                 onAmountChange(draft.field.name, value)
               }
+              onFindChange={(value) => onFindChange(draft.field.name, value)}
+              onSwapChange={(keys) => onSwapChange(draft.field.name, keys)}
               words={words}
             />
             {draft.missing ? (
@@ -269,7 +450,7 @@ export function BulkEditorFields({
                 className="text-destructive text-xs"
                 data-bulk-missing={draft.field.name}
               >
-                {words.valueRequired}
+                {missingText(draft.op, words)}
               </p>
             ) : null}
             {draft.mixed.length ? (

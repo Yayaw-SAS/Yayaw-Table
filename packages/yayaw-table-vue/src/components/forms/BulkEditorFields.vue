@@ -4,8 +4,10 @@ import { Plus, X } from "lucide-vue-next";
 import { ListboxContent, ListboxFilter, ListboxItem, ListboxRoot, PopoverContent, PopoverRoot, PopoverTrigger } from "reka-ui";
 import { bulkConditionMessages } from "../../bulk-editor";
 import {
+  type BulkFindReplace,
   type BulkOperationField,
   type BulkOperationId,
+  type BulkValueCount,
   bulkAmountLabel,
   bulkOperationIsAmount,
   bulkOperationLabel,
@@ -22,6 +24,11 @@ export interface BulkDraftField {
   operations: BulkOperationId[];
   op: BulkOperationId;
   amount: string;
+  /** The search and replacement of "find and replace". */
+  find?: BulkFindReplace;
+  /** "Replace a value": the values held across the selection, and those ticked. */
+  swapItems?: BulkValueCount[];
+  swapKeys?: string[];
   summary: string;
   missing: boolean;
   mixed: { id: string; label: string }[];
@@ -40,6 +47,8 @@ const emit = defineEmits<{
   remove: [name: string];
   operation: [name: string, op: BulkOperationId];
   amount: [name: string, value: string];
+  find: [name: string, value: BulkFindReplace];
+  swap: [name: string, keys: string[]];
 }>();
 const table = useTableContext();
 const groupId = useId();
@@ -64,6 +73,18 @@ const add = (name: unknown): void => {
   if (!canAdd(name)) return;
   emit("add", name);
   open.value = false;
+};
+const findOf = (draft: BulkDraftField): BulkFindReplace => draft.find ?? { find: "", replace: "", matchCase: false };
+const changeFind = (draft: BulkDraftField, patch: Partial<BulkFindReplace>): void => {
+  emit("find", draft.field.name, { ...findOf(draft), ...patch });
+};
+const toggleSwap = (draft: BulkDraftField, key: string, on: boolean): void => {
+  const keys = draft.swapKeys ?? [];
+  emit("swap", draft.field.name, on ? [...keys, key] : keys.filter(item => item !== key));
+};
+const missingText = (op: BulkOperationId): string => {
+  if (op === "findReplace") return props.words.findRequired;
+  return op === "swap" ? props.words.swapRequired : props.words.valueRequired;
 };
 const remove = async (name: string): Promise<void> => {
   emit("remove", name);
@@ -96,8 +117,43 @@ const remove = async (name: string): Promise<void> => {
         <label class="yayaw-label" :for="`${groupId}-${draft.field.name}-amount`">{{ bulkAmountLabel(draft.op, words) }}</label>
         <input :id="`${groupId}-${draft.field.name}-amount`" class="yayaw-input yayaw-bulk-amount" inputmode="decimal" :data-bulk-amount="draft.field.name" :value="draft.amount" :disabled="disabled" :aria-invalid="draft.missing || undefined" @input="emit('amount', draft.field.name, ($event.target as HTMLInputElement).value)" />
       </div>
+      <div v-else-if="draft.op === 'findReplace'" class="yayaw-bulk-find-replace" :data-bulk-find-replace="draft.field.name">
+        <div class="yayaw-bulk-find-replace-inputs">
+          <div class="yayaw-field">
+            <label class="yayaw-label" :for="`${groupId}-${draft.field.name}-find`">{{ words.findLabel }}</label>
+            <input :id="`${groupId}-${draft.field.name}-find`" class="yayaw-input" :data-bulk-find="draft.field.name" :value="findOf(draft).find" :disabled="disabled" :aria-invalid="draft.missing || undefined" @input="changeFind(draft, { find: ($event.target as HTMLInputElement).value })" />
+          </div>
+          <div class="yayaw-field">
+            <label class="yayaw-label" :for="`${groupId}-${draft.field.name}-replace`">{{ words.replaceWithLabel }}</label>
+            <input :id="`${groupId}-${draft.field.name}-replace`" class="yayaw-input" :data-bulk-replace="draft.field.name" :value="findOf(draft).replace" :disabled="disabled" @input="changeFind(draft, { replace: ($event.target as HTMLInputElement).value })" />
+          </div>
+        </div>
+        <label class="yayaw-bulk-match-case">
+          <input type="checkbox" :data-bulk-match-case="draft.field.name" :checked="findOf(draft).matchCase === true" :disabled="disabled" @change="changeFind(draft, { matchCase: ($event.target as HTMLInputElement).checked })" />
+          {{ words.matchCase }}
+        </label>
+        <p class="yayaw-help">{{ words.findReplaceHint }}</p>
+      </div>
+      <div v-else-if="draft.op === 'swap'" class="yayaw-bulk-swap" :data-bulk-swap="draft.field.name">
+        <fieldset class="yayaw-bulk-swap-from" :data-bulk-swap-from="draft.field.name">
+          <legend class="yayaw-label">{{ words.swapFrom }}</legend>
+          <p v-if="!draft.swapItems?.length" class="yayaw-help">{{ words.swapFromNone }}</p>
+          <div class="yayaw-bulk-swap-items">
+            <label v-for="item in draft.swapItems ?? []" :key="item.key" class="yayaw-bulk-swap-item" :data-bulk-swap-item="item.key" :data-checked="draft.swapKeys?.includes(item.key) || undefined">
+              <input type="checkbox" :checked="draft.swapKeys?.includes(item.key)" :disabled="disabled" @change="toggleSwap(draft, item.key, ($event.target as HTMLInputElement).checked)" />
+              <span>{{ item.label }}</span>
+              <span class="yayaw-help">×{{ item.count }}</span>
+            </label>
+          </div>
+        </fieldset>
+        <div class="yayaw-bulk-swap-to">
+          <p class="yayaw-label">{{ words.swapTo }}</p>
+          <slot name="field" :field="draft.field" />
+        </div>
+        <p class="yayaw-help">{{ words.swapHint }}</p>
+      </div>
       <slot v-else name="field" :field="draft.field" />
-      <p v-if="draft.missing" class="yayaw-help yayaw-bulk-danger" :data-bulk-missing="draft.field.name">{{ words.valueRequired }}</p>
+      <p v-if="draft.missing" class="yayaw-help yayaw-bulk-danger" :data-bulk-missing="draft.field.name">{{ missingText(draft.op) }}</p>
       <div v-if="draft.mixed.length" class="yayaw-help yayaw-bulk-mixed" :data-bulk-mixed="draft.field.name">
         <p>{{ conditionWords.mixedNote.replaceAll("{fields}", draft.mixed.map(item => item.label).join(", ")) }}</p>
         <p class="yayaw-bulk-links">

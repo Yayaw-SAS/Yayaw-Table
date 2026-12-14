@@ -688,6 +688,44 @@ it("added fields keep their values until an operation is chosen: nothing is clea
   expect(calls).toEqual([]);
 });
 
+it("find and replace changes only the matched text of each row", async () => {
+  const calls: { ids: string[]; values: FieldValues }[] = [];
+  await mountBulkProperties(
+    {
+      id: "items",
+      fields: [{ name: "name", type: "text", label: "Name" }],
+    },
+    (ids, values) => {
+      calls.push({ ids, values });
+      return Promise.resolve({ success: true });
+    }
+  );
+  await addBulkProperty("name");
+  await chooseBulkOp("name", "findReplace");
+  expect(
+    document.querySelector('[data-bulk-missing="name"]')?.textContent
+  ).toBe("Type the text to find.");
+  expect(bulkButton("Preview changes").disabled).toBe(true);
+  const type = async (selector: string, value: string) => {
+    const input = document.querySelector<HTMLInputElement>(selector);
+    if (!input) {
+      throw new Error(`Missing input: ${selector}`);
+    }
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        window.HTMLInputElement.prototype,
+        "value"
+      )?.set?.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      await settle();
+    });
+  };
+  await type('[data-bulk-find="name"]', "first");
+  await type('[data-bulk-replace="name"]', "Premier");
+  await previewAndApply("Change 1 row");
+  expect(calls).toEqual([{ ids: ["one"], values: { name: "Premier" } }]);
+});
+
 it("starts empty, searches properties, retains insertion order and excludes removed drafts", async () => {
   const calls: FieldValues[] = [];
   await mountBulkProperties(

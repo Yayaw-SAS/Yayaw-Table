@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixtures/test";
 
 /** The records example in table mode: rows, checkboxes and the row menu. */
@@ -6,6 +6,8 @@ const RECORDS = "/?example=records&actions=custom";
 const BULK_EDIT = /^(Edit|Bulk edit)$/;
 const ROW_ACTIONS = /^(Actions|Open actions menu)$/;
 const PRICE_399 = /399/;
+const ACTIVE_TWICE = /Active\s*×2/;
+const DRAFT_ONCE = /Draft\s*×1/;
 
 const row = (page: Page, name: string) =>
   page.getByRole("row").filter({ hasText: name });
@@ -13,6 +15,15 @@ const select = async (page: Page, ...names: string[]) => {
   for (const name of names) {
     await row(page, name).getByRole("checkbox").check();
   }
+};
+const chooseIn = async (
+  page: Page,
+  scope: Locator,
+  name: string,
+  option: string
+) => {
+  await scope.getByRole("combobox", { name, exact: true }).first().click();
+  await page.getByRole("option", { name: option, exact: true }).click();
 };
 const addField = async (page: Page, name: string) => {
   await page.getByRole("button", { name: "Add a field" }).click();
@@ -65,6 +76,55 @@ test("adding a field without a value clears nothing; a percentage applies to eac
   const summary = page.locator('[data-bulk-summary="description"]');
   await expect(summary).toContainText("A shared workspace for product teams.");
   await expect(summary).toContainText("Dedicated support for your team.");
+});
+
+test("find and replace and replace a value keep the rest of each row", async ({
+  page,
+}) => {
+  await page.goto(RECORDS);
+  await select(page, "Workspace Pro", "Studio Display", "Team Support");
+  await page.getByRole("button", { name: BULK_EDIT }).click();
+
+  // Find and replace: only the matched words change, case ignored.
+  await addField(page, "description");
+  await page
+    .locator('[data-bulk-field="description"] [data-bulk-op="findReplace"]')
+    .click();
+  await expect(page.locator('[data-bulk-missing="description"]')).toHaveText(
+    "Type the text to find."
+  );
+  await page.locator('[data-bulk-find="description"]').fill("TEAM");
+  await page.locator('[data-bulk-replace="description"]').fill("crew");
+
+  // Replace a value: only the rows holding "Draft" become "Archived".
+  await addField(page, "status");
+  const status = page.locator('[data-bulk-field="status"]');
+  await status.locator('[data-bulk-op="swap"]').click();
+  await expect(status.locator("[data-bulk-swap-item]")).toHaveText([
+    ACTIVE_TWICE,
+    DRAFT_ONCE,
+  ]);
+  await status.locator('[data-bulk-swap-item="Draft"] input').check();
+  await chooseIn(page, status, "Status", "Archived");
+
+  await page.getByRole("button", { name: "Preview changes" }).click();
+  await expect(page.locator("[data-bulk-preview-count]")).toHaveText(
+    "3 of 3 rows change"
+  );
+  const preview = page.locator("[data-bulk-preview]");
+  await expect(preview).toContainText("A shared workspace for product crews.");
+  await expect(preview).toContainText("Dedicated support for your crew.");
+  // Rows without a match keep their text: only Studio Display's status changes.
+  await expect(preview).not.toContainText("A display for the design studio.");
+  await page.getByRole("button", { name: "Change 3 rows" }).click();
+  await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
+  await expect(row(page, "Workspace Pro")).toContainText("Active");
+  await expect(row(page, "Team Support")).toContainText("Active");
+  await expect(row(page, "Studio Display")).toContainText("Archived");
+
+  // Undo puts every row back as it was.
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(row(page, "Studio Display")).toContainText("Draft");
 });
 
 test("a bulk action with a precheck and a parameter runs on the ready rows only", async ({
