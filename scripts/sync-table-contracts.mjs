@@ -49,6 +49,7 @@ for (const file of [
   "filter-menu.ts",
   "option-icon.ts",
   "filetree-model.ts",
+  "history-url.ts",
   "filetree-controller.ts",
   "folder-directory.ts",
   "facets-model.ts",

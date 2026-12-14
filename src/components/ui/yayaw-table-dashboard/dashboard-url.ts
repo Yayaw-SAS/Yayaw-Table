@@ -4,6 +4,7 @@
  * keeps them. Shared by the React and Vue editions (synced to Vue); the
  * encoding is `dashboard-model.ts`'s.
  */
+import { writeHistoryUrl } from "../yayaw-table/utils/history-url";
 import {
   type DashboardViewerFilters,
   readDashboardFilterValues,
@@ -41,6 +42,6 @@ export function writeDashboardUrlFilters(
   const url = new URL(window.location.href);
   url.search = search;
   if (url.href !== window.location.href) {
-    window.history.replaceState(window.history.state, "", url);
+    writeHistoryUrl(url);
   }
 }

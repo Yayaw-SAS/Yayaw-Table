@@ -6,6 +6,7 @@
  * keyboard state machine, search with ancestors, expanded-state serialization,
  * formats and windowing. The data controller lives in `filetree-controller.ts`.
  */
+import { writeHistoryUrl } from "./history-url";
 import {
   resolveGalleryMedia,
   type TableGalleryMediaConfig,
@@ -2000,7 +2001,7 @@ export function writeFileTreeFolderParam(
   } else {
     url.searchParams.delete(key);
   }
-  window.history.replaceState(window.history.state, "", url);
+  writeHistoryUrl(url);
 }
 
 // ---------------------------------------------------------------- layout
