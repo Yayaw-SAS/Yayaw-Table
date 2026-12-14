@@ -15,6 +15,7 @@ import {
   BULK_CONFIRM_ABOVE,
   type BulkEditPlan,
   type BulkFieldOperation,
+  type BulkFindReplace,
   type BulkOperationField,
   type BulkOperationId,
   type BulkRowChange,
@@ -23,6 +24,9 @@ import {
   bulkConfirmReasons,
   bulkEmptyValue,
   bulkFieldOperations,
+  bulkFindReplaceOf,
+  bulkItemCounts,
+  bulkOperationFieldOf,
   bulkOperationIsAmount,
   bulkOperationMissingValue,
   bulkPlanChanges,
@@ -48,7 +52,7 @@ import FormDialog from "./FormDialog.vue";
 type BulkStep = "edit" | "preview" | "result" | "running";
 const UNDO_DURATION_MS = 10_000;
 /** Operations whose value is typed in the field's own editor. */
-const usesEditor = (op: BulkOperationId): boolean => op === "replace" || op === "add" || op === "remove" || op === "append";
+const usesEditor = (op: BulkOperationId): boolean => op === "replace" || op === "add" || op === "remove" || op === "append" || op === "swap";
 
 const context = useTableContext();
 const words = computed(() => bulkWords(context.locale, context.translations.value));
@@ -64,6 +68,8 @@ const touched = ref<Record<string, boolean>>({});
 const applied = ref<string[]>([]);
 const ops = ref<Record<string, BulkOperationId>>({});
 const amounts = ref<Record<string, string>>({});
+const finds = ref<Record<string, BulkFindReplace>>({});
+const swapKeys = ref<Record<string, string[]>>({});
 const step = ref<BulkStep>("edit");
 const plan = ref<BulkEditPlan>();
 const confirmed = ref(false);
@@ -128,23 +134,24 @@ watch([validationConfig, ruleContext], async (_next, _previous, onCleanup) => {
     if (!cancelled) draftValid.value = false;
   }
 }, { immediate: true });
-const shapeOf = (field: FormFieldDefinition): BulkOperationField => {
-  const extra = field as FormFieldDefinition & { multiple?: boolean; withTime?: boolean; timeZone?: string };
-  return {
-    name: field.name, label: field.label, type: field.type, required: field.required,
-    bulk: field.bulk, bulkEdit: field.bulkEdit, unique: field.unique, readOnly: field.readOnly,
-    multiple: extra.multiple, withTime: extra.withTime, timeZone: extra.timeZone,
-    options: Array.isArray(field.options) ? field.options : columnOf(field.name)?.options,
-  };
-};
+const shapeOf = (field: FormFieldDefinition): BulkOperationField =>
+  bulkOperationFieldOf(field, columnOf(field.name)?.options);
 // A field a rule now hides or locks on some row leaves the draft (and the patch).
 const shapes = computed(() => new Map(applied.value.flatMap(name => {
   const field = fieldOf(name);
   return field && bulkFieldEditable(field, ruleContext.value) ? [[name, shapeOf(field)] as const] : [];
 })));
+const itemsOf = (shape: BulkOperationField) => bulkItemCounts(shape, rows, value => bulkValueLabel(shape, value, words.value));
 const operationOf = (name: string): BulkFieldOperation => {
   const op = opOf(name);
   // A plain copy: the planner clones the value, which a reactive proxy cannot be.
+  if (op === "findReplace") return { op, value: bulkFindReplaceOf(finds.value[name]) };
+  if (op === "swap") {
+    const shape = shapes.value.get(name);
+    const keys = swapKeys.value[name] ?? [];
+    const from = (shape ? itemsOf(shape) : []).filter(item => keys.includes(item.key)).map(item => item.value);
+    return { op, value: cloneFormValue({ from, to: values.value[name] }) };
+  }
   return { op, value: cloneFormValue(bulkOperationIsAmount(op) ? amounts.value[name] : values.value[name]) };
 };
 const drafts = computed<BulkDraftField[]>(() => applied.value.flatMap(name => {
@@ -156,6 +163,9 @@ const drafts = computed<BulkDraftField[]>(() => applied.value.flatMap(name => {
     operations: bulkFieldOperations(shape),
     op: opOf(name),
     amount: amounts.value[name] ?? "",
+    find: bulkFindReplaceOf(finds.value[name]),
+    swapItems: opOf(name) === "swap" ? itemsOf(shape) : undefined,
+    swapKeys: swapKeys.value[name] ?? [],
     summary: bulkSummaryText(summarizeBulkValues(shape, rows, value => bulkValueLabel(shape, value, words.value)), words.value),
     missing: bulkOperationMissingValue(operationOf(name), context.locale),
     mixed: bulkMixedDependenciesOf(field, ruleContext.value),
@@ -176,6 +186,7 @@ function setFieldValue(name: string, value: unknown): void {
 }
 const startValue = (op: BulkOperationId, name: string): unknown => {
   if (op === "add" || op === "remove") return [];
+  if (op === "swap") return Array.isArray(initialFormValues(config.value, initial)[name]) ? [] : null;
   if (op === "append") return "";
   return initialFormValues(config.value, initial)[name];
 };
@@ -204,6 +215,7 @@ const computePlan = (): BulkEditPlan => planBulkEdit({
   operations: Object.fromEntries(applied.value.map(name => [name, operationOf(name)])),
   blockRow: row => (context.config.table.canEditRow?.(row) === false ? "" : undefined),
   blockedReason: words.value.blockedReadOnly,
+  unknownValueReason: words.value.unknownValue,
   options: { locale: context.locale },
 });
 const adapter = (): BulkUpdateAdapter | undefined => {
@@ -313,7 +325,9 @@ const title = computed(() => (count === 1 ? words.value.titleOne : words.value.t
         <p v-if="formError" class="yayaw-error" role="alert">{{ formError }}</p>
         <fieldset v-show="step === 'edit'" class="yayaw-form-fields" :disabled="!canSave">
           <BulkEditorFields :drafts="drafts" :available="available" :blocked="blocked" :words="words" :disabled="!canSave"
-            @add="addField" @remove="removeField" @operation="chooseOperation" @amount="(name, value) => { amounts = { ...amounts, [name]: value }; }">
+            @add="addField" @remove="removeField" @operation="chooseOperation" @amount="(name, value) => { amounts = { ...amounts, [name]: value }; }"
+            @find="(name, value) => { finds = { ...finds, [name]: value }; }"
+            @swap="(name, keys) => { swapKeys = { ...swapKeys, [name]: keys }; }">
             <template #field="{ field }">
               <DynamicField :field="field" :model-value="values[field.name]" :context="ruleContext" :error="errors[field.name]" :errors="errors" :touched="touched[field.name]" @update:model-value="setFieldValue(field.name, $event)" />
             </template>

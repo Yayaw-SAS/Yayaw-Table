@@ -7844,6 +7844,61 @@
 .yayaw-bulk-amount {
   max-width: 12rem;
 }
+.yayaw-bulk-find-replace {
+  display: grid;
+  gap: 8px;
+}
+.yayaw-bulk-find-replace-inputs {
+  display: grid;
+  gap: 8px;
+}
+@media (min-width: 640px) {
+  .yayaw-bulk-find-replace-inputs {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.yayaw-bulk-swap {
+  display: grid;
+  gap: 12px;
+}
+.yayaw-bulk-swap-from {
+  display: grid;
+  gap: 6px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.yayaw-bulk-swap-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 12rem;
+  overflow-y: auto;
+}
+.yayaw-bulk-swap-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--yayaw-border);
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.875rem;
+}
+.yayaw-bulk-swap-item[data-checked] {
+  border-color: var(--yayaw-primary);
+}
+.yayaw-bulk-swap-item:has(:focus-visible) {
+  box-shadow: 0 0 0 2px var(--yayaw-ring, var(--yayaw-primary));
+}
+.yayaw-bulk-match-case {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  font-size: 0.875rem;
+}
 .yayaw-bulk-danger {
   color: var(--yayaw-danger);
 }

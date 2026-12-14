@@ -8,6 +8,8 @@ type BulkHelper =
   | "bulkEditorWords"
   | "bulkFieldExclusion"
   | "bulkFieldOperations"
+  | "bulkItemCounts"
+  | "bulkOperationFieldOf"
   | "bulkOperationLabel"
   | "bulkOperationMissingValue"
   | "bulkPlanChanges"
@@ -106,6 +108,7 @@ export function bulkOperationsSuite(
       "replace",
       "add",
       "remove",
+      "swap",
       "clear",
     ]);
     assert.deepEqual(bulk.bulkFieldOperations(price), [
@@ -123,6 +126,7 @@ export function bulkOperationsSuite(
     assert.deepEqual(bulk.bulkFieldOperations(description), [
       "keep",
       "replace",
+      "findReplace",
       "append",
       "clear",
     ]);
@@ -139,7 +143,7 @@ export function bulkOperationsSuite(
         type: "tablePicker",
         multiple: true,
       }),
-      ["keep", "replace", "add", "remove", "clear"]
+      ["keep", "replace", "add", "remove", "swap", "clear"]
     );
     assert.deepEqual(bulk.bulkFieldOperations({ name: "on", type: "switch" }), [
       "keep",
@@ -502,6 +506,240 @@ export function bulkOperationsSuite(
     );
   });
 
+  test("a table picker holds several records unless tablePicker.multiple is false", () => {
+    const relation = (multiple?: boolean) =>
+      bulk.bulkOperationFieldOf({
+        name: "medias",
+        label: "Medias",
+        type: "tablePicker",
+        tablePicker: { tableType: "media", multiple },
+      } as Parameters<typeof bulk.bulkOperationFieldOf>[0]);
+    assert.deepEqual(bulk.bulkFieldOperations(relation()), [
+      "keep",
+      "replace",
+      "add",
+      "remove",
+      "swap",
+      "clear",
+    ]);
+    assert.deepEqual(bulk.bulkFieldOperations(relation(false)), [
+      "keep",
+      "replace",
+      "swap",
+      "clear",
+    ]);
+    const files = bulk.bulkOperationFieldOf({
+      name: "files",
+      type: "file",
+      typeOptions: { multiple: true },
+    } as Parameters<typeof bulk.bulkOperationFieldOf>[0]);
+    assert.ok(bulk.bulkFieldOperations(files).includes("add"));
+    assert.ok(
+      bulk
+        .bulkFieldOperations({ name: "emails", type: "pastedList" })
+        .includes("remove")
+    );
+  });
+
+  test("relations add and remove one record whatever form its id takes", () => {
+    const medias = { name: "medias", label: "Medias", type: "multiSelect" };
+    // A row's loaded relations against the picker's ids, as text or numbers.
+    const row = [
+      { id: 12, name: "Le Monde" },
+      { id: 15, name: "Libération" },
+    ];
+    assert.deepEqual(
+      bulk.applyBulkOperation(
+        medias,
+        { op: "add", value: ["12", 20, 20] },
+        row
+      ),
+      [...row, 20]
+    );
+    assert.deepEqual(
+      bulk.applyBulkOperation(medias, { op: "remove", value: ["15"] }, row),
+      [row[0]]
+    );
+    // Nothing to add or remove leaves the row untouched (no request).
+    assert.equal(
+      bulk.applyBulkOperation(medias, { op: "add", value: [12] }, row),
+      row
+    );
+    assert.equal(
+      bulk.applyBulkOperation(medias, { op: "remove", value: [99] }, row),
+      row
+    );
+  });
+
+  test("replace a value swaps it only on the rows holding it", () => {
+    const plan = bulk.planBulkEdit({
+      targets,
+      fields: [markets],
+      operations: {
+        markets: { op: "swap", value: { from: ["FR"], to: ["ES"] } },
+      },
+    });
+    assert.deepEqual(
+      plan.rows.map((row) => row.patch.markets),
+      [["ES"], ["ES", "DE"], undefined]
+    );
+    assert.equal(plan.unchanged, 1);
+    // A replacement already held is not doubled.
+    assert.deepEqual(
+      bulk.applyBulkOperation(
+        markets,
+        { op: "swap", value: { from: ["FR"], to: ["DE"] } },
+        ["FR", "DE"]
+      ),
+      ["DE"]
+    );
+    const statuses = bulk.planBulkEdit({
+      targets,
+      fields: [status],
+      operations: {
+        status: { op: "swap", value: { from: ["draft"], to: "active" } },
+      },
+    });
+    assert.deepEqual(
+      statuses.rows.map((row) => row.status),
+      ["same", "same", "change"]
+    );
+    assert.equal(
+      bulk.bulkOperationMissingValue({
+        op: "swap",
+        value: { from: [], to: "a" },
+      }),
+      true
+    );
+    assert.equal(
+      bulk.bulkOperationMissingValue({ op: "swap", value: { from: ["a"] } }),
+      true
+    );
+    const items = bulk.bulkItemCounts(
+      markets,
+      targets.map((target) => target.row),
+      String
+    );
+    assert.deepEqual(
+      items.map((item) => [item.label, item.count]),
+      [
+        ["FR", 2],
+        ["DE", 1],
+      ]
+    );
+  });
+
+  test("find and replace keeps the rest of the text, case ignored unless asked", () => {
+    const find = (value: unknown, text: string) =>
+      bulk.applyBulkOperation(description, { op: "findReplace", value }, text);
+    assert.equal(
+      find({ find: "paris", replace: "Lyon" }, "Paris office, PARIS desk"),
+      "Lyon office, Lyon desk"
+    );
+    assert.equal(
+      find({ find: "paris", replace: "Lyon", matchCase: true }, "Paris paris"),
+      "Paris Lyon"
+    );
+    assert.equal(find({ find: "(EU)", replace: "" }, "Sales (EU)"), "Sales ");
+    assert.equal(find({ find: "$1", replace: "$&" }, "a $1 b"), "a $& b");
+    assert.equal(
+      bulk.applyBulkOperation(
+        description,
+        { op: "findReplace", value: { find: "x", replace: "y" } },
+        null
+      ),
+      null
+    );
+    assert.equal(
+      bulk.bulkOperationMissingValue({
+        op: "findReplace",
+        value: { find: "", replace: "y" },
+      }),
+      true
+    );
+  });
+
+  test("money, measures and periods change relatively and keep their unit", () => {
+    const fee = { name: "fee", type: "money" };
+    assert.deepEqual(
+      bulk.applyBulkOperation(
+        fee,
+        { op: "increasePercent", value: 10 },
+        { amount: 200, currency: "EUR" }
+      ),
+      { amount: 220, currency: "EUR" }
+    );
+    assert.equal(
+      bulk.applyBulkOperation(fee, { op: "increaseBy", value: 5 }, 10),
+      15
+    );
+    assert.deepEqual(
+      bulk.applyBulkOperation(
+        { name: "weight", type: "measure" },
+        { op: "increaseBy", value: -1 },
+        { value: 3, unit: "kg" }
+      ),
+      { value: 2, unit: "kg" }
+    );
+    assert.ok(
+      bulk
+        .bulkFieldOperations({ name: "period", type: "dateRange" })
+        .includes("shiftDays")
+    );
+    assert.deepEqual(
+      bulk.applyBulkOperation(
+        { name: "period", type: "dateRange" },
+        { op: "shiftDays", value: 2 },
+        { start: "2026-12-30", end: null }
+      ),
+      { start: "2027-01-01", end: null }
+    );
+    assert.deepEqual(
+      bulk.applyBulkOperation(
+        { name: "launch", type: "zonedDateTime" },
+        { op: "shiftDays", value: 2 },
+        { at: "2026-03-28T08:00:00.000Z", timeZone: "Europe/Paris" }
+      ),
+      { at: "2026-03-30T07:00:00.000Z", timeZone: "Europe/Paris" }
+    );
+  });
+
+  test("a relative change on a field no row holds refuses the rows instead of overwriting", () => {
+    const tagIds = { name: "tagIds", label: "Tags", type: "multiSelect" };
+    const plan = bulk.planBulkEdit({
+      targets: [
+        { id: "a", row: { tags: [{ id: 1 }, { id: 2 }] } },
+        { id: "b", row: { tags: [] } },
+      ],
+      fields: [tagIds],
+      operations: { tagIds: { op: "add", value: [9] } },
+      unknownValueReason: "Unknown: {fields}",
+    });
+    assert.equal(plan.changed, 0);
+    assert.equal(plan.blocked, 2);
+    assert.equal(plan.rows[0]?.reason, "Unknown: Tags");
+    // Replacing does not read the current value: it still applies.
+    const replaced = bulk.planBulkEdit({
+      targets: [{ id: "a", row: { tags: [] } }],
+      fields: [tagIds],
+      operations: { tagIds: { op: "replace", value: [9] } },
+    });
+    assert.equal(replaced.changed, 1);
+    // A key missing from some rows only is an empty value.
+    const some = bulk.planBulkEdit({
+      targets: [
+        { id: "a", row: { tagIds: [1] } },
+        { id: "b", row: {} },
+      ],
+      fields: [tagIds],
+      operations: { tagIds: { op: "add", value: [9] } },
+    });
+    assert.deepEqual(
+      some.rows.map((row) => row.patch.tagIds),
+      [[1, 9], [9]]
+    );
+  });
+
   test("operation labels read naturally in both languages", () => {
     const fr = bulk.bulkEditorWords("fr");
     assert.equal(bulk.bulkOperationLabel(price, "replace", fr), "Fixer à");
@@ -516,6 +754,14 @@ export function bulkOperationsSuite(
     assert.equal(
       bulk.fillBulkWords(fr.previewCount, { changed: 4, total: 6 }),
       "4 sur 6 changent"
+    );
+    assert.equal(
+      bulk.bulkOperationLabel(description, "findReplace", fr),
+      "Rechercher et remplacer"
+    );
+    assert.equal(
+      bulk.bulkOperationLabel(markets, "swap", fr),
+      "Remplacer une valeur"
     );
   });
 }

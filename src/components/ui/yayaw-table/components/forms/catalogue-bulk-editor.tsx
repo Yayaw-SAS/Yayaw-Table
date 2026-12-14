@@ -15,6 +15,7 @@ import {
   BULK_CONFIRM_ABOVE,
   type BulkEditPlan,
   type BulkFieldOperation,
+  type BulkFindReplace,
   type BulkOperationField,
   type BulkOperationId,
   type BulkRowChange,
@@ -23,6 +24,9 @@ import {
   bulkConfirmReasons,
   bulkEmptyValue,
   bulkFieldOperations,
+  bulkFindReplaceOf,
+  bulkItemCounts,
+  bulkOperationFieldOf,
   bulkOperationIsAmount,
   bulkOperationMissingValue,
   bulkPlanChanges,
@@ -89,7 +93,11 @@ const UNDO_DURATION_MS = 10_000;
 
 /** Operations whose value is typed in the field's own editor. */
 const usesEditor = (op: BulkOperationId) =>
-  op === "replace" || op === "add" || op === "remove" || op === "append";
+  op === "replace" ||
+  op === "add" ||
+  op === "remove" ||
+  op === "append" ||
+  op === "swap";
 
 interface ColumnLike {
   id?: string;
@@ -125,31 +133,6 @@ function withColumnBulk(
   };
 }
 
-function bulkShape(
-  field: AnyFieldDefinition,
-  columnOptions?: unknown
-): BulkOperationField {
-  const extra = field as {
-    multiple?: boolean;
-    withTime?: boolean;
-    timeZone?: string;
-  };
-  return {
-    name: field.name,
-    label: field.label,
-    type: field.type,
-    required: field.required,
-    bulk: field.bulk,
-    bulkEdit: field.bulkEdit,
-    unique: field.unique,
-    readOnly: field.readOnly,
-    multiple: extra.multiple,
-    withTime: extra.withTime,
-    timeZone: extra.timeZone,
-    options: Array.isArray(field.options) ? field.options : columnOptions,
-  };
-}
-
 /** The value an operation starts with in the field's editor. */
 function startValue(
   op: BulkOperationId,
@@ -159,6 +142,9 @@ function startValue(
 ): unknown {
   if (op === "add" || op === "remove") {
     return [];
+  }
+  if (op === "swap") {
+    return Array.isArray(initialFormValues(config, initial)[name]) ? [] : null;
   }
   if (op === "append") {
     return "";
@@ -347,6 +333,8 @@ function BulkEditorForm({
   const [applied, setApplied] = useState<string[]>([]);
   const [ops, setOps] = useState<Record<string, BulkOperationId>>({});
   const [amounts, setAmounts] = useState<Record<string, string>>({});
+  const [finds, setFinds] = useState<Record<string, BulkFindReplace>>({});
+  const [swapKeys, setSwapKeys] = useState<Record<string, string[]>>({});
   const initial = useMemo(
     () => commonBulkValues(targets.map((target) => target.row)),
     [targets]
@@ -482,19 +470,42 @@ function BulkEditorForm({
     applied.flatMap((name) => {
       const field = fieldOf(name);
       return field && bulkFieldEditable(field, ruleContext)
-        ? [[name, bulkShape(field, columnOptions.get(name))]]
+        ? [[name, bulkOperationFieldOf(field, columnOptions.get(name))]]
         : [];
     })
   );
+  const label = (shape: BulkOperationField) => (value: unknown) =>
+    bulkValueLabel(shape, value, words);
+  const itemsOf = (shape: BulkOperationField) =>
+    bulkItemCounts(
+      shape,
+      remaining.map((target) => target.row),
+      label(shape)
+    );
   const operationOf = (name: string): BulkFieldOperation => {
     const op = opOf(name);
+    if (op === "findReplace") {
+      return { op, value: bulkFindReplaceOf(finds[name]) };
+    }
+    if (op === "swap") {
+      const shape = shapes.get(name);
+      const keys = swapKeys[name] ?? [];
+      const items = shape ? itemsOf(shape) : [];
+      return {
+        op,
+        value: {
+          from: items
+            .filter((item) => keys.includes(item.key))
+            .map((item) => item.value),
+          to: values[name],
+        },
+      };
+    }
     return {
       op,
       value: bulkOperationIsAmount(op) ? amounts[name] : values[name],
     };
   };
-  const label = (shape: BulkOperationField) => (value: unknown) =>
-    bulkValueLabel(shape, value, words);
   const drafts: BulkDraftField[] = applied.flatMap((name) => {
     const field = fieldOf(name);
     const shape = shapes.get(name);
@@ -509,6 +520,9 @@ function BulkEditorForm({
         operations: bulkFieldOperations(shape),
         op,
         amount: amounts[name] ?? "",
+        find: bulkFindReplaceOf(finds[name]),
+        swapItems: op === "swap" ? itemsOf(shape) : undefined,
+        swapKeys: swapKeys[name] ?? [],
         summary: bulkSummaryText(
           summarizeBulkValues(
             shape,
@@ -557,6 +571,7 @@ function BulkEditorForm({
       blockRow: (row) =>
         tableConfig.table.canEditRow?.(row) === false ? "" : undefined,
       blockedReason: words.blockedReadOnly,
+      unknownValueReason: words.unknownValue,
       options: { locale },
     });
 
@@ -722,6 +737,12 @@ function BulkEditorForm({
               }
               onAmountChange={(name, value) =>
                 setAmounts((previous) => ({ ...previous, [name]: value }))
+              }
+              onFindChange={(name, value) =>
+                setFinds((previous) => ({ ...previous, [name]: value }))
+              }
+              onSwapChange={(name, keys) =>
+                setSwapKeys((previous) => ({ ...previous, [name]: keys }))
               }
               onOperationChange={(name, op) => {
                 setOps((previous) => ({ ...previous, [name]: op }));

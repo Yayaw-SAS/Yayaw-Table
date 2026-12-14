@@ -21,6 +21,8 @@ export const BULK_OPERATIONS = [
   "increasePercent",
   "shiftDays",
   "append",
+  "findReplace",
+  "swap",
 ] as const;
 
 /** One operation of a bulk draft field. */
@@ -61,6 +63,25 @@ export interface BulkOperationField {
   options?: unknown;
   /** Text appended by "append" goes on a new line in long text. */
   multiline?: boolean;
+  /** Field type options (`file` with `multiple`, money, measure…). */
+  typeOptions?: { multiple?: boolean } & Record<string, unknown>;
+}
+
+/**
+ * "Replace one value by another": rows holding one of `from` get `to`
+ * instead (lists keep their other items); other rows are left as they are.
+ */
+export interface BulkSwap {
+  from: unknown[];
+  to: unknown;
+}
+
+/** What "find and replace" looks for in each row's text, and what it puts instead. */
+export interface BulkFindReplace {
+  find: string;
+  replace: string;
+  /** Upper and lower case must match (off by default). */
+  matchCase?: boolean;
 }
 
 /** The operation chosen for a field, with its value or amount. */
@@ -78,7 +99,18 @@ export type BulkFieldKind =
   | "other"
   | "text";
 
-const MULTI_TYPES = new Set(["multiSelect", "tags", "multiOption"]);
+const MULTI_TYPES = new Set([
+  "multiSelect",
+  "tags",
+  "multiOption",
+  "pastedList",
+]);
+/** Field types storing a number inside an object, with the key holding it. */
+const STRUCTURED_NUMBER_KEYS: Record<string, string> = {
+  money: "amount",
+  measure: "value",
+  priceOrPercent: "value",
+};
 const NUMBER_TYPES = new Set([
   "number",
   "money",
@@ -87,7 +119,13 @@ const NUMBER_TYPES = new Set([
   "integer",
   "rating",
 ]);
-const DATE_TYPES = new Set(["date", "dateTime", "datetime"]);
+const DATE_TYPES = new Set([
+  "date",
+  "dateTime",
+  "datetime",
+  "dateRange",
+  "zonedDateTime",
+]);
 const TEXT_TYPES = new Set([
   "text",
   "string",
@@ -109,10 +147,14 @@ const CHOICE_TYPES = new Set([
 
 /** The family of a field's type, which decides its operations. */
 export function bulkFieldKind(field: BulkOperationField): BulkFieldKind {
-  if (MULTI_TYPES.has(field.type) || field.multiple === true) {
+  if (
+    MULTI_TYPES.has(field.type) ||
+    field.multiple === true ||
+    (field.type === "file" && field.typeOptions?.multiple === true)
+  ) {
     return "multi";
   }
-  if (NUMBER_TYPES.has(field.type)) {
+  if (NUMBER_TYPES.has(field.type) || field.type in STRUCTURED_NUMBER_KEYS) {
     return "number";
   }
   if (DATE_TYPES.has(field.type)) {
@@ -128,12 +170,12 @@ export function bulkFieldKind(field: BulkOperationField): BulkFieldKind {
 }
 
 const KIND_OPERATIONS: Record<BulkFieldKind, readonly BulkOperationId[]> = {
-  multi: ["replace", "add", "remove", "clear"],
+  multi: ["replace", "add", "remove", "swap", "clear"],
   number: ["replace", "increaseBy", "increasePercent", "clear"],
   date: ["replace", "shiftDays", "clear"],
-  text: ["replace", "append", "clear"],
+  text: ["replace", "findReplace", "append", "clear"],
   boolean: ["replace"],
-  choice: ["replace", "clear"],
+  choice: ["replace", "swap", "clear"],
   other: ["replace", "clear"],
 };
 
@@ -150,6 +192,56 @@ export function bulkFieldExclusion(
     return "unique";
   }
   return field.readOnly === true ? "readOnly" : undefined;
+}
+
+const recordOf = (value: unknown): Record<string, unknown> =>
+  value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+
+/**
+ * What bulk operations read of a form field (React or Vue), with the
+ * column's options as a fallback: a `tablePicker` holds several records
+ * unless `tablePicker.multiple` is `false`.
+ */
+export function bulkOperationFieldOf(
+  field: {
+    name: string;
+    label?: string;
+    type: string;
+    required?: boolean;
+    bulk?: BulkFieldSetting;
+    bulkEdit?: boolean;
+    unique?: boolean | readonly string[];
+    readOnly?: boolean;
+    options?: unknown;
+  },
+  columnOptions?: unknown
+): BulkOperationField {
+  const extra = field as Record<string, unknown>;
+  const picker = recordOf(extra.tablePicker);
+  const typeOptions = recordOf(extra.typeOptions);
+  let multiple: boolean | undefined =
+    typeof extra.multiple === "boolean" ? extra.multiple : undefined;
+  if (field.type === "tablePicker") {
+    multiple = picker.multiple !== false;
+  }
+  return {
+    name: field.name,
+    label: field.label,
+    type: field.type,
+    required: field.required,
+    bulk: field.bulk,
+    bulkEdit: field.bulkEdit,
+    unique: field.unique,
+    readOnly: field.readOnly,
+    multiple,
+    withTime: extra.withTime === true ? true : undefined,
+    timeZone: typeof extra.timeZone === "string" ? extra.timeZone : undefined,
+    multiline: extra.multiline === true ? true : undefined,
+    options: Array.isArray(field.options) ? field.options : columnOptions,
+    typeOptions: Object.keys(typeOptions).length ? typeOptions : undefined,
+  };
 }
 
 /** The value "clear" writes: `[]` for lists, `""` for text, `null` otherwise. */
@@ -191,6 +283,40 @@ export const bulkOperationNeedsValue = (op: BulkOperationId): boolean =>
 export const bulkOperationIsAmount = (op: BulkOperationId): boolean =>
   op === "increaseBy" || op === "increasePercent" || op === "shiftDays";
 
+/** The values replaced and their replacement, from a "swap" value. */
+export function bulkSwapOf(value: unknown): BulkSwap {
+  const object = recordOf(value);
+  return {
+    from: Array.isArray(object.from) ? object.from : [],
+    to: object.to,
+  };
+}
+
+/** The search and replacement of a "find and replace" value (empty when unset). */
+export function bulkFindReplaceOf(value: unknown): BulkFindReplace {
+  const object = recordOf(value);
+  return {
+    find: typeof object.find === "string" ? object.find : "",
+    replace: typeof object.replace === "string" ? object.replace : "",
+    matchCase: object.matchCase === true,
+  };
+}
+
+const REGEXP_SPECIALS = /[.*+?^${}()|[\]\\]/g;
+
+/** Every match of the search in a text replaced (case ignored unless `matchCase`). */
+export function bulkFindReplaceText(text: string, value: unknown): string {
+  const { find, replace, matchCase } = bulkFindReplaceOf(value);
+  if (!find) {
+    return text;
+  }
+  if (matchCase) {
+    return text.split(find).join(replace);
+  }
+  const pattern = new RegExp(find.replace(REGEXP_SPECIALS, "\\$&"), "giu");
+  return text.replace(pattern, () => replace);
+}
+
 /** `null`, `undefined`, `""` and `[]` are empty. */
 export const isBulkEmpty = (value: unknown): boolean =>
   value === null ||
@@ -205,6 +331,30 @@ export function sameBulkValue(left: unknown, right: unknown): boolean {
   }
   return JSON.stringify(left) === JSON.stringify(right);
 }
+
+const ITEM_KEYS = ["id", "_id", "value", "key"];
+
+/** The identity of a list item: a record's id (or value), else its text. */
+function bulkItemKey(item: unknown): string {
+  if (item && typeof item === "object" && !Array.isArray(item)) {
+    const record = item as Record<string, unknown>;
+    for (const key of ITEM_KEYS) {
+      const id = record[key];
+      if (typeof id === "string" || typeof id === "number") {
+        return String(id);
+      }
+    }
+    return JSON.stringify(item);
+  }
+  return String(item);
+}
+
+/**
+ * Two list items are the same record: `12`, `"12"` and `{ id: 12, name }`
+ * all name record 12 (a picker's ids against a row's loaded relations).
+ */
+export const sameBulkItem = (left: unknown, right: unknown): boolean =>
+  sameBulkValue(left, right) || bulkItemKey(left) === bulkItemKey(right);
 
 /** A number stored as a number or as text ("15.00", "1 234,5"). */
 export function bulkNumber(value: unknown, locale = "en"): number | undefined {
@@ -228,6 +378,13 @@ export function bulkOperationMissingValue(
   }
   if (bulkOperationIsAmount(operation.op)) {
     return bulkNumber(operation.value, locale) === undefined;
+  }
+  if (operation.op === "findReplace") {
+    return !bulkFindReplaceOf(operation.value).find;
+  }
+  if (operation.op === "swap") {
+    const swap = bulkSwapOf(operation.value);
+    return swap.from.length === 0 || isBulkEmpty(swap.to);
   }
   return isBulkEmpty(operation.value);
 }
@@ -289,6 +446,53 @@ export interface BulkApplyOptions {
   decimals?: number;
 }
 
+/** A date range moves both of its days; an open end stays open. */
+function shiftDateRange(current: unknown, days: number): unknown {
+  const shift = (day: unknown) =>
+    typeof day === "string" && day
+      ? shiftBulkDate(day.slice(0, 10), days)
+      : day;
+  if (Array.isArray(current)) {
+    return current.map(shift);
+  }
+  const range = recordOf(current);
+  return { ...range, start: shift(range.start), end: shift(range.end) };
+}
+
+function shiftDates(
+  field: BulkOperationField,
+  current: unknown,
+  days: number,
+  options: BulkApplyOptions
+): unknown {
+  if (isBulkEmpty(current)) {
+    return current;
+  }
+  if (field.type === "dateRange") {
+    return shiftDateRange(current, days);
+  }
+  if (field.type === "zonedDateTime") {
+    // The instant keeps its wall-clock time in the zone it was picked in.
+    const zoned = recordOf(current);
+    return typeof zoned.at === "string"
+      ? {
+          ...zoned,
+          at: shiftBulkDate(zoned.at, days, {
+            withTime: true,
+            timeZone:
+              typeof zoned.timeZone === "string"
+                ? zoned.timeZone
+                : (field.timeZone ?? options.timeZone),
+          }),
+        }
+      : current;
+  }
+  return shiftBulkDate(current, days, {
+    withTime: field.withTime || field.type !== "date",
+    timeZone: field.timeZone ?? options.timeZone,
+  });
+}
+
 function applyAmount(
   field: BulkOperationField,
   operation: BulkFieldOperation,
@@ -297,10 +501,21 @@ function applyAmount(
 ): unknown {
   const amount = bulkNumber(operation.value, options.locale) ?? 0;
   if (operation.op === "shiftDays") {
-    return shiftBulkDate(current, Math.trunc(amount), {
-      withTime: field.withTime || field.type !== "date",
-      timeZone: field.timeZone ?? options.timeZone,
-    });
+    return shiftDates(field, current, Math.trunc(amount), options);
+  }
+  // Money, measures… change their number and keep their currency or unit.
+  const key = STRUCTURED_NUMBER_KEYS[field.type];
+  if (key && current && typeof current === "object") {
+    const object = recordOf(current);
+    const changed = applyAmount(
+      { ...field, type: "number" },
+      operation,
+      object[key],
+      options
+    );
+    return sameBulkValue(changed, object[key])
+      ? current
+      : { ...object, [key]: changed };
   }
   const number = bulkNumber(current, options.locale);
   if (number === undefined) {
@@ -312,6 +527,70 @@ function applyAmount(
       ? number + amount
       : number * (1 + amount / 100);
   return roundNumber(next, options.decimals);
+}
+
+/** Lists swap the matching items in place; single values change only on a match. */
+function applySwap(
+  field: BulkOperationField,
+  value: unknown,
+  current: unknown
+): unknown {
+  const { from, to } = bulkSwapOf(value);
+  const matches = (item: unknown) =>
+    from.some((candidate) => sameBulkItem(candidate, item));
+  if (bulkFieldKind(field) !== "multi") {
+    return !isBulkEmpty(current) && matches(current)
+      ? structuredClone(to)
+      : current;
+  }
+  const list = listOf(current);
+  const index = list.findIndex(matches);
+  if (index < 0) {
+    return current;
+  }
+  const kept = list.filter((item) => !matches(item));
+  const added = listOf(to).filter(
+    (item, position, all) =>
+      !kept.some((existing) => sameBulkItem(existing, item)) &&
+      all.findIndex((other) => sameBulkItem(other, item)) === position
+  );
+  // The replacement takes the place of the first replaced item.
+  const before = list.slice(0, index).filter((item) => !matches(item));
+  return [...before, ...structuredClone(added), ...kept.slice(before.length)];
+}
+
+/** The items held across the selection, most frequent first (lists counted item by item). */
+export function bulkItemCounts(
+  field: BulkOperationField,
+  rows: readonly Record<string, unknown>[],
+  label: (value: unknown) => string
+): BulkValueCount[] {
+  const counts = new Map<string, BulkValueCount>();
+  const multi = bulkFieldKind(field) === "multi";
+  for (const row of rows) {
+    const value = row[field.name];
+    const items = multi ? listOf(value) : [value];
+    const seen = new Set<string>();
+    for (const item of items) {
+      if (isBulkEmpty(item)) {
+        continue;
+      }
+      const key = bulkItemKey(item);
+      if (seen.has(key)) {
+        continue;
+      }
+      seen.add(key);
+      const entry = counts.get(key);
+      if (entry) {
+        entry.count += 1;
+      } else {
+        counts.set(key, { key, value: item, label: label(item), count: 1 });
+      }
+    }
+  }
+  return [...counts.values()].sort(
+    (a, b) => b.count - a.count || a.label.localeCompare(b.label)
+  );
 }
 
 /** The value a row gets from an operation, computed on its stored value. */
@@ -331,15 +610,19 @@ export function applyBulkOperation(
     case "add": {
       const list = listOf(current);
       const added = listOf(operation.value).filter(
-        (item) => !list.some((existing) => sameBulkValue(existing, item))
+        (item, index, all) =>
+          !list.some((existing) => sameBulkItem(existing, item)) &&
+          all.findIndex((other) => sameBulkItem(other, item)) === index
       );
-      return [...list, ...added];
+      return added.length ? [...list, ...added] : current;
     }
     case "remove": {
       const removed = listOf(operation.value);
-      return listOf(current).filter(
-        (item) => !removed.some((value) => sameBulkValue(value, item))
+      const list = listOf(current);
+      const kept = list.filter(
+        (item) => !removed.some((value) => sameBulkItem(value, item))
       );
+      return kept.length === list.length ? current : kept;
     }
     case "append": {
       const text = isBulkEmpty(current) ? "" : String(current);
@@ -349,6 +632,12 @@ export function applyBulkOperation(
       }
       return `${text}${field.multiline || field.type === "textarea" ? "\n" : " "}${addition}`;
     }
+    case "swap":
+      return applySwap(field, operation.value, current);
+    case "findReplace":
+      return typeof current === "string"
+        ? bulkFindReplaceText(current, operation.value)
+        : current;
     case "increaseBy":
     case "increasePercent":
     case "shiftDays":
@@ -533,7 +822,38 @@ export interface BulkPlanInput {
     | ((field: BulkOperationField) => BulkApplyOptions);
   /** Reason shown when `blockRow` returns an empty string. */
   blockedReason?: string;
+  /**
+   * Reason shown when a relative change (add, remove, find and replace,
+   * increase, shift…) targets a field that no selected row holds (the form
+   * field reads another key than the rows): the rows are refused rather than
+   * computed from an empty value, which would overwrite what they hold.
+   */
+  unknownValueReason?: string;
 }
+
+/** Operations computed from each row's current value. */
+export const bulkOperationIsRelative = (op: BulkOperationId): boolean =>
+  op !== "keep" && op !== "replace" && op !== "clear";
+
+/**
+ * The fields a relative change needs that no selected row holds. A key
+ * missing from some rows only is an empty value; missing from all, the
+ * rows' current values are unknown.
+ */
+const unknownFields = (
+  fields: readonly BulkOperationField[],
+  operations: BulkPlanInput["operations"],
+  targets: readonly BulkEditTargetRow[]
+): BulkOperationField[] =>
+  fields.filter((field) => {
+    const op = operations[field.name]?.op;
+    return (
+      op !== undefined &&
+      bulkOperationIsRelative(op) &&
+      targets.length > 0 &&
+      targets.every((target) => !Object.hasOwn(target.row, field.name))
+    );
+  });
 
 const TITLE_KEYS = ["name", "title", "label", "subject"];
 
@@ -561,7 +881,8 @@ const isActive = (
 function planRow(
   input: BulkPlanInput,
   fields: readonly BulkOperationField[],
-  target: BulkEditTargetRow
+  target: BulkEditTargetRow,
+  unknown: readonly BulkOperationField[] = []
 ): BulkPlanRow {
   const label = (input.rowLabel ?? bulkRowLabel)(target.row, target.id);
   const reason = input.blockRow?.(target.row);
@@ -572,6 +893,20 @@ function planRow(
       row: target.row,
       status: "blocked",
       reason: reason || input.blockedReason,
+      changes: [],
+      patch: {},
+    };
+  }
+  if (unknown.length) {
+    return {
+      id: target.id,
+      label,
+      row: target.row,
+      status: "blocked",
+      reason: fill(
+        input.unknownValueReason ?? "Current value unknown: {fields}",
+        { fields: unknown.map((field) => field.label ?? field.name).join(", ") }
+      ),
       changes: [],
       patch: {},
     };
@@ -613,7 +948,10 @@ export function planBulkEdit(input: BulkPlanInput): BulkEditPlan {
   const fields = input.fields.filter((field) =>
     isActive(input.operations[field.name], locale)
   );
-  const rows = input.targets.map((target) => planRow(input, fields, target));
+  const unknown = unknownFields(fields, input.operations, input.targets);
+  const rows = input.targets.map((target) =>
+    planRow(input, fields, target, unknown)
+  );
   const clears = fields
     .filter((field) => input.operations[field.name]?.op === "clear")
     .filter((field) =>
@@ -929,12 +1267,27 @@ export const bulkEditorWords = (locale = "en") =>
         opIncreasePercent: "Augmenter de %",
         opShiftDays: "Décaler de N jours",
         opAppend: "Ajouter à la fin",
+        opFindReplace: "Rechercher et remplacer",
+        opSwap: "Remplacer une valeur",
+        swapFrom: "Valeurs à remplacer",
+        swapFromNone: "Aucune valeur dans la sélection.",
+        swapTo: "Remplacer par",
+        swapHint:
+          "Seules les lignes qui ont une de ces valeurs changent ; leurs autres valeurs sont conservées.",
+        swapRequired:
+          "Cochez au moins une valeur à remplacer et choisissez son remplaçant.",
+        findLabel: "Rechercher",
+        replaceWithLabel: "Remplacer par",
+        matchCase: "Respecter la casse",
+        findReplaceHint:
+          "Chaque occurrence est remplacée ; le reste du texte est conservé. Laissez « Remplacer par » vide pour supprimer le texte trouvé.",
         operationLabel: "Modification de {field}",
         valueLabel: "Nouvelle valeur",
         amountIncreaseBy: "Valeur à ajouter (négative pour retirer)",
         amountPercent: "Pourcentage (négatif pour baisser)",
         amountDays: "Nombre de jours (négatif pour reculer)",
         valueRequired: "Choisissez une valeur, ou « Vider ».",
+        findRequired: "Saisissez le texte à rechercher.",
         keepHint: "Inchangé tant que vous ne choisissez pas de modification.",
         clearHint: "La valeur sera vidée sur les lignes concernées.",
         summarySame: "Même valeur partout : {value}",
@@ -981,6 +1334,8 @@ export const bulkEditorWords = (locale = "en") =>
         undoFailed: "Annulation impossible sur {count} lignes",
         chooseFirst: "Choisir {field}",
         blockedReadOnly: "En lecture seule",
+        unknownValue:
+          "Valeur actuelle inconnue ({fields}) : ligne laissée telle quelle",
         blockedRow: "Ne peut pas être modifiée",
         notConfigured: "La modification groupée n’est pas configurée.",
         notEditable:
@@ -1006,12 +1361,27 @@ export const bulkEditorWords = (locale = "en") =>
         opIncreasePercent: "Increase by %",
         opShiftDays: "Shift by days",
         opAppend: "Append",
+        opFindReplace: "Find and replace",
+        opSwap: "Replace a value",
+        swapFrom: "Values to replace",
+        swapFromNone: "No value in the selection.",
+        swapTo: "Replace with",
+        swapHint:
+          "Only rows holding one of these values change; their other values are kept.",
+        swapRequired:
+          "Tick at least one value to replace and choose its replacement.",
+        findLabel: "Find",
+        replaceWithLabel: "Replace with",
+        matchCase: "Match case",
+        findReplaceHint:
+          "Every match is replaced; the rest of the text is kept. Leave “Replace with” empty to delete the text found.",
         operationLabel: "Change to {field}",
         valueLabel: "New value",
         amountIncreaseBy: "Amount to add (negative to subtract)",
         amountPercent: "Percentage (negative to lower)",
         amountDays: "Number of days (negative to go back)",
         valueRequired: "Choose a value, or pick Clear.",
+        findRequired: "Type the text to find.",
         keepHint: "Unchanged unless you pick a change.",
         clearHint: "The value will be cleared on the affected rows.",
         summarySame: "Same value everywhere: {value}",
@@ -1058,6 +1428,7 @@ export const bulkEditorWords = (locale = "en") =>
         undoFailed: "Could not undo on {count} rows",
         chooseFirst: "Choose {field}",
         blockedReadOnly: "Read-only",
+        unknownValue: "Current value unknown ({fields}): row left as is",
         blockedRow: "Cannot be changed",
         notConfigured: "Bulk update is not configured.",
         notEditable:
@@ -1097,6 +1468,8 @@ export function bulkOperationLabel(
     increasePercent: words.opIncreasePercent,
     shiftDays: words.opShiftDays,
     append: words.opAppend,
+    findReplace: words.opFindReplace,
+    swap: words.opSwap,
   };
   return labels[op];
 }
