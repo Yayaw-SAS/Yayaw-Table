@@ -2653,8 +2653,8 @@
   ],
   "meta": {
     "registryUrl": "https://table.yayaw.app/r/yayaw-table.json",
-    "version": "3.52.0",
-    "versionedRegistryUrl": "https://table.yayaw.app/r/v3.52.0/yayaw-table.json"
+    "version": "3.53.0",
+    "versionedRegistryUrl": "https://table.yayaw.app/r/v3.53.0/yayaw-table.json"
   },
   "type": "registry:block"
 }
