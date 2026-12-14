@@ -93,6 +93,11 @@ const assignChanged = <T>(
   }
 };
 
+/** Typing and other quick edits are written to the URL together after this pause. */
+const URL_WRITE_DELAY_MS = 40;
+/** Keys that may open a page before the pause ends; typing keeps its pause. */
+const NAVIGATION_KEYS = new Set(["Enter", " "]);
+
 export interface ViewHistoryOptions {
   history?: "push";
 }
@@ -601,8 +606,38 @@ export const useTableState = <TData extends TableRecord>({
     }
     if (urlTimer) {
       clearTimeout(urlTimer);
+    } else {
+      // A press that may navigate (a row, a link, Enter) writes what is
+      // pending first: the page it opens must not take the list's last
+      // keystrokes with it, and Back returns to them.
+      window.addEventListener("pointerdown", flushUrl, { capture: true });
+      window.addEventListener("keydown", flushOnKey, { capture: true });
     }
-    urlTimer = setTimeout(commitUrl, 40);
+    urlTimer = setTimeout(flushUrl, URL_WRITE_DELAY_MS);
+  };
+  /** Writes a pending URL now; nothing when none is waiting. */
+  const flushUrl = (): void => {
+    if (!urlTimer) {
+      return;
+    }
+    dropPendingUrl();
+    commitUrl();
+  };
+  const flushOnKey = (event: KeyboardEvent): void => {
+    if (NAVIGATION_KEYS.has(event.key)) {
+      flushUrl();
+    }
+  };
+  /** Forgets a pending write, as when the table leaves the page. */
+  const dropPendingUrl = (): void => {
+    if (urlTimer) {
+      clearTimeout(urlTimer);
+      urlTimer = undefined;
+    }
+    if (typeof window !== "undefined") {
+      window.removeEventListener("pointerdown", flushUrl, { capture: true });
+      window.removeEventListener("keydown", flushOnKey, { capture: true });
+    }
   };
 
   /** Resolve partial saved views against catalogue defaults, never the previously selected view. */
@@ -812,9 +847,8 @@ export const useTableState = <TData extends TableRecord>({
     window.addEventListener("popstate", fromUrl);
   });
   onBeforeUnmount(() => {
-    if (urlTimer) {
-      clearTimeout(urlTimer);
-    }
+    // By now the location may be another page's: a late write would land there.
+    dropPendingUrl();
     if (typeof window !== "undefined") {
       window.removeEventListener("popstate", fromUrl);
     }

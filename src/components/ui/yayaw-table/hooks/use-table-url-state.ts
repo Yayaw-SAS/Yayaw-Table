@@ -63,20 +63,34 @@ import { autoPageState } from "./use-auto-page-size";
 function debounce<T extends (...args: unknown[]) => void>(
   func: T,
   wait: number
-): T & { cancel: () => void } {
+): T & { cancel: () => void; flush: () => void } {
   let timeout: NodeJS.Timeout | null = null;
+  let pending: unknown[] | null = null;
   const cancel = () => {
     if (timeout) {
       clearTimeout(timeout);
       timeout = null;
     }
+    pending = null;
+  };
+  /** Runs the waiting call now; nothing when none is waiting. */
+  const flush = () => {
+    const args = pending;
+    cancel();
+    if (args) {
+      func(...args);
+    }
   };
   const debounced = ((...args: unknown[]) => {
     cancel();
-    timeout = setTimeout(() => func(...args), wait);
+    pending = args;
+    timeout = setTimeout(flush, wait);
   }) as T;
-  return Object.assign(debounced, { cancel });
+  return Object.assign(debounced, { cancel, flush });
 }
+
+/** Keys that may open a page before a search pause ends; typing keeps its pause. */
+const NAVIGATION_KEYS = new Set(["Enter", " "]);
 
 // Debug flag to help track sorting issues
 const _DEBUG = false;
@@ -966,7 +980,23 @@ export function useTableUrlState({
       }
     }, 150);
     debouncedSetParamRef.current = debouncedSetParam;
+    // A press that may navigate (a row, a link, Enter) writes a pending search
+    // or filter first: the page it opens must not take the list's last
+    // keystrokes with it, and Back returns to them.
+    const flushOnKey = (event: KeyboardEvent) => {
+      if (NAVIGATION_KEYS.has(event.key)) {
+        debouncedSetParam.flush();
+      }
+    };
+    window.addEventListener("pointerdown", debouncedSetParam.flush, {
+      capture: true,
+    });
+    window.addEventListener("keydown", flushOnKey, { capture: true });
     return () => {
+      window.removeEventListener("pointerdown", debouncedSetParam.flush, {
+        capture: true,
+      });
+      window.removeEventListener("keydown", flushOnKey, { capture: true });
       debouncedSetParam.cancel();
       debouncedSetParamRef.current = null;
     };

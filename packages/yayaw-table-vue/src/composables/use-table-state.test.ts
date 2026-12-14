@@ -287,6 +287,24 @@ it("keeps the router's location in step, so Back from a record returns to the fi
   );
 });
 
+it("writes a pending search before a press that may open another page", async () => {
+  const state = openLink({});
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  state.search.value = "echo";
+  await nextTick();
+  // Typing keeps its pause: a letter key writes nothing yet.
+  window.dispatchEvent(new KeyboardEvent("keydown", { key: "o" }));
+  expect(urlKey("paged-q")).toBeNull();
+  // A row click starts with a pointer press: the URL is written before it.
+  window.dispatchEvent(new Event("pointerdown"));
+  expect(urlKey("paged-q")).toBe("echo");
+
+  state.search.value = "foxtrot";
+  await nextTick();
+  window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+  expect(urlKey("paged-q")).toBe("foxtrot");
+});
+
 it("sets only what back or forward changed, as React does", async () => {
   vi.useFakeTimers();
   onTestFinished(() => {
