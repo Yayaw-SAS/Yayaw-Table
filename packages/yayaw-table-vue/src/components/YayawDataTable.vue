@@ -466,6 +466,9 @@ watch(status, notification => {
 const translations = computed(() =>
   createTranslations(props.locale, { ...config.translations.keys, ...props.translations })
 );
+/** The heading of a table neither the host nor its config names. */
+const defaultHeading = (key: string) =>
+  String(translations.value[key] ?? "").replaceAll("{name}", props.tableType);
 // Grouping over every row stopped at `groupingMaxRows`.
 const groupingTruncatedText = computed(() => {
   const value = translations.value["grouping.truncated"];
@@ -903,9 +906,9 @@ defineExpose({ refresh, getViewConfig: () => viewConfig.value });
   <section ref="selectionRoot" data-yayaw-table-selection-scope="" class="yayaw-table" :class="className" :data-density="state.density.value" :style="densityStyle" tabindex="-1">
     <header v-if="config.table.showToolbarHeader" class="yayaw-header">
       <div>
-        <h2 class="yayaw-title">{{ title ?? config.translations.keys.title ?? `${tableType} Table` }}</h2>
+        <h2 class="yayaw-title">{{ title ?? config.translations.keys.title ?? defaultHeading("table.default_title") }}</h2>
         <p class="yayaw-description">
-          {{ description ?? config.translations.keys.description ?? `Manage your ${tableType}` }}
+          {{ description ?? config.translations.keys.description ?? defaultHeading("table.default_description") }}
         </p>
       </div>
     </header>

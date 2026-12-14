@@ -51,6 +51,8 @@ export const defaultTranslations: Required<
   >
 > &
   DataTableTranslations = {
+  "table.default_title": "{name} Table",
+  "table.default_description": "Manage your {name}",
   "views.view": "View",
   "views.settings": "View settings",
   "display.table": "Table",
@@ -373,6 +375,8 @@ export const defaultTranslations: Required<
 };
 
 export const frenchTranslations: DataTableTranslations = {
+  "table.default_title": "Tableau {name}",
+  "table.default_description": "Gérez les données {name}",
   "calculations.calculate": "Calculer",
   "calculations.selection": "Sélection",
   "calculations.page": "Cette page",

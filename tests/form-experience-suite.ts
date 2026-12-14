@@ -211,6 +211,22 @@ export function formExperienceSuite(test: Test, api: FormExperienceApi): void {
       ["name", "email"]
     );
     assert.equal(summary.formError, undefined);
+    // A message that names its field is the link: no "Name: Name is…".
+    assert.deepEqual(
+      summary.items.map((item) => [item.link, item.rest]),
+      [
+        ["Name is required", ""],
+        ["Email is required", ""],
+      ]
+    );
+    assert.deepEqual(
+      api
+        .formErrorSummary({ name: "Too short" }, [
+          { name: "name", label: "Name" },
+        ])
+        .items.map((item) => [item.link, item.rest]),
+      [["Name", ": Too short"]]
+    );
     assert.equal(
       api.formErrorSummary({ form: "Server down" }, []).formError,
       "Server down"

@@ -60,7 +60,10 @@ import { resolveFacets } from "../utils/facets-model";
 import { folderTreeOf } from "../utils/folder-directory";
 import { isFileTreeAvailable } from "../utils/filetree-model";
 import { isFormModeEnabled } from "../utils/form-view";
-import { resolveTranslationsToUiStrings } from "../providers/translation-cache";
+import {
+  resolveTranslationsToUiStrings,
+  translatedOr,
+} from "../providers/translation-cache";
 import type { TableGanttViewConfig } from "../planning/types";
 import type {
   TableDisplayMode,
@@ -262,6 +265,7 @@ function resolveDataTableHeaderContent({
   description,
   tableType,
   title,
+  translate,
   translations,
 }: {
   configDescription?: string;
@@ -269,6 +273,7 @@ function resolveDataTableHeaderContent({
   description?: string;
   tableType: string;
   title?: string;
+  translate: Parameters<typeof translatedOr>[0];
   translations?: DataTableTranslations;
 }) {
   const translationText = translations as
@@ -280,9 +285,16 @@ function resolveDataTableHeaderContent({
       description ||
       translationText?.description ||
       configDescription ||
-      `Manage your ${tableType}`,
+      translatedOr(translate, "table.default_description", "Manage your {name}", {
+        name: tableType,
+      }),
     displayTitle:
-      title || translationText?.title || configTitle || `${tableType} Table`,
+      title ||
+      translationText?.title ||
+      configTitle ||
+      translatedOr(translate, "table.default_title", "{name} Table", {
+        name: tableType,
+      }),
   };
 }
 
@@ -843,7 +855,7 @@ function DataTableContent({
   );
 
   // Nested translations from TableProvider (used to resolve for DataTableUIProvider)
-  const { translations: nestedTranslations } = useTranslations();
+  const { t: translate, translations: nestedTranslations } = useTranslations();
 
   // Use our data table hook to get everything we need
   const {
@@ -893,6 +905,7 @@ function DataTableContent({
     description,
     tableType,
     title,
+    translate,
     translations: nestedTranslations,
   });
 

@@ -5,6 +5,10 @@ import { useId } from "react";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Switch } from "@/components/ui/switch";
 import { useTranslations } from "../../../providers/table-provider";
+import {
+  fieldLabel as kitLabel,
+  translationLookup,
+} from "../../../utils/field-kit";
 import type { CheckboxFieldDefinition, FormFieldApi } from "../types";
 
 interface SwitchFieldProps {
@@ -13,7 +17,7 @@ interface SwitchFieldProps {
 }
 
 export function SwitchField({ field, fieldApi }: SwitchFieldProps) {
-  const { t } = useTranslations();
+  const { locale, t, translations } = useTranslations();
   const controlId = useId();
   const isChecked = Boolean(fieldApi.state.value);
   const errors = fieldApi.state.meta.errors;
@@ -21,37 +25,26 @@ export function SwitchField({ field, fieldApi }: SwitchFieldProps) {
     ? errors.map((e) => (typeof e === "string" ? e : String(e)))
     : [];
   const fieldLabel = field.labelKey ? t(field.labelKey) : field.label;
-  const enabledStateLabel = (() => {
-    const valueEnabled = t("value.enabled");
-    if (valueEnabled !== "value.enabled") {
-      return valueEnabled;
-    }
-    const advancedActive = t("filters.advanced.active");
-    if (advancedActive !== "filters.advanced.active") {
-      return advancedActive;
-    }
-    return "Enabled";
-  })();
-  const disabledStateLabel = (() => {
-    const valueDisabled = t("value.disabled");
-    if (valueDisabled !== "value.disabled") {
-      return valueDisabled;
-    }
-    const advancedOff = t("filters.advanced.off");
-    if (advancedOff !== "filters.advanced.off") {
-      return advancedOff;
-    }
-    return "Disabled";
-  })();
+  // A host translation of `value.enabled` / `value.disabled` wins; else the
+  // kit's own On / Off in the table's language.
+  const hostLabel = (key: string) => {
+    const text = t(key);
+    return text && text !== key ? text : undefined;
+  };
+  const translate = translationLookup(translations);
+  const enabledStateLabel =
+    hostLabel("value.enabled") ?? kitLabel("fields.on", locale, translate);
+  const disabledStateLabel =
+    hostLabel("value.disabled") ?? kitLabel("fields.off", locale, translate);
   const switchStateLabel = isChecked ? enabledStateLabel : disabledStateLabel;
 
   return (
     <Field data-invalid={!fieldApi.state.meta.isValid}>
-      <div className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
-        <div className="space-y-0.5">
+      <div className="flex flex-row items-center justify-between gap-3 rounded-lg border p-3 shadow-sm">
+        <div className="min-w-0 space-y-0.5">
           <FieldLabel htmlFor={controlId}>{fieldLabel}</FieldLabel>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <span className="text-muted-foreground text-xs">
             {switchStateLabel}
           </span>

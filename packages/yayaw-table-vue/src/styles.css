@@ -1052,6 +1052,11 @@
   color: var(--yayaw-muted-foreground);
   transform: translateY(-50%);
 }
+/* The first column has no padding before it to hold the lock: it follows the label, as in React. */
+.yayaw-data-grid thead th:first-child .yayaw-header-lock {
+  position: static;
+  transform: none;
+}
 .yayaw-column-resize-handle {
   position: absolute;
   z-index: 4;
