@@ -31,8 +31,8 @@
   ],
   "meta": {
     "registryUrl": "https://table.yayaw.app/r/yayaw-table-connector-google-sheets.json",
-    "version": "3.53.1",
-    "versionedRegistryUrl": "https://table.yayaw.app/r/v3.53.1/yayaw-table-connector-google-sheets.json"
+    "version": "3.53.2",
+    "versionedRegistryUrl": "https://table.yayaw.app/r/v3.53.2/yayaw-table-connector-google-sheets.json"
   },
   "type": "registry:lib"
 }
