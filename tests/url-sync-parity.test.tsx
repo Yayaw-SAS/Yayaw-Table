@@ -430,3 +430,27 @@ it("keeps a display mode's rows when back or forward keeps the query, as Vue doe
   expect(listed).toHaveLength(loaded.listed);
   expect(revisions.at(-1)).toBe(loaded.revision);
 });
+
+it("writes a pending search before a press that may open another page, as Vue does", async () => {
+  const table = await openColumnLink({});
+  const soon = () =>
+    act(() => new Promise((resolve) => setTimeout(resolve, 80)));
+  await act(() => {
+    table.state.setGlobalSearchFromUI("echo");
+  });
+  // Typing keeps its pause: a letter key writes nothing yet.
+  window.dispatchEvent(new KeyboardEvent("keydown", { key: "o" }));
+  await soon();
+  expect(table.params.get("paged-q")).toBeNull();
+  // A row click starts with a pointer press: the search is written before it.
+  window.dispatchEvent(new Event("pointerdown"));
+  await soon();
+  expect(table.params.get("paged-q")).toBe("echo");
+
+  await act(() => {
+    table.state.setGlobalSearchFromUI("foxtrot");
+  });
+  window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+  await soon();
+  expect(table.params.get("paged-q")).toBe("foxtrot");
+});
