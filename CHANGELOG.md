@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.53.1
+
+### Patch Changes
+
+- dbf31a7: Connectors: a column mapped after the first sync is now written to the target even when the target does not have it yet (a Google Sheets or Excel header that does not exist), instead of being ignored on every later sync. The header is added on write; Notion reports `property_missing` until "Prepare" creates the property.
+
 ## 3.53.0
 
 ### Minor Changes

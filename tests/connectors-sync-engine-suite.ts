@@ -1387,22 +1387,68 @@ export function connectorsSyncEngineSuite(
     );
   });
 
-  test("a column the target does not have yet is filled once it exists", async () => {
+  test("a column mapped after a sync is written where the target lacks it", async () => {
+    // A sheet without the header yet: the column is unknown on that side.
     const current = await linkedWorld();
     edit(current.table, "r1", { site: "Paris" });
     const input = {
       mapping: siteMapping,
       conflictRule: "target-wins" as const,
     };
-    const before = await run(current, input);
-    assert.equal(changes(before.plan), 0);
+    const first = await run(current, input);
+    assert.deepEqual(
+      first.plan.updateInTarget.map((item) => [item.columns, item.values]),
+      [[["site"], { site: "Paris" }]]
+    );
+    assert.deepEqual(filled(first.plan), [
+      ["r1", "page-1", "site", "Site", "target", "Paris"],
+    ]);
+    assert.deepEqual(site(current), ["Paris", "Paris"]);
+    // Synced once both sides hold it.
+    const second = await run(current, input);
+    assert.equal(changes(second.plan), 0);
+    assert.equal(current.state.links[0]?.baseValues?.site, "Paris");
+    edit(current.table, "r1", { site: "Lyon" });
+    assert.deepEqual(
+      plan(current, input).updateInTarget.map((item) => item.values),
+      [{ site: "Lyon" }]
+    );
+
+    const hashOnly = await linkedWorld({ storeBaseValues: false });
+    edit(hashOnly.table, "r1", { site: "Paris" });
+    const hashed = await run(hashOnly, {
+      ...input,
+      storeBaseValues: false,
+    });
+    assert.deepEqual(
+      hashed.plan.updateInTarget.map((item) => item.values),
+      [{ site: "Paris" }]
+    );
+    assert.deepEqual(site(hashOnly), ["Paris", "Paris"]);
+  });
+
+  test("a column the target lacks is left alone when it cannot be written", async () => {
+    const cases: [string, Partial<PlanSyncInput>, unknown][] = [
+      ["empty", {}, ""],
+      ["pull", { direction: "pull" }, "Paris"],
+      ["owned", { ownership: { site: "target" } }, "Paris"],
+    ];
+    for (const [name, extra, value] of cases) {
+      const current = await linkedWorld();
+      edit(current.table, "r1", { site: value });
+      const planned = plan(current, { mapping: siteMapping, ...extra });
+      assert.deepEqual([changes(planned), planned.initialized], [0, []], name);
+    }
+    // Still unsynced: once the target holds the column, it is filled.
+    const current = await linkedWorld();
+    edit(current.table, "r1", { site: "Paris" });
+    await run(current, { mapping: siteMapping, direction: "pull" });
     assert.equal(
       Object.hasOwn(current.state.links[0]?.baseValues ?? {}, "site"),
       false
     );
-    // "Prepare" added the field: every record now holds it, empty.
     edit(current.target, "page-1", { site: null });
-    const after = await run(current, input);
+    const after = await run(current, { mapping: siteMapping });
     assert.deepEqual(
       after.plan.updateInTarget.map((item) => item.values),
       [{ site: "Paris" }]
