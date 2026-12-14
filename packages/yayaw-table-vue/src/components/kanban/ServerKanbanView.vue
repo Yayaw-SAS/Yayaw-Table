@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import KanbanLanePicker from "./KanbanLanePicker.vue";
+import KanbanLaneTitle from "./KanbanLaneTitle.vue";
+import { kanbanLaneAttributes } from "../../kanban-colors";
+import { useKanbanSettings } from "../../composables/use-kanban-settings";
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import { GripVertical } from "lucide-vue-next";
 import InitialsAvatar from "../controls/InitialsAvatar.vue";
@@ -13,6 +16,7 @@ import { isKanbanDragControl, kanbanKeyboardDirection } from "../../kanban-move"
 import { fieldText } from "../../table-contracts";
 const props = defineProps<{ source: ServerKanbanSource; titleColumn: string; propertyIds: string[]; groupBy?: string; canMoveRow?: (row: Record<string, unknown>) => boolean; onMoveRow?: (row: Record<string, unknown>, target: string) => Promise<void>; dragFromCard?: boolean }>();
 const context = useTableContext();
+const { laneColorOf } = useKanbanSettings();
 const state = shallowRef<ServerKanbanState>({ lanes: [], loading: true });
 const limits = computed(() => ({...context.config.table.kanban, ...context.state.kanban.value}));
 let session: ReturnType<typeof createServerKanban> | undefined;
@@ -96,10 +100,10 @@ const keyboardMove = (row: Record<string, unknown>, laneIndex: number, event: Ke
  <p v-if="state.moveError" role="alert">{{ state.moveError }}</p>
  <KanbanLanePicker :lanes="laneWindow.choices" :selected="laneWindow.selected" @change="selectedLane = $event" />
  <div class="yayaw-card-view-shell"><div class="yayaw-kanban" data-kanban-board="">
- <section v-for="(lane, laneIndex) in laneWindow.visible" :key="lane.value" class="yayaw-kanban-lane" :aria-label="lane.label" :data-kanban-lane="lane.value" @dragover.prevent @drop="drop(lane.value)">
- <header><strong>{{ lane.label }}</strong><span class="yayaw-count">{{ lane.totalCount }}</span></header>
+ <section v-for="(lane, laneIndex) in laneWindow.visible" :key="lane.value" class="yayaw-kanban-lane" :aria-label="lane.label" :data-kanban-lane="lane.value" v-bind="kanbanLaneAttributes(laneColorOf(lane.value))" @dragover.prevent @drop="drop(lane.value)">
+ <header><KanbanLaneTitle :color="laneColorOf(lane.value)" :label="lane.label" /><span class="yayaw-count yayaw-kanban-lane-count">{{ lane.totalCount }}</span></header>
  <div class="yayaw-kanban-cards">
- <article v-for="row in lane.rows.slice(0, cardLimit(lane.value))" :key="rowId(row)" class="yayaw-card yayaw-kanban-card" :class="{ 'drag-from-card': dragFromCard && canMove(row) }" :data-row-id="rowId(row)" :tabindex="canMove(row) ? 0 : undefined" :aria-label="fieldText(value(row, titleColumn), column(titleColumn), context.locale, row)" :aria-keyshortcuts="canMove(row) ? 'Alt+Shift+ArrowLeft Alt+Shift+ArrowRight' : undefined" @keydown="keyboardMove(row, laneIndex, $event)" :draggable="isDraggable(row)" :aria-busy="state.moving === rowId(row) || undefined" @pointerdown="press(row, $event)" @dragstart="startDrag(row, $event)" @dragend="dragged = undefined; pressedHandle = undefined">
+ <article v-for="row in lane.rows.slice(0, cardLimit(lane.value))" :key="rowId(row)" class="yayaw-card yayaw-kanban-card yayaw-kanban-card-surface" :class="{ 'drag-from-card': dragFromCard && canMove(row) }" :data-row-id="rowId(row)" :tabindex="canMove(row) ? 0 : undefined" :aria-label="fieldText(value(row, titleColumn), column(titleColumn), context.locale, row)" :aria-keyshortcuts="canMove(row) ? 'Alt+Shift+ArrowLeft Alt+Shift+ArrowRight' : undefined" @keydown="keyboardMove(row, laneIndex, $event)" :draggable="isDraggable(row)" :aria-busy="state.moving === rowId(row) || undefined" @pointerdown="press(row, $event)" @dragstart="startDrag(row, $event)" @dragend="dragged = undefined; pressedHandle = undefined">
  <InitialsAvatar v-if="avatarConfig" class="yayaw-card-avatar" decorative :name="avatarName(row)" :source="avatarSource(row)" :shape="avatarConfig.shape" />
  <button type="button" class="yayaw-button yayaw-button-ghost" :disabled="!source.onActivate" @click="source.onActivate?.(row)">{{ fieldText(value(row, titleColumn), column(titleColumn), context.locale, row) || row.id }}</button>
  <span v-if="canMove(row) && !dragFromCard" class="yayaw-kanban-drag-handle" aria-hidden="true"><GripVertical :size="16" /></span>

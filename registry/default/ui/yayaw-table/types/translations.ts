@@ -430,6 +430,12 @@ export interface DataTableTranslations {
       moveLaneDown?: string;
       /** Button restoring the default lane order and visibility. */
       resetLanes?: string;
+      /** Checkbox coloring the lanes by their values. */
+      laneColors?: string;
+      /** Color picker of one lane; `{lane}` is its name. */
+      laneColor?: string;
+      /** Color choice keeping the lane's own color (option or automatic). */
+      laneColorAutomatic?: string;
     };
     /**
      * Timeline vocabulary. Every key is optional: an omitted key keeps the

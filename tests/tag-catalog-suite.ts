@@ -68,7 +68,8 @@ const NOT_LOADED = /Tags could not be loaded/;
 const TAKEN = /Taken/;
 const CANNOT_CREATE = /cannot be created/;
 const NO_ID = /no id/;
-const AUTOMATIC_HUE = /^hsl\(\d+ 70% 45%\)$/;
+const AUTOMATIC_COLOR =
+  /^var\(--yayaw-tag-(?:brown|orange|yellow|green|blue|purple|pink|red), #[\da-f]{6}\)$/;
 
 const scope = { tableId: "assets", tableType: "assets", columnId: "tags" };
 const catalog: Catalog.TableTag[] = [
@@ -618,7 +619,10 @@ export function tagCatalogSuite(
   });
 
   test("a tag's own color tints its chip; palette names and CSS colors both work", () => {
-    assert.equal(colors.tagColorValue("green"), "#16a34a");
+    assert.equal(
+      colors.tagColorValue("green"),
+      "var(--yayaw-tag-green, #16a34a)"
+    );
     assert.equal(colors.tagColorValue("#abc"), "#abc");
     assert.equal(
       colors.tagColorValue("oklch(0.7 0.1 200)"),
@@ -630,18 +634,26 @@ export function tagCatalogSuite(
     assert.deepEqual(colors.tagAppearance("Print", true, undefined, "red"), {
       colored: true,
       className: "yayaw-tag-tinted",
-      style: { "--yayaw-tag-color": "#dc2626" },
+      style: { "--yayaw-tag-color": "var(--yayaw-tag-red, #dc2626)" },
     });
     assert.deepEqual(colors.tagAppearance("Print", false, undefined, "red"), {
       colored: false,
     });
-    // Without a color of its own, the stored value keeps its automatic hue.
+    // Without a color of its own, the stored value keeps its automatic color.
     assert.deepEqual(
       colors.tagAppearance("t-print", true, undefined, "not a color"),
       colors.tagAppearance("t-print", true)
     );
-    assert.equal(colors.tagSwatchColor("x", true, "blue"), "#2563eb");
-    assert.match(colors.tagSwatchColor("x") ?? "", AUTOMATIC_HUE);
+    assert.equal(
+      colors.tagSwatchColor("x", true, "blue"),
+      "var(--yayaw-tag-blue, #2563eb)"
+    );
+    // Automatic colors are theme tokens of the palette, never gray.
+    assert.match(colors.tagSwatchColor("x") ?? "", AUTOMATIC_COLOR);
+    assert.equal(
+      colors.tagAppearance("x", true).style?.["--yayaw-tag-color"],
+      colors.tagSwatchColor("x")
+    );
     assert.equal(colors.tagSwatchColor("x", false, "blue"), undefined);
     assert.ok(colors.TAG_COLOR_NAMES.every(colors.isTagColorName));
   });

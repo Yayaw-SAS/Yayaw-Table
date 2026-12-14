@@ -623,6 +623,7 @@ The parity contract covers user-visible behavior and serializable catalogue/acti
 | First load | One request for the first page, the loading state until it answers (React skeletons, on the server too; Vue overlay), views mounted once and loading their data once | React `table-loading.test.tsx`, `initial-rows.test.tsx`; Vue `table-loading.test.ts`; Playwright `e2e/filetree.spec.ts` |
 | Kanban updates | Permission-aware local and server moves, failure recovery, authoritative remote counts/cursors, accessible non-pointer movement, handle or whole-card drag (`dragFromCard`) | Vue `parity.test.ts`; React Kanban suites and `kanban-drag-from-card.test.tsx` |
 | Kanban lanes per view | `kanban.lanes` by grouping column (`order`, `hidden`) in saved views and as the table default, merged column by column; hidden lanes hide their cards and are listed under the board; the settings edit them (show, move up/down, reset); server boards arrange their loaded lanes alike | Shared `tests/kanban-lanes-suite.ts`; React `tests/kanban-lanes-avatars.test.tsx`; Vue `components/kanban-lanes-avatars.test.ts` |
+| Kanban lane colors | Notion-like lanes tinted by their value (chosen palette color, `groups[].color`, option `color`, else automatic theme token; empty lane gray), pill titles, tinted counts; `laneColors` switch and per-lane color in the settings, saved with views; server boards alike | Shared `tests/kanban-colors-suite.ts`; React `tests/kanban-lanes-avatars.test.tsx`; Vue `components/kanban-lanes-avatars.test.ts` |
 | Initials avatars | `avatar` on image columns, Kanban, List and Gallery settings: initials and a stable hue from the name where there is no image; decorative beside a shown name, labelled in cells | Shared `tests/initials-avatar-suite.ts`; React `tests/kanban-lanes-avatars.test.tsx`; Vue `components/kanban-lanes-avatars.test.ts` |
 | Selection | Controlled state, cross-page cache, select-all race protection, optional query persistence | React `selection-parity.test.tsx`; Vue component/action suites |
 | Catalogue forms | Generated fields, conditions, async values/options, nested collections, validation, transforms, patch mode | Shared `form-scenarios.json`; both form-contract suites and mounted form suites |
@@ -713,7 +714,7 @@ Verification: `tests/inline-edit-affordance.test.tsx` and the Vue `components/ta
 
 ## Tag items
 
-Tag columns (`type: "tag"`, or `select`/`multiSelect` shown as tags) take `tagItem(value, row)` and `onTagClick(value, row)`, so a tag can follow its row's data instead of a fixed option: a deal's activations named after each activation, green once published. `tagItem` returns `{ label?, tone?, icon?, title? }` for each value; every field falls back to the option's label and color. Both editions resolve colors with the shared `tag-items.ts` (`tagItemAppearance`): a tone (`neutral`, `success`, `warning`, `danger`, `info`) wins over the option's `color`, `tagColorMap` and the automatic hue, and shows even with `coloredTags: false` since it carries meaning. `success`, `warning`, `danger` and `info` tint the tag like a catalog color, from `--yayaw-success`, `--yayaw-warning`, `--yayaw-danger` and `--yayaw-info` (falling back to green, amber, the theme's `--destructive` and the theme's `--primary`), with text mixed to a 4.5:1 contrast on the tint in light and dark themes; `neutral` is the muted tag. Values may be records: keys use their position, and `tagItem` gives their label.
+Tag columns (`type: "tag"`, or `select`/`multiSelect` shown as tags) take `tagItem(value, row)` and `onTagClick(value, row)`, so a tag can follow its row's data instead of a fixed option: a deal's activations named after each activation, green once published. `tagItem` returns `{ label?, tone?, icon?, title? }` for each value; every field falls back to the option's label and color. Both editions resolve colors with the shared `tag-items.ts` (`tagItemAppearance`): a tone (`neutral`, `success`, `warning`, `danger`, `info`) wins over the option's `color`, `tagColorMap` and the automatic palette color, and shows even with `coloredTags: false` since it carries meaning. `success`, `warning`, `danger` and `info` tint the tag like a catalog color, from `--yayaw-success`, `--yayaw-warning`, `--yayaw-danger` and `--yayaw-info` (falling back to green, amber, the theme's `--destructive` and the theme's `--primary`), with text mixed to a 4.5:1 contrast on the tint in light and dark themes; `neutral` is the muted tag. Values may be records: keys use their position, and `tagItem` gives their label.
 
 With `onTagClick`, each tag is a `<button type="button">` marked `[data-tag-button]`. Clicks, double-clicks, pointer-downs and keys on a tag stay on it, as with cell actions: no row click, no inline editing, no drag. `title` is the tag's tooltip; the icon (a React node, a Vue component) is drawn before the label at 12 px. A "+" next to the tags is a `cellActions` entry.
 
@@ -982,7 +983,16 @@ rows. The bulk action bar is the theme's strong surface: `primary` with
 `primary-foreground`, as a floating pill; its destructive action mixes
 `destructive` toward `primary-foreground` to stay readable. Tags take their
 shape from `--yayaw-tag-radius` (default `0.35rem`; `9999px` draws pills) and
-`--yayaw-tag-font-weight` (default `400`). `tests/theme-tokens.test.ts` fails on a
+`--yayaw-tag-font-weight` (default `400`). Tag colors are theme tokens too:
+the palette people pick (`gray`, `brown`, `orange`, `yellow`, `green`, `blue`,
+`purple`, `pink`, `red`) reads `--yayaw-tag-<name>` with the old hex as
+fallback (`tagPaletteColor`), and a value without a color of its own takes one
+of those tokens (never gray) from its stored value (`automaticTagColorName`),
+so a theme recolors every tag, option dot and Kanban lane. Chart series and map
+markers, which need a concrete color, keep a hue from the value
+(`automaticTagHue`). Kanban lanes read `--yayaw-kanban-lane-tint` (7%),
+`--yayaw-kanban-lane-tint-dark` (14%), `--yayaw-kanban-lane-border-tint` (22%)
+and `--yayaw-kanban-card-surface`. `tests/theme-tokens.test.ts` fails on a
 new colour literal or Tailwind palette class in either edition; its `EXEMPT`
 list names the files that hold colours as data (tag palette, chart and map
 models, the printed export, media backdrops) and why.
@@ -4070,7 +4080,7 @@ labels (overridden by `tags.<key>` translations).
   `actions.tags` for good.
 - Colors: `tagAppearance(value, coloredTags, map, color)` takes a tag's own
   color (a `TAG_COLOR_NAMES` palette name or a CSS color, as a tinted chip)
-  over `tagColorMap` and the automatic hue, in cells, cards (Vue through
+  over `tagColorMap` and the automatic palette color, in cells, cards (Vue through
   `CellRenderer`), the Feed and pickers; filter menus show a swatch.
 - Tag picker: React `components/tags/tag-picker.tsx` (Base UI combobox),
   Vue `components/tags/TagPicker.vue` (Reka combobox), same keyboard: arrows
@@ -4168,6 +4178,29 @@ treat them like the card properties. Server boards (`kanban.server`) arrange
 and hide the lanes their source returns the same way; hidden lanes still load.
 `sanitizeViewConfig` keeps well-formed lanes (at most 200 per column) and
 reports malformed ones as invalid values.
+
+## Kanban lane colors
+
+Both editions color each lane by its value, as Notion's boards: the lane is
+tinted with the value's color, its title is a pill of that color with a dot,
+its count is tinted, and cards keep the card surface with an edge of the lane's
+color. The shared `kanban-colors.ts` (`kanbanLaneColor`) picks the color: a
+palette color chosen for the lane (`kanban.lanes[column].colors`, e.g.
+`{ "won": "green" }`) wins, then the host's `kanban.groups[].color`, then the
+option's `color`, then an automatic palette color from the stored value; the
+lane without a value is gray. Lane colors do not follow `coloredTags` (which
+only concerns tags). `kanban.laneColors: false` (table default or saved view)
+draws neutral lanes. The look lives in the shared `kanban-colors.css`; every
+color is a theme token (see Theme tokens), in light and dark themes.
+
+The Kanban settings show a "Color lanes" checkbox above the lanes and, while it
+is on, a swatch and a color picker per lane ("Color of <lane>": Automatic or a
+palette color, named as in "Manage tags"). Both are view state, saved with the
+view like the lane order. Server boards color their lanes the same way.
+`sanitizeViewConfig` keeps `laneColors` and palette colors only (at most 200
+per column). Shared `tests/kanban-colors-suite.ts`; React
+`tests/kanban-lanes-avatars.test.tsx`; Vue
+`components/kanban-lanes-avatars.test.ts`.
 
 ## Initials avatars
 

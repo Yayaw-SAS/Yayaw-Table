@@ -83,6 +83,8 @@ for (const file of [
   "value-format.ts",
   "server-kanban.ts",
   "kanban-lanes.ts",
+  "kanban-colors.ts",
+  "kanban-colors.css",
   "kanban-move.ts",
   "initials-avatar.ts",
   "initials-avatar.css",

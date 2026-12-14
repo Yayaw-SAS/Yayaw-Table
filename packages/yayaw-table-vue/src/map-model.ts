@@ -25,7 +25,7 @@ import {
   viewDisplayLimit,
   viewLimitOptions,
 } from "./table-contracts";
-import { tagAppearance } from "./tag-colors";
+import { automaticTagHue } from "./tag-colors";
 import {
   type ColumnValueFormat,
   formatColumnDate,
@@ -400,8 +400,7 @@ export function markerColor(
   if (typeof option?.color === "string" && option.color) {
     return option.color;
   }
-  const hue = tagAppearance(String(first), true).style?.["--yayaw-tag-hue"];
-  return hue ? `hsl(${hue} 70% 45%)` : undefined;
+  return `hsl(${automaticTagHue(String(first))} 70% 45%)`;
 }
 
 /**

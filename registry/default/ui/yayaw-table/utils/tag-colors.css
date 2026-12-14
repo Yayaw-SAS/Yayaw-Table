@@ -8,19 +8,11 @@
   background: var(--yayaw-muted, var(--muted, #f4f4f5));
   color: var(--yayaw-muted-foreground, var(--muted-foreground, #52525b));
 }
-.yayaw-tag[data-colored="true"]:not([data-custom-color]) {
-  background: hsl(var(--yayaw-tag-hue) 80% 94%);
-  color: hsl(var(--yayaw-tag-hue) 65% 30%);
-}
-.dark .yayaw-tag[data-colored="true"]:not([data-custom-color]),
-[data-theme="dark"] .yayaw-tag[data-colored="true"]:not([data-custom-color]) {
-  background: hsl(var(--yayaw-tag-hue) 45% 22%);
-  color: hsl(var(--yayaw-tag-hue) 80% 85%);
-}
 /*
- * A tag's own color (catalog tags, options with `color`) or its tone's theme
- * color. The text is mixed far enough from the color to keep a 4.5:1 contrast
- * on the tint, even when a theme gives a pale color.
+ * A tag's own color (catalog tags, options with `color`), its tone's theme
+ * color or its automatic palette color (`--yayaw-tag-blue`… from the theme).
+ * The text is mixed far enough from the color to keep a 4.5:1 contrast on
+ * the tint, even when a theme gives a pale color.
  */
 .yayaw-tag.yayaw-tag-tinted {
   background: color-mix(in srgb, var(--yayaw-tag-color) 16%, transparent);

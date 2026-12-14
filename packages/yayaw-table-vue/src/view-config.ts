@@ -362,6 +362,8 @@ export interface ViewKanbanSettings extends KanbanDisplayLimits {
   titleColumn?: string;
   cardColumnIds?: string[];
   showCardLabels?: boolean;
+  /** Color each lane by its value (Notion-like); true by default. */
+  laneColors?: boolean;
   /** Lane order and hidden lanes, by grouping column id. */
   lanes?: KanbanLanes;
   /** Avatar before each card title. */
@@ -1094,6 +1096,9 @@ function normalizeKanbanSettings(
   if (typeof value.showCardLabels === "boolean") {
     settings.showCardLabels = value.showCardLabels;
   }
+  if (typeof value.laneColors === "boolean") {
+    settings.laneColors = value.laneColors;
+  }
   const lanes = normalizeKanbanLanes(value.lanes);
   if (lanes) {
     settings.lanes = lanes;
@@ -1164,6 +1169,7 @@ export const VIEW_MODE_SETTING_KEYS: Readonly<
     "titleColumn",
     "cardColumnIds",
     "showCardLabels",
+    "laneColors",
     "lanes",
     "avatar",
     "maxVisibleLanes",

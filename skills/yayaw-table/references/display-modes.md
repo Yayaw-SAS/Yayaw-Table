@@ -53,7 +53,11 @@ view's own order. Records are never modified by a reorder.
 
 `table.kanban`: `groupBy` (a select or tag column; the view's grouping wins),
 `titleColumn`, `cardColumnIds`, `showCardLabels`, `groups` (fixed lane order,
-`{ value, label }[]`), `allowDragUpdate`, `dragFromCard` (default `false`:
+`{ value, label, color? }[]`), `laneColors` (default `true`: Notion-like lanes
+tinted by their value's color, title as a colored pill; colors come from the
+option's `color`, else an automatic theme palette token `--yayaw-tag-<name>`;
+`lanes[column].colors` picks a palette color per lane, also from the Kanban
+settings), `allowDragUpdate`, `dragFromCard` (default `false`:
 cards drag from their grip handle; `true`: a mouse or touch press anywhere on
 the card, a short click still opens it). A move calls
 `actions.update(id, { [groupBy]: value })` optimistically and rolls back on
@@ -146,7 +150,7 @@ filters and opens the table (not possible when the view matches any rule with
 OR). Imports: `@/components/ui/yayaw-table-chart/chart-renderer`
 (React, shadcn `chart` on Recharts) or
 `@/components/ui/yayaw-table-vue/chart/chart-renderer` (Vue, Unovis); both
-load their library lazily. Colors: option `color`, tag hues or `--chart-1…5`.
+load their library lazily. Colors: option `color`, a hue from the value or `--chart-1…5`.
 
 ## `feed`
 

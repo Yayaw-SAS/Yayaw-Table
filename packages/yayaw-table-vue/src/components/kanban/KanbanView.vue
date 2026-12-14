@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import KanbanLanePicker from "./KanbanLanePicker.vue";
+import KanbanLaneTitle from "./KanbanLaneTitle.vue";
+import { kanbanLaneAttributes } from "../../kanban-colors";
 import ServerKanbanView from "./ServerKanbanView.vue";
 import { canMoveKanbanRows, isKanbanDragControl, kanbanKeyboardDirection, kanbanMovePatch } from "../../kanban-move";
 import { GripVertical } from "lucide-vue-next";
@@ -23,7 +25,7 @@ import {
   mergeKanbanLanes,
 } from "../../kanban-lanes";
 
-const { context, translate, titleColumn, propertyIds, showLabels, groupBy } = useKanbanSettings();
+const { context, translate, titleColumn, propertyIds, showLabels, groupBy, laneColorOf } = useKanbanSettings();
 const dragged = ref<TableRecord>();
 const pending = ref<string>();
 const rows = useCardRows();
@@ -230,13 +232,13 @@ const toggleSelection = (row: TableRecord, checked: boolean): void => {
 
     <KanbanLanePicker :lanes="laneWindow.choices" :selected="laneWindow.selected" @change="selectedLane = $event" />
     <div class="yayaw-kanban" data-kanban-board="">
-      <section v-for="group in groups" :key="group.value" class="yayaw-kanban-lane" :data-kanban-lane="group.value" @dragover.prevent @drop="drop(group.value)">
-        <header><strong>{{ group.label }}</strong><span class="yayaw-count">{{ rowsFor(group.value).length }}</span></header>
+      <section v-for="group in groups" :key="group.value" class="yayaw-kanban-lane" :data-kanban-lane="group.value" v-bind="kanbanLaneAttributes(laneColorOf(group.value))" @dragover.prevent @drop="drop(group.value)">
+        <header><KanbanLaneTitle :color="laneColorOf(group.value)" :label="group.label" /><span class="yayaw-count yayaw-kanban-lane-count">{{ rowsFor(group.value).length }}</span></header>
         <div class="yayaw-kanban-cards">
           <article
             v-for="row in rowsFor(group.value).slice(0, cardLimit(group.value))"
             :key="context.getRowId(row)"
-            class="yayaw-card yayaw-kanban-card"
+            class="yayaw-card yayaw-kanban-card yayaw-kanban-card-surface"
             :class="{ pending: pending === context.getRowId(row), 'drag-from-card': dragFromCard && canDragRow(row) }"
             :data-row-id="context.getRowId(row)"
             :draggable="isDraggable(row)"

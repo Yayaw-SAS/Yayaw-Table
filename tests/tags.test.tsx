@@ -205,7 +205,9 @@ it("names and colors stored tag ids from the catalog, loaded once", async () => 
     "Brand chip"
   );
   expect(brand.className).toContain("yayaw-tag-tinted");
-  expect(brand.getAttribute("style")).toContain("--yayaw-tag-color: #2563eb");
+  expect(brand.getAttribute("style")).toContain(
+    "--yayaw-tag-color: var(--yayaw-tag-blue, #2563eb)"
+  );
   expect(
     tagRequests.filter((request) => request.action === "list")
   ).toHaveLength(1);

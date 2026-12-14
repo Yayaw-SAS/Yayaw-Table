@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { test } from "./fixtures/test";
 
 const EXAMPLE = "/?example=views";
+const PURPLE_LANE = /--yayaw-tag-purple/;
 const DISPLAY_PARAM = "views-display";
 const ADDITIONAL_LANES = /Additional lanes/;
 const SETTINGS = "View settings";
@@ -681,6 +682,33 @@ test("keeps Kanban statuses reachable and reveals more cards on demand", async (
   await expect(cards).toHaveCount(1);
   await laneWithMoreCards.getByRole("button", { name: "Load more" }).click();
   await expect(cards).toHaveCount(2);
+});
+
+test("colors Kanban lanes like Notion, and a view can pick or drop the colors", async ({
+  page,
+}) => {
+  await page.goto(`${EXAMPLE}&${DISPLAY_PARAM}=kanban`);
+  const lanes = page.locator("[data-kanban-board] [data-kanban-lane]");
+  await expect(lanes.first()).toBeVisible();
+  const count = await lanes.count();
+  await expect(page.locator("[data-lane-colored]")).toHaveCount(count);
+  const tint = await lanes
+    .first()
+    .evaluate((lane) => getComputedStyle(lane).backgroundColor);
+  expect(tint).not.toBe("rgb(255, 255, 255)");
+  await expect(lanes.first().locator(".yayaw-kanban-lane-title")).toBeVisible();
+
+  const picked = encodeURIComponent(
+    JSON.stringify({ lanes: { status: { colors: { Draft: "purple" } } } })
+  );
+  await page.goto(`${EXAMPLE}&${DISPLAY_PARAM}=kanban&views-kanban=${picked}`);
+  const draft = lanes.filter({ hasText: "Draft" }).first();
+  await expect(draft).toHaveAttribute("style", PURPLE_LANE);
+
+  const plain = encodeURIComponent(JSON.stringify({ laneColors: false }));
+  await page.goto(`${EXAMPLE}&${DISPLAY_PARAM}=kanban&views-kanban=${plain}`);
+  await expect(lanes.first()).toBeVisible();
+  await expect(page.locator("[data-lane-colored]")).toHaveCount(0);
 });
 
 test("gallery limits fields on mobile and progressively reveals intact groups", async ({

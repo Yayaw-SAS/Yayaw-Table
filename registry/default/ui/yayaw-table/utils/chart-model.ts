@@ -20,7 +20,7 @@ import {
   normalizeFilterEnvelope,
   recordValue,
 } from "./table-contracts";
-import { tagAppearance } from "./tag-colors";
+import { automaticTagHue } from "./tag-colors";
 import {
   type ColumnValueFormat,
   formatColumnDay,
@@ -1768,8 +1768,7 @@ function groupColor(
   if (!(column?.coloredTags ?? input.coloredTags ?? true)) {
     return paletteColor;
   }
-  const hue = tagAppearance(String(key), true).style?.["--yayaw-tag-hue"];
-  return hue ? `hsl(${hue} 70% 55%)` : paletteColor;
+  return `hsl(${automaticTagHue(String(key))} 70% 55%)`;
 }
 
 /** The value a category is sorted, limited and hidden by: the bars' in combo charts. */
