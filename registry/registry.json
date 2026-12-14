@@ -1395,6 +1395,11 @@
           "target": "components/ui/yayaw-table/hooks/use-inline-edit-runtime.ts"
         },
         {
+          "path": "registry/default/ui/yayaw-table/hooks/use-kanban-move-history.ts",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/hooks/use-kanban-move-history.ts"
+        },
+        {
           "path": "registry/default/ui/yayaw-table/hooks/use-mobile.ts",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/hooks/use-mobile.ts"

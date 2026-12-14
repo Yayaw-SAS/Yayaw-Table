@@ -9,10 +9,12 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useKanbanMoveHistory } from "../hooks/use-kanban-move-history";
 import type { TableCatalogueColumnConfig } from "../hooks/use-table-config";
 import { useLocale, useTranslations } from "../providers/table-provider";
 import { translatedOr } from "../providers/translation-cache";
@@ -703,6 +705,27 @@ function LocalDataTableKanbanView<TData extends Record<string, unknown>>({
     return next;
   }, [kanbanColumns, kanbanItems]);
 
+  const boardRef = useRef<HTMLDivElement>(null);
+  const recordMove = useKanbanMoveHistory({
+    root: boardRef,
+    enabled: canDragUpdate === true && Boolean(onMoveRow),
+    resetKey: groupBy,
+    attached: rows.length > 0,
+    apply: async (rowId, target) => {
+      const row = rows.find((item) => item.id === rowId);
+      if (!(row && onMoveRow) || canMoveRecord?.(row.original) === false) {
+        return false;
+      }
+      try {
+        await onMoveRow(row, target);
+        return true;
+      } catch {
+        setKanbanItems(initialKanbanItems);
+        return false;
+      }
+    },
+  });
+
   const handleDragEnd = useCallback(
     (event: DragEndEvent) => {
       if (!canDragUpdate) {
@@ -730,11 +753,16 @@ function LocalDataTableKanbanView<TData extends Record<string, unknown>>({
       if (canMoveRecord?.(activeItem.row.original) === false) {
         return;
       }
-      Promise.resolve(onMoveRow?.(activeItem.row, nextColumn.value)).catch(
-        () => {
+      const move = {
+        rowId: activeItem.row.id,
+        from: activeItem.groupValue,
+        to: nextColumn.value,
+      };
+      Promise.resolve(onMoveRow?.(activeItem.row, nextColumn.value))
+        .then(() => recordMove(move))
+        .catch(() => {
           setKanbanItems(initialKanbanItems);
-        }
-      );
+        });
     },
     [
       canDragUpdate,
@@ -743,6 +771,7 @@ function LocalDataTableKanbanView<TData extends Record<string, unknown>>({
       kanbanColumns,
       kanbanItems,
       onMoveRow,
+      recordMove,
     ]
   );
 
@@ -759,6 +788,7 @@ function LocalDataTableKanbanView<TData extends Record<string, unknown>>({
         className
       )}
       data-kanban-board=""
+      ref={boardRef}
     >
       <KanbanLanePicker
         lanes={laneWindow.choices}

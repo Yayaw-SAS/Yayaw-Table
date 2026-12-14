@@ -3,6 +3,7 @@ import KanbanLanePicker from "./KanbanLanePicker.vue";
 import KanbanLaneTitle from "./KanbanLaneTitle.vue";
 import { kanbanLaneAttributes } from "../../kanban-colors";
 import { useKanbanSettings } from "../../composables/use-kanban-settings";
+import { useKanbanMoveHistory } from "../../composables/use-kanban-move-history";
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import { GripVertical } from "lucide-vue-next";
 import InitialsAvatar from "../controls/InitialsAvatar.vue";
@@ -74,9 +75,26 @@ const startDrag = (row: Record<string, unknown>, event: DragEvent) => {
   if (!isDraggable(row) || isKanbanDragControl(event.target)) { event.preventDefault(); return; }
   dragged.value = rowId(row);
 };
+const findRow = (id: string) => state.value.lanes.flatMap(lane => lane.rows).find(item => rowId(item) === id);
+const laneOf = (id: string) => state.value.lanes.find(lane => lane.rows.some(item => rowId(item) === id))?.value;
+const board = ref<HTMLElement>();
+const recordMove = useKanbanMoveHistory({
+  root: board,
+  enabled: () => Boolean(props.onMoveRow),
+  resetKey: () => [props.groupBy, props.source.queryKey],
+  apply: async (id, target) => {
+    const row = findRow(id);
+    if (!(row && canMove(row) && props.onMoveRow && session)) return false;
+    return await session.move(id, target, props.onMoveRow);
+  },
+});
 const move = async (row: Record<string, unknown>, target: string) => {
-  if (!canMove(row) || !props.onMoveRow) return;
-  await session?.move(rowId(row), target, props.onMoveRow);
+  if (!canMove(row) || !props.onMoveRow || !session) return;
+  const id = rowId(row);
+  const from = laneOf(id);
+  if (await session.move(id, target, props.onMoveRow) && from !== undefined) {
+    recordMove({ rowId: id, from, to: target });
+  }
 };
 const drop = async (target: string) => {
   const row = state.value.lanes.flatMap(lane => lane.rows).find(item => rowId(item) === dragged.value);
@@ -99,7 +117,7 @@ const keyboardMove = (row: Record<string, unknown>, laneIndex: number, event: Ke
  <p v-if="!state.loading && !state.error && !state.lanes.length">{{ label('empty', 'No results') }}</p>
  <p v-if="state.moveError" role="alert">{{ state.moveError }}</p>
  <KanbanLanePicker :lanes="laneWindow.choices" :selected="laneWindow.selected" @change="selectedLane = $event" />
- <div class="yayaw-card-view-shell"><div class="yayaw-kanban" data-kanban-board="">
+ <div class="yayaw-card-view-shell"><div ref="board" class="yayaw-kanban" data-kanban-board="">
  <section v-for="(lane, laneIndex) in laneWindow.visible" :key="lane.value" class="yayaw-kanban-lane" :aria-label="lane.label" :data-kanban-lane="lane.value" v-bind="kanbanLaneAttributes(laneColorOf(lane.value))" @dragover.prevent @drop="drop(lane.value)">
  <header><KanbanLaneTitle :color="laneColorOf(lane.value)" :label="lane.label" /><span class="yayaw-count yayaw-kanban-lane-count">{{ lane.totalCount }}</span></header>
  <div class="yayaw-kanban-cards">

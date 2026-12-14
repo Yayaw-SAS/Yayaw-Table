@@ -623,6 +623,7 @@ The parity contract covers user-visible behavior and serializable catalogue/acti
 | First load | One request for the first page, the loading state until it answers (React skeletons, on the server too; Vue overlay), views mounted once and loading their data once | React `table-loading.test.tsx`, `initial-rows.test.tsx`; Vue `table-loading.test.ts`; Playwright `e2e/filetree.spec.ts` |
 | Kanban updates | Permission-aware local and server moves, failure recovery, authoritative remote counts/cursors, accessible non-pointer movement, handle or whole-card drag (`dragFromCard`) | Vue `parity.test.ts`; React Kanban suites and `kanban-drag-from-card.test.tsx` |
 | Kanban lanes per view | `kanban.lanes` by grouping column (`order`, `hidden`) in saved views and as the table default, merged column by column; hidden lanes hide their cards and are listed under the board; the settings edit them (show, move up/down, reset); server boards arrange their loaded lanes alike | Shared `tests/kanban-lanes-suite.ts`; React `tests/kanban-lanes-avatars.test.tsx`; Vue `components/kanban-lanes-avatars.test.ts` |
+| Kanban undo | Ctrl/Cmd+Z takes back the newest card move (drag, keyboard), Ctrl/Cmd+Shift+Z or Ctrl+Y moves it again, through the same update path; 50 moves per board, cleared when the grouping changes; other shortcuts stay with the table; local and server boards | Shared `tests/kanban-history-suite.ts`, `tests/selection-shortcuts-suite.ts`; e2e `kanban-moves.spec.ts` |
 | Kanban lane colors | Notion-like lanes tinted by their value (chosen palette color, `groups[].color`, option `color`, else automatic theme token; empty lane gray), pill titles, tinted counts; `laneColors` switch and per-lane color in the settings, saved with views; server boards alike | Shared `tests/kanban-colors-suite.ts`; React `tests/kanban-lanes-avatars.test.tsx`; Vue `components/kanban-lanes-avatars.test.ts` |
 | Initials avatars | `avatar` on image columns, Kanban, List and Gallery settings: initials and a stable hue from the name where there is no image; decorative beside a shown name, labelled in cells | Shared `tests/initials-avatar-suite.ts`; React `tests/kanban-lanes-avatars.test.tsx`; Vue `components/kanban-lanes-avatars.test.ts` |
 | Selection | Controlled state, cross-page cache, select-all race protection, optional query persistence | React `selection-parity.test.tsx`; Vue component/action suites |
@@ -4201,6 +4202,25 @@ view like the lane order. Server boards color their lanes the same way.
 per column). Shared `tests/kanban-colors-suite.ts`; React
 `tests/kanban-lanes-avatars.test.tsx`; Vue
 `components/kanban-lanes-avatars.test.ts`.
+
+## Kanban undo
+
+Both editions keep a history of the card moves made on a board
+(`createKanbanMoveHistory` in the shared `kanban-move.ts`). Ctrl/Cmd+Z moves
+the newest moved card back to its lane, and Ctrl/Cmd+Shift+Z (or Ctrl+Y) moves
+it forward again; a toast says "Move undone" / "Move redone" ("Déplacement
+annulé" / "Déplacement rétabli"; keys `views.kanban.moveUndone` /
+`moveRedone` in React, `kanbanMoveUndone` / `kanbanMoveRedone` in Vue). Each
+step writes through the board's own move path (`actions.update`, permissions,
+refresh), so a refused step leaves the history unchanged; a new move clears the
+redo steps. The board registers a nested shortcut scope
+(`registerSelectionShortcuts`): it only answers undo and redo while it has a
+move to take back, and everything else (Select All, duplicate, the table's
+record-activity undo) falls through to the enclosing table. A shortcut typed
+in a field, a menu or a dialog is left alone. The history keeps 50 moves and is
+cleared when the grouping column (or a server board's `queryKey`) changes.
+Server boards record a move only once the server confirmed it
+(`session.move` resolves `true`).
 
 ## Initials avatars
 

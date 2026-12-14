@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useKanbanMoveHistory } from "../hooks/use-kanban-move-history";
 import type { TableCatalogueColumnConfig } from "../hooks/use-table-config";
 import { useLocale, useTranslations } from "../providers/table-provider";
 import { translatedOr } from "../providers/translation-cache";
@@ -141,9 +142,35 @@ export function ServerKanbanView({
     !(busy || pressedControl) &&
     canMove(row) &&
     (dragFromCard === true || pressedHandle === rowId(row));
-  const move = (row: Record<string, unknown>, target: string) => {
-    if (canMove(row) && onMoveRow) {
-      session.current?.move(rowId(row), target, onMoveRow);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const laneOf = (id: string) =>
+    state.lanes.find((lane) => lane.rows.some((item) => rowId(item) === id))
+      ?.value;
+  const findRow = (id: string) =>
+    state.lanes.flatMap((lane) => lane.rows).find((item) => rowId(item) === id);
+  const recordMove = useKanbanMoveHistory({
+    root: boardRef,
+    enabled: Boolean(onMoveRow),
+    resetKey: queryKey,
+    apply: async (id, target) => {
+      const row = findRow(id);
+      if (!(row && onMoveRow && canMove(row) && session.current)) {
+        return false;
+      }
+      return await session.current.move(id, target, onMoveRow);
+    },
+  });
+  const move = async (row: Record<string, unknown>, target: string) => {
+    if (!(canMove(row) && onMoveRow && session.current)) {
+      return;
+    }
+    const id = rowId(row);
+    const from = laneOf(id);
+    if (
+      (await session.current.move(id, target, onMoveRow)) &&
+      from !== undefined
+    ) {
+      recordMove({ rowId: id, from, to: target });
     }
   };
   const keyboardMove = (
@@ -157,7 +184,7 @@ export function ServerKanbanView({
       return;
     }
     event.preventDefault();
-    move(row, target.value);
+    move(row, target.value).catch(() => undefined);
   };
   const cardKeyboardProps = (
     row: Record<string, unknown>,
@@ -179,7 +206,7 @@ export function ServerKanbanView({
       .find((item) => rowId(item) === dragged.current);
     dragged.current = undefined;
     if (row) {
-      move(row, target);
+      move(row, target).catch(() => undefined);
     }
   };
 
@@ -210,7 +237,11 @@ export function ServerKanbanView({
         onChange={setSelectedLane}
         selected={laneWindow.selected}
       />
-      <div className="flex gap-3 overflow-x-auto p-3" data-kanban-board="">
+      <div
+        className="flex gap-3 overflow-x-auto p-3"
+        data-kanban-board=""
+        ref={boardRef}
+      >
         {laneWindow.visible.map((lane, laneIndex) => {
           const limit = cardsPerLane
             ? (laneCardLimits.get(lane.value) ?? cardsPerLane)

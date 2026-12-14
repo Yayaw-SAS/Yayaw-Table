@@ -62,7 +62,8 @@ cards drag from their grip handle; `true`: a mouse or touch press anywhere on
 the card, a short click still opens it). A move calls
 `actions.update(id, { [groupBy]: value })` optimistically and rolls back on
 failure; cards also move with the keyboard (React: the handle; Vue: the move
-buttons). `table.kanban.server` turns the
+buttons). Ctrl/Cmd+Z takes back the newest move on the board and
+Ctrl/Cmd+Shift+Z (or Ctrl+Y) moves it again, through the same update path. `table.kanban.server` turns the
 board into a remote, read-only board: `{ queryKey, groups(signal),
 rows(group, cursor, signal), getRowId?, onActivate?, labels? }`, with global
 lane counts and cursor paging per lane; change `queryKey` whenever the query

@@ -78,6 +78,34 @@ function resolveScope(
 
 type ShortcutName = "selectAll" | "undo" | "redo" | "duplicate";
 
+/** A board nested in a table handles what it can (its card moves) and leaves the rest to the table. */
+function commandFor(
+  manager: SelectionManager,
+  scope: SelectionScope,
+  name: ShortcutName
+): (() => void) | undefined {
+  let current: SelectionScope | undefined = scope;
+  while (current) {
+    const command = current[name];
+    if (command) {
+      return command;
+    }
+    const inner: SelectionScope = current;
+    current = undefined;
+    for (const outer of manager.scopes) {
+      if (
+        outer !== inner &&
+        outer.enabled() &&
+        outer.root.contains(inner.root) &&
+        (!current || current.root.contains(outer.root))
+      ) {
+        current = outer;
+      }
+    }
+  }
+  return;
+}
+
 /** Ctrl/Cmd+A, Z and D; redo is Ctrl/Cmd+Shift+Z, or Ctrl+Y (Cmd+Y stays the browser's on macOS). */
 function shortcutName(event: KeyboardEvent): ShortcutName | undefined {
   const key = event.key.toLowerCase();
@@ -145,7 +173,7 @@ function createManager(document: Document): SelectionManager {
     ) {
       return;
     }
-    const command = scope[name];
+    const command = commandFor(manager, scope, name);
     if (!command) {
       return;
     }
