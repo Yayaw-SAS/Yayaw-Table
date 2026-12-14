@@ -200,7 +200,8 @@ it("leaves Space, Enter, arrows, shortcuts, IME composition and a disabled field
   expect(searchOf()).toBeNull();
   // Opened, the button types nothing more into the search.
   await wrapper.get("[data-searchable-field]").trigger("click");
-  await flushPromises();
+  // The list opens through its portal: wait for the search, not one tick.
+  await vi.waitFor(() => expect(searchOf()).not.toBeNull());
   expect(searchOf()?.value).toBe("");
   expect((await press(trigger, { key: "x" })).defaultPrevented).toBe(false);
   expect(searchOf()?.value).toBe("");
