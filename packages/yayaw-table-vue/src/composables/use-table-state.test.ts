@@ -264,6 +264,29 @@ it("adds a history entry for a user's view choice, so back returns to the state 
   expect(state.activeViewId.value).toBeUndefined();
 });
 
+it("keeps the router's location in step, so Back from a record returns to the filtered list", async () => {
+  const written = () => new Promise((resolve) => setTimeout(resolve, 60));
+  const state = openLink({});
+  // Vue Router keeps the location it believes current in history.state.
+  window.history.replaceState(
+    { back: null, current: "/", forward: null, position: 0 },
+    "",
+    window.location.href
+  );
+  await nextTick();
+  state.search.value = "echo";
+  await written();
+  expect(urlKey("paged-q")).toBe("echo");
+  // Before pushing the next page, Vue Router rewrites the entry with `current`.
+  const routerState = window.history.state as { current: string };
+  expect(routerState.current).toBe(
+    `/${window.location.search}${window.location.hash}`
+  );
+  expect(new URLSearchParams(routerState.current.slice(1)).get("paged-q")).toBe(
+    "echo"
+  );
+});
+
 it("sets only what back or forward changed, as React does", async () => {
   vi.useFakeTimers();
   onTestFinished(() => {

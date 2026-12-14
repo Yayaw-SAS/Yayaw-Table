@@ -20,6 +20,7 @@ import {
   resolveDisplayModes,
 } from "../display-modes";
 import { cloneFormValue } from "../form-runtime";
+import { writeHistoryUrl } from "../history-url";
 import { normalizeGanttView } from "../planning/engine";
 import type { TableGanttViewConfig } from "../planning/types";
 import {
@@ -496,11 +497,7 @@ export const useTableState = <TData extends TableRecord>({
   const writeHistory = (url: URL): void => {
     const push = pushHistory && url.href !== window.location.href;
     pushHistory = false;
-    window.history[push ? "pushState" : "replaceState"](
-      window.history.state,
-      "",
-      url
-    );
+    writeHistoryUrl(url, push ? "push" : "replace");
   };
 
   /**

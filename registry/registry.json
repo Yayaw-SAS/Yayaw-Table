@@ -1945,6 +1945,11 @@
           "target": "components/ui/yayaw-table/utils/grouping-scope.ts"
         },
         {
+          "path": "registry/default/ui/yayaw-table/utils/history-url.ts",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/utils/history-url.ts"
+        },
+        {
           "path": "registry/default/ui/yayaw-table/utils/image-source.ts",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/utils/image-source.ts"
