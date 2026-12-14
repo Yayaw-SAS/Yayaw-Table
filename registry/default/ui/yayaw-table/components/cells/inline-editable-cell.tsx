@@ -139,6 +139,13 @@ import { InlineBatchPreview } from "./inline-batch-preview";
 import { announceInlineChange } from "./inline-edit-feedback";
 import { InlineEditPanel } from "./inline-edit-panel";
 
+/** The open inline panel holding the focused editor, where its list anchors. */
+const inlinePanelOf = (): Element | null =>
+  typeof document === "undefined"
+    ? null
+    : (document.activeElement?.closest("[data-inline-panel]") ??
+      document.querySelector("[data-inline-panel]"));
+
 /** A single select with a long list opens the searchable list: a plain select draws every option. */
 const selectOpensSearch = (
   editor: string,
@@ -1183,7 +1190,12 @@ function InlineEditableCellBase<TData extends Record<string, unknown>>({
           <OptionIcon option={selected} />
           <SelectValue placeholder={t("inline.select_no_options")} />
         </SelectTrigger>
-        <SelectContent>
+        {/* Under the whole panel: the list leaves the field and the keyboard hint visible. */}
+        <SelectContent
+          align="start"
+          alignItemWithTrigger={false}
+          anchor={inlinePanelOf}
+        >
           {selectOptions.length === 0 ? (
             <SelectItem disabled value="__no-options__">
               {t("inline.select_no_options")}

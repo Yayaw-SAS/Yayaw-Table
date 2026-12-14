@@ -63,6 +63,7 @@ import {
   useTranslations,
 } from "../../providers/table-provider";
 import { useTableInstanceId } from "../../providers/table-state-sync-provider";
+import { translatedOr } from "../../providers/translation-cache";
 import type {
   ColumnDef,
   ColumnFiltersState,
@@ -2333,7 +2334,11 @@ export function DataTableAdvancedToolbar<TData>({
           dataMenu={
             <TableDataMenu
               compact={isMobile}
-              label={t("menu.data")}
+              label={translatedOr(
+                t,
+                "menu.data",
+                locale.toLowerCase().startsWith("fr") ? "Données" : "Data"
+              )}
               rows={menuDataActions}
               screens={dataScreens}
               tableId={tableId}

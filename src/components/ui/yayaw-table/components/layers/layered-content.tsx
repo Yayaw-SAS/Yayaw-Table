@@ -85,13 +85,19 @@ const SCROLL_BUTTON_CLASSES =
 type SelectContentProps = SelectPrimitive.Popup.Props &
   Pick<
     SelectPrimitive.Positioner.Props,
-    "align" | "alignOffset" | "alignItemWithTrigger" | "side" | "sideOffset"
+    | "align"
+    | "alignOffset"
+    | "alignItemWithTrigger"
+    | "anchor"
+    | "side"
+    | "sideOffset"
   >;
 
 export function SelectContent({
   align = "center",
   alignOffset = 0,
   alignItemWithTrigger = true,
+  anchor,
   children,
   className,
   side = "bottom",
@@ -108,6 +114,7 @@ export function SelectContent({
         align={align}
         alignItemWithTrigger={alignItem}
         alignOffset={alignOffset}
+        anchor={anchor}
         className="isolate"
         positionMethod={container ? "absolute" : undefined}
         side={side}

@@ -1159,6 +1159,8 @@ export const defaultTranslations: DataTableTranslations = {
     sort_ascending: "Sort ascending",
     sort_descending: "Sort descending",
     drag_column: "Drag column",
+    default_title: "{name} Table",
+    default_description: "Manage your {name}",
   },
   calculations: {
     none: "None",
@@ -1183,6 +1185,9 @@ export const defaultTranslations: DataTableTranslations = {
     max: "Max",
     range: "Range",
     calculate: "Calculate",
+    selection: "Selection",
+    page: "This page",
+    all: "All rows",
   },
   destinations: {
     done: "Sent",

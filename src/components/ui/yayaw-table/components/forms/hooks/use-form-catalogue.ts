@@ -9,6 +9,7 @@ import {
   useFormConfig,
   useTableActions,
   useTableConfig,
+  useTranslations,
 } from "../../../providers/table-provider";
 
 import {
@@ -145,6 +146,7 @@ export function useFormCatalogue<TFieldValues extends FieldValues>({
   enabled = true,
 }: UseFormCatalogueOptions<TFieldValues>) {
   const getFormConfig = useFormConfig();
+  const { locale, translations } = useTranslations();
   const getTableActions = useTableActions();
   const getTableConfig = useTableConfig();
   const [currentValues, setCurrentValues] = useState<
@@ -161,12 +163,23 @@ export function useFormCatalogue<TFieldValues extends FieldValues>({
       createFormConfigContext<TFieldValues>({
         formType,
         initialData,
+        locale,
         mode,
         tableId,
         tableType,
+        translations,
         values: currentValues,
       }),
-    [formType, initialData, mode, tableId, tableType, currentValues]
+    [
+      formType,
+      initialData,
+      locale,
+      mode,
+      tableId,
+      tableType,
+      translations,
+      currentValues,
+    ]
   );
   const tableConfig = getTableConfig?.(tableType || tableId || formType) as
     | TableConfig

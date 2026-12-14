@@ -44,6 +44,7 @@ import { planningLabelOverrides } from "../../planning/labels";
 import { ganttSettingsLabels } from "../../planning/settings";
 import { useTableDefaultSorting } from "../../providers/table-state-sync-provider";
 import { useLocale, useTranslations } from "../../providers/table-provider";
+import { translatedOr } from "../../providers/translation-cache";
 import type { ColumnDataType } from "../../types";
 import type { TableDisplayMode } from "../../types/display-types";
 import type { TableViewConfig } from "../../types/view-types";
@@ -486,7 +487,7 @@ function renderMainMenuView({
             data-menu-section="data"
           >
             <div className="px-2 pt-1 text-muted-foreground text-sm">
-              {t("menu.data")}
+              {translatedOr(t, "menu.data", "Data")}
             </div>
             {dataActions}
           </StackMenuSection>

@@ -527,6 +527,10 @@ export interface DataTableTranslations {
     sort_ascending: string;
     sort_descending: string;
     drag_column: string;
+    /** Heading when neither the host nor the config names the table; `{name}` is its type. */
+    default_title?: string;
+    /** Description under that heading; `{name}` is the table's type. */
+    default_description?: string;
   };
   calculations: {
     none: string;
@@ -551,6 +555,10 @@ export interface DataTableTranslations {
     max: string;
     range: string;
     calculate: string;
+    /** Footer scopes: the selected rows, the page, every row. */
+    selection?: string;
+    page?: string;
+    all?: string;
   };
   destinations?: {
     done?: string;

@@ -11,16 +11,20 @@ export function createFormConfigContext<
 >({
   formType,
   initialData,
+  locale,
   mode,
   tableId,
   tableType,
+  translations,
   values,
 }: {
   formType: string;
   initialData?: Partial<TFieldValues>;
+  locale?: string;
   mode: "create" | "update";
   tableId?: string;
   tableType?: string;
+  translations?: FormConfigContext["translations"];
   values?: Partial<TFieldValues>;
 }): FormConfigContext<TFieldValues> {
   const resolvedTableId = tableId || tableType || formType;
@@ -29,6 +33,8 @@ export function createFormConfigContext<
   return {
     formType,
     initialData,
+    ...(locale ? { locale } : {}),
+    ...(translations ? { translations } : {}),
     mode: resolveFormConfigMode(mode),
     row:
       mode === "update" && initialData

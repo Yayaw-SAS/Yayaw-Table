@@ -361,9 +361,9 @@ export function FormErrorSummary({
                     onSelect(item.name);
                   }}
                 >
-                  {item.label}
+                  {item.link}
                 </a>
-                {`: ${item.message}`}
+                {item.rest}
               </li>
             ))}
           </ul>

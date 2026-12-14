@@ -456,6 +456,10 @@ export interface FormErrorSummaryItem {
   name: string;
   label: string;
   message: string;
+  /** The link's text: the message when it already names the field. */
+  link: string;
+  /** What follows the link (`: message`), empty when the link says it all. */
+  rest: string;
 }
 
 /**
@@ -471,12 +475,19 @@ export function formErrorSummary(
   const labels = new Map(fields.map((field) => [field.name, field.label]));
   const items = Object.entries(errors)
     .filter(([path]) => path !== "form")
-    .map(([path, message]) => ({
-      path,
-      name: rootOf(path),
-      label: labels.get(rootOf(path)) ?? rootOf(path),
-      message,
-    }))
+    .map(([path, message]) => {
+      const label = labels.get(rootOf(path)) ?? rootOf(path);
+      // "Name is required" already names the field: no "Name: Name is…".
+      const named = Boolean(label) && message.startsWith(label);
+      return {
+        path,
+        name: rootOf(path),
+        label,
+        message,
+        link: named ? message : label,
+        rest: named ? "" : `: ${message}`,
+      };
+    })
     .sort(
       (left, right) =>
         (order.get(left.name) ?? Number.MAX_SAFE_INTEGER) -

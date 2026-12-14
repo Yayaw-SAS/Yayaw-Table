@@ -55,7 +55,10 @@ import {
   TableInstanceProvider,
   TableStateSyncProvider,
 } from "../providers/table-state-sync-provider";
-import { resolveTranslationsToUiStrings } from "../providers/translation-cache";
+import {
+  resolveTranslationsToUiStrings,
+  translatedOr,
+} from "../providers/translation-cache";
 import type { Row } from "../tanstack";
 import type { DisplayModeRenderers } from "../types/display-mode-renderer";
 import type {
@@ -262,6 +265,7 @@ function resolveDataTableHeaderContent({
   description,
   tableType,
   title,
+  translate,
   translations,
 }: {
   configDescription?: string;
@@ -269,6 +273,7 @@ function resolveDataTableHeaderContent({
   description?: string;
   tableType: string;
   title?: string;
+  translate: Parameters<typeof translatedOr>[0];
   translations?: DataTableTranslations;
 }) {
   const translationText = translations as
@@ -280,9 +285,21 @@ function resolveDataTableHeaderContent({
       description ||
       translationText?.description ||
       configDescription ||
-      `Manage your ${tableType}`,
+      translatedOr(
+        translate,
+        "table.default_description",
+        "Manage your {name}",
+        {
+          name: tableType,
+        }
+      ),
     displayTitle:
-      title || translationText?.title || configTitle || `${tableType} Table`,
+      title ||
+      translationText?.title ||
+      configTitle ||
+      translatedOr(translate, "table.default_title", "{name} Table", {
+        name: tableType,
+      }),
   };
 }
 
@@ -843,7 +860,7 @@ function DataTableContent({
   );
 
   // Nested translations from TableProvider (used to resolve for DataTableUIProvider)
-  const { translations: nestedTranslations } = useTranslations();
+  const { t: translate, translations: nestedTranslations } = useTranslations();
 
   // Use our data table hook to get everything we need
   const { columns, config, data, isLoading, pageCount, refetch, rowCount } =
@@ -886,6 +903,7 @@ function DataTableContent({
     description,
     tableType,
     title,
+    translate,
     translations: nestedTranslations,
   });
 

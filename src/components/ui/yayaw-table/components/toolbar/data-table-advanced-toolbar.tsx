@@ -5,6 +5,7 @@
  * Provides advanced filtering, view management, and other table controls
  */
 
+import { translatedOr } from "../../providers/translation-cache";
 import type { TableDisplayMode } from "../../types/display-types";
 import { resolveDisplayModes } from "../../utils/display-modes";
 import { TableDisplayModeSegments } from "./table-display-mode-switcher";
@@ -2368,7 +2369,11 @@ export function DataTableAdvancedToolbar<TData>({
           dataMenu={
             <TableDataMenu
               compact={isMobile}
-              label={t("menu.data")}
+              label={translatedOr(
+                t,
+                "menu.data",
+                locale.toLowerCase().startsWith("fr") ? "Données" : "Data"
+              )}
               rows={menuDataActions}
               screens={dataScreens}
               tableId={tableId}

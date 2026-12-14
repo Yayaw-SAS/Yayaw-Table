@@ -33,7 +33,7 @@ export function useFormBuilder<TFieldValues extends FieldValues>({
   initialData,
   onValuesChange,
 }: UseFormBuilderOptions<TFieldValues>) {
-  const { t } = useTranslations();
+  const { locale, t, translations } = useTranslations();
   const latest = useRef({ config, context, formOptions });
   latest.current = { config, context, formOptions };
   const submitted = useRef<{
@@ -51,6 +51,9 @@ export function useFormBuilder<TFieldValues extends FieldValues>({
     tableId: config.id,
     tableType: config.id,
     mode: "create",
+    // Validation messages follow the table's language and translations.
+    locale,
+    translations,
     formRules: formRuleSet(latest.current.config as FormConfig),
     ...latest.current.context,
     values,

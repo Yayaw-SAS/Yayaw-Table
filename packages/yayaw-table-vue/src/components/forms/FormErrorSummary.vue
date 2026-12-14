@@ -29,7 +29,7 @@ defineExpose({ focus: () => root.value?.focus() });
       <p>{{ ux("formUx.errorSummary", { count: summary.items.length }) }}</p>
       <ul>
         <li v-for="item in summary.items" :key="item.path">
-          <a :href="`#field-${item.name}`" @click.prevent="emit('select', item.name)">{{ item.label }}</a>{{ `: ${item.message}` }}
+          <a :href="`#field-${item.name}`" @click.prevent="emit('select', item.name)">{{ item.link }}</a>{{ item.rest }}
         </li>
       </ul>
     </template>

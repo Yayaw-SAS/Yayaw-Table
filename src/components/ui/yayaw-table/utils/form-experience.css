@@ -5,7 +5,11 @@
  * card choices, date shortcuts, linked records, inline collections, the
  * footer and the mobile keyboard inset. Theme tokens only.
  */
-.yayaw-fx-form {
+/* The footer and banners can sit outside the form (a drawer's footer): they
+   read the same tokens. */
+.yayaw-fx-form,
+.yayaw-fx-footer,
+.yayaw-fx-banner {
   --fx-fg: var(--yayaw-foreground, var(--foreground));
   --fx-muted: var(--yayaw-muted-foreground, var(--muted-foreground));
   --fx-border: var(--yayaw-border, var(--border));
@@ -16,6 +20,8 @@
   --fx-destructive: var(--yayaw-destructive, var(--destructive));
   --fx-ring: var(--yayaw-ring, var(--ring));
   --fx-radius: var(--yayaw-radius, var(--radius, 0.5rem));
+}
+.yayaw-fx-form {
   container-type: inline-size;
   container-name: yayaw-form;
   display: flex;

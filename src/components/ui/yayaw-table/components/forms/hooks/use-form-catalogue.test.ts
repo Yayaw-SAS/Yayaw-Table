@@ -30,4 +30,17 @@ describe("createFormConfigContext", () => {
     assert.deepEqual(context.row, { id: "entry-1", modelId: "article" });
     assert.deepEqual(context.values, { modelId: "article", title: "Hello" });
   });
+
+  it("carries the table's locale so validation messages follow it", () => {
+    const context = createFormConfigContext({
+      formType: "products",
+      locale: "fr",
+      mode: "create",
+    });
+    assert.equal(context.locale, "fr");
+    assert.equal(
+      "locale" in createFormConfigContext({ formType: "x", mode: "create" }),
+      false
+    );
+  });
 });
