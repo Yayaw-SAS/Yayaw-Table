@@ -221,7 +221,9 @@ export function formExperienceSuite(test: Test, api: FormExperienceApi): void {
     );
     assert.deepEqual(
       api
-        .formErrorSummary({ name: "Too short" }, [{ name: "name", label: "Name" }])
+        .formErrorSummary({ name: "Too short" }, [
+          { name: "name", label: "Name" },
+        ])
         .items.map((item) => [item.link, item.rest]),
       [["Name", ": Too short"]]
     );
