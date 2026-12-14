@@ -184,8 +184,8 @@
   ],
   "meta": {
     "registryUrl": "https://table.yayaw.app/r/yayaw-table-dashboard.json",
-    "version": "3.53.2",
-    "versionedRegistryUrl": "https://table.yayaw.app/r/v3.53.2/yayaw-table-dashboard.json"
+    "version": "3.53.3",
+    "versionedRegistryUrl": "https://table.yayaw.app/r/v3.53.3/yayaw-table-dashboard.json"
   },
   "type": "registry:block"
 }
