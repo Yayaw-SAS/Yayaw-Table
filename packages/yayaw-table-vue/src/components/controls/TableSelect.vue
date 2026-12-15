@@ -14,7 +14,7 @@ import {
   SelectValue,
   SelectViewport,
 } from "reka-ui";
-import { useId, useTemplateRef } from "vue";
+import { computed, useId, useTemplateRef } from "vue";
 import { useOverlayTheme } from "../../composables/use-overlay-theme";
 import { useLayerTarget } from "../../composables/use-layer";
 
@@ -32,6 +32,13 @@ const { overlayStyle, updateOpen } = useOverlayTheme(anchor);
 const id = useId();
 // Reka reserves an empty string for its placeholder; encode option values losslessly.
 const optionKey = (value: T): string => JSON.stringify(value);
+// Reka keeps the text of the item it last showed: when the options change and
+// the value stays (sheet 0 of another spreadsheet), it would show the old one.
+const shown = computed(
+  () =>
+    props.options.find((item) => optionKey(item.value) === optionKey(model.value))
+      ?.label ?? props.label
+);
 const select = (value: unknown): void => {
   const option = props.options.find((item) => optionKey(item.value) === value);
   if (option) {
@@ -55,7 +62,7 @@ const select = (value: unknown): void => {
         class="yayaw-select-trigger"
         data-slot="select-trigger"
       >
-        <SelectValue :placeholder="label" />
+        <SelectValue :placeholder="label">{{ shown }}</SelectValue>
         <SelectIcon as-child>
           <ChevronDown :size="16" aria-hidden="true" />
         </SelectIcon>

@@ -1075,4 +1075,52 @@ export function connectorFlowSuite(
       ["Nom", "Date limite", "Status", "Price"]
     );
   });
+
+  test("switching workbooks never carries a sheet over: each starts on its own first sheet", async () => {
+    const described: { targetId: string; childId?: string }[] = [];
+    const flow = model.createConnectorFlow({
+      connector: {
+        targets: () => [
+          {
+            id: "report",
+            label: "Report",
+            children: [
+              { id: "0", label: "Summary" },
+              { id: "42", label: "Archive" },
+            ],
+          },
+          {
+            id: "client",
+            label: "Client",
+            children: [
+              { id: "0", label: "Home" },
+              { id: "42", label: "Hits" },
+            ],
+          },
+        ],
+        describe: (target: { targetId: string; childId?: string }) => {
+          described.push(target);
+          return { fields: [{ name: "Name" }] };
+        },
+        push: () => result(),
+      },
+      context: {},
+      columns,
+      selectedCount: 0,
+      t: en,
+      pushContext: (scope) => ({ scope }),
+      onChange: () => undefined,
+    });
+    await flow.start();
+    await flow.selectTarget("report");
+    await flow.selectChild("42");
+    // Sheet 42 of Report is not sheet 42 of Client.
+    await flow.selectTarget("client");
+    assert.equal(flow.state.childId, "0");
+    assert.deepEqual(described, [
+      { targetId: "report", childId: "0" },
+      { targetId: "report", childId: "42" },
+      { targetId: "client", childId: "0" },
+    ]);
+  });
 }
