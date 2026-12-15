@@ -1186,10 +1186,10 @@ function ConnectorActions({
         state={state}
         t={t}
       />
-      {state.schemaLoading ? (
+      {state.schemaLoading || state.childrenLoading ? (
         <p className="flex items-center gap-2 text-muted-foreground text-sm">
           <Loader2 aria-hidden="true" className="size-4 animate-spin" />
-          {t("loadingFields")}
+          {t(state.childrenLoading ? "loading" : "loadingFields")}
         </p>
       ) : null}
       {state.phase === "form" && state.targets.length === 0 && !state.error ? (

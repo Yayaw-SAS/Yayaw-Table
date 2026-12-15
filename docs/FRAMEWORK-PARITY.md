@@ -73,6 +73,15 @@ target issues ("Prepare") before pushing. Only a blocking issue shows the
 Target check. Pull and two-way are unchanged. Covered by the shared
 `connector-flow-suite` in both test runners.
 
+## Connector children read on demand
+
+`connector.children(targetId, context)` is optional and shared by both
+editions through `connector-flow.ts`. With it, the tabs of a spreadsheet are
+read when it is chosen (`state.childrenLoading` shows "Loading…"), a target
+with several children shows "Choose…" until one is picked, one child opens
+directly, and "Refresh list" reads the chosen target's children again. A
+failed read shows the error inline. Covered by `connector-flow-suite`.
+
 ## Spreadsheet number formats
 
 Both editions support a column's `spreadsheetNumberFormat` as a native format

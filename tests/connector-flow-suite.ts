@@ -798,6 +798,82 @@ export function connectorFlowSuite(
     );
   });
 
+  test("tabs read on demand: several wait for a choice, one opens, refresh reads them again", async () => {
+    const read: string[] = [];
+    const described: (string | undefined)[] = [];
+    let tabs: Record<string, { id: string; label: string }[]> = {
+      big: [
+        { id: "0", label: "Hits" },
+        { id: "1", label: "Follow-up" },
+      ],
+      small: [{ id: "0", label: "Only" }],
+    };
+    const connector = {
+      labels: { target: "Spreadsheet", child: "Tab" },
+      targets: () => [
+        { id: "big", label: "Big" },
+        { id: "small", label: "Small" },
+        { id: "broken", label: "Broken" },
+      ],
+      children: (targetId: string) => {
+        read.push(targetId);
+        if (targetId === "broken") {
+          throw new Error("Google is limiting reads.");
+        }
+        return tabs[targetId] ?? [];
+      },
+      describe: (target: Model.ConnectorTargetRef) => {
+        described.push(target.childId);
+        return { fields: [{ name: "Name" }], allowNewFields: true };
+      },
+      push: () => result(),
+    };
+    const flow = model.createConnectorFlow({
+      connector,
+      context: {},
+      columns,
+      selectedCount: 0,
+      t: en,
+      pushContext: (scope) => ({ scope }),
+      onChange: () => undefined,
+    });
+    await flow.start();
+    assert.deepEqual(read, []);
+    await flow.selectTarget("big");
+    assert.deepEqual(read, ["big"]);
+    assert.equal(flow.state.childId, undefined);
+    assert.equal(flow.state.settings, null);
+    assert.deepEqual(described, []);
+    const options = { connector, columns, selectedCount: 0, t: en };
+    const child = model
+      .connectorScreenFields(flow.state, options)
+      .find((field) => field.id === "child");
+    assert.equal(child?.value, model.CONNECTOR_NO_TARGET);
+    assert.deepEqual(
+      child?.options.map((option) => option.label),
+      ["Choose…", "Hits", "Follow-up"]
+    );
+    await model.applyConnectorField(flow, "child", "1");
+    assert.deepEqual(described, ["1"]);
+    await flow.selectTarget("small");
+    assert.equal(flow.state.childId, "0");
+    assert.deepEqual(described, ["1", "0"]);
+    tabs = {
+      ...tabs,
+      small: [...(tabs.small ?? []), { id: "9", label: "New" }],
+    };
+    await flow.refreshTargets();
+    assert.deepEqual(
+      flow.state.targets
+        .find((target) => target.id === "small")
+        ?.children?.map((tab) => tab.id),
+      ["0", "9"]
+    );
+    await flow.selectTarget("broken");
+    assert.equal(flow.state.error, "Google is limiting reads.");
+    assert.equal(flow.state.childrenLoading, false);
+  });
+
   test("a connector without languages shows no Language select and sends no locale", async () => {
     const saved: Model.ConnectorSettings[] = [];
     const connector = {
