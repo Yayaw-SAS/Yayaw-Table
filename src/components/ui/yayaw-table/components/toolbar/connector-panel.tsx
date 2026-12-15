@@ -90,6 +90,8 @@ interface ConnectorPanelProps {
   syncEnabled?: boolean;
   /** Direction to open with, e.g. "pull" from Data › Import. */
   direction?: SyncDirection;
+  /** `table.simpleConnectors` (beta). */
+  simple?: boolean;
   /** A sync ran: reload the table. */
   onSynced?: () => void;
 }
@@ -1153,6 +1155,7 @@ function ConnectorActions({
   name,
   columns,
   locale,
+  simple,
   state,
   t,
 }: {
@@ -1162,6 +1165,7 @@ function ConnectorActions({
   name: string;
   columns: ConnectorViewColumn[];
   locale: string;
+  simple: boolean;
   state: ConnectorFlowState;
   t: ConnectorT;
 }) {
@@ -1175,7 +1179,8 @@ function ConnectorActions({
   return (
     <>
       <SchemaChecks
-        check={check}
+        // Simple layout: Send fixes what it can, only a blocking issue is shown.
+        check={simple && !check?.blocked ? null : check}
         flow={flow}
         name={name}
         state={state}
@@ -1280,6 +1285,7 @@ export function ConnectorPanel({
   name,
   syncEnabled = true,
   direction,
+  simple = false,
   onSynced,
 }: ConnectorPanelProps) {
   // The view the screen was opened on owns the settings; capture it once.
@@ -1290,6 +1296,7 @@ export function ConnectorPanel({
     selectedRows,
     direction,
     syncEnabled,
+    simple,
     t: connectorLabels(locale, translate),
     locale,
   }));
@@ -1307,6 +1314,7 @@ export function ConnectorPanel({
       t: opened.t,
       syncEnabled: opened.syncEnabled,
       direction: opened.direction,
+      simple: opened.simple,
       pushContext: (scope, sent, locale) =>
         connectorPushContext(opened.context, scope, sent, opened.selectedRows, locale ?? opened.locale),
       onChange: setState,
@@ -1417,6 +1425,7 @@ export function ConnectorPanel({
             name,
             locale,
             syncEnabled: opened.syncEnabled,
+            simple: opened.simple,
           },
           state,
           targetInput,
@@ -1429,6 +1438,7 @@ export function ConnectorPanel({
           flow={flow}
           locale={locale}
           name={name}
+          simple={opened.simple}
           state={state}
           t={t}
         />

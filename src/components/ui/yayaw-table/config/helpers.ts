@@ -866,6 +866,12 @@ export interface TableBehaviorConfig
   connectors?: boolean;
   /** Offer the pull and two-way directions of connectors that declare them; default true. */
   sync?: boolean;
+  /**
+   * Beta: simpler connector screens. The view's visible columns are sent
+   * under their own names with one "Values" choice, and Send adds missing
+   * columns instead of asking. Default false.
+   */
+  simpleConnectors?: boolean;
   /** Offer Data › Import when rows can be created or updated; default true. */
   import?: boolean;
 

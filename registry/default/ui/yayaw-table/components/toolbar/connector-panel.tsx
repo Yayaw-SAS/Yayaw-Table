@@ -89,6 +89,8 @@ interface ConnectorPanelProps {
   syncEnabled?: boolean;
   /** Direction to open with, e.g. "pull" from Data › Import. */
   direction?: SyncDirection;
+  /** `table.simpleConnectors` (beta). */
+  simple?: boolean;
   /** A sync ran: reload the table. */
   onSynced?: () => void;
 }
@@ -1189,6 +1191,7 @@ function ConnectorActions({
   name,
   columns,
   locale,
+  simple,
   state,
   t,
 }: {
@@ -1198,6 +1201,7 @@ function ConnectorActions({
   name: string;
   columns: ConnectorViewColumn[];
   locale: string;
+  simple: boolean;
   state: ConnectorFlowState;
   t: ConnectorT;
 }) {
@@ -1210,7 +1214,14 @@ function ConnectorActions({
   const blockerText = sendBlocker(state, connector, check, t);
   return (
     <>
-      <SchemaChecks check={check} flow={flow} name={name} state={state} t={t} />
+      <SchemaChecks
+        // Simple layout: Send fixes what it can, only a blocking issue is shown.
+        check={simple && !check?.blocked ? null : check}
+        flow={flow}
+        name={name}
+        state={state}
+        t={t}
+      />
       {state.schemaLoading ? (
         <p className="flex items-center gap-2 text-muted-foreground text-sm">
           <Loader2 aria-hidden="true" className="size-4 animate-spin" />
@@ -1315,6 +1326,7 @@ export function ConnectorPanel({
   name,
   syncEnabled = true,
   direction,
+  simple = false,
   onSynced,
 }: ConnectorPanelProps) {
   // The view the screen was opened on owns the settings; capture it once.
@@ -1325,6 +1337,7 @@ export function ConnectorPanel({
     selectedRows,
     direction,
     syncEnabled,
+    simple,
     t: connectorLabels(locale, translate),
     locale,
   }));
@@ -1342,6 +1355,7 @@ export function ConnectorPanel({
       t: opened.t,
       syncEnabled: opened.syncEnabled,
       direction: opened.direction,
+      simple: opened.simple,
       pushContext: (scope, sent, locale) =>
         connectorPushContext(
           opened.context,
@@ -1458,6 +1472,7 @@ export function ConnectorPanel({
             name,
             locale,
             syncEnabled: opened.syncEnabled,
+            simple: opened.simple,
           },
           state,
           targetInput,
@@ -1470,6 +1485,7 @@ export function ConnectorPanel({
           flow={flow}
           locale={locale}
           name={name}
+          simple={opened.simple}
           state={state}
           t={t}
         />

@@ -721,6 +721,83 @@ export function connectorFlowSuite(
     assert.equal(flow.state.scope, "view");
   });
 
+  test("simple layout: visible columns under their names, one Values choice, Send prepares first", async () => {
+    const pushed: Model.ConnectorColumn[][] = [];
+    const prepared: unknown[] = [];
+    let fields = [{ name: "Name" }, { name: "ID" }];
+    const connector = {
+      labels: { target: "Spreadsheet", child: "Tab" },
+      targets: () => [
+        {
+          id: "tracker",
+          label: "Tracker",
+          children: [{ id: "t", label: "T" }],
+        },
+      ],
+      describe: () => ({
+        provider: "sheets" as const,
+        fields,
+        allowNewFields: true,
+      }),
+      load: () => ({
+        targetId: "tracker",
+        childId: "t",
+        columns: "all" as const,
+        mapping: [{ columnId: "status", field: null }],
+      }),
+      prepareTarget: (fixes: unknown[]) => {
+        prepared.push(...fixes);
+        fields = [...fields, { name: "Échéance" }, { name: "Status" }];
+        return { applied: fixes };
+      },
+      push: (_: unknown, context: { columns: Model.ConnectorColumn[] }) => {
+        pushed.push(context.columns);
+        return result({ created: 1 });
+      },
+    };
+    const flow = model.createConnectorFlow({
+      connector: connector as never,
+      context: {},
+      columns,
+      selectedCount: 0,
+      t: en,
+      simple: true,
+      pushContext: (_scope, sent) => ({ columns: sent }),
+      onChange: () => undefined,
+    });
+    await flow.start();
+    const options = {
+      connector,
+      columns,
+      selectedCount: 0,
+      t: en,
+      simple: true,
+    };
+    const ids = model
+      .connectorScreenFields(flow.state, options)
+      .map((field) => field.id);
+    assert.deepEqual(ids, ["target", "child", "values", "keyField", "scope"]);
+    await model.applyConnectorField(flow, "values", "formatted");
+    assert.equal(
+      model
+        .connectorScreenFields(flow.state, options)
+        .find((field) => field.id === "values")?.value,
+      "formatted"
+    );
+    await flow.send();
+    assert.equal(flow.state.phase, "result");
+    assert.ok(prepared.length > 0);
+    // The saved "all" and the skipped Status are ignored: visible columns only.
+    assert.deepEqual(
+      pushed[0]?.map((column) => [column.id, column.values]),
+      [
+        ["name", "formatted"],
+        ["due", "formatted"],
+        ["status", "formatted"],
+      ]
+    );
+  });
+
   test("a connector without languages shows no Language select and sends no locale", async () => {
     const saved: Model.ConnectorSettings[] = [];
     const connector = {

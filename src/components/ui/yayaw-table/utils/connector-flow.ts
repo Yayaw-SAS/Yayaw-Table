@@ -635,6 +635,7 @@ export type ConnectorLabelKey =
   | "fieldValues"
   | "valuesRaw"
   | "valuesFormatted"
+  | "values"
   | "columnsAll"
   | "mapping"
   | "newField"
@@ -871,6 +872,7 @@ const ENGLISH_LABELS: Record<ConnectorLabelKey, string> = {
   fieldValues: "Values for {column}",
   valuesRaw: "Raw values",
   valuesFormatted: "As displayed",
+  values: "Values",
   columnsAll: "All ({count})",
   mapping: "Send each column to",
   newField: "New field “{name}”",
@@ -1149,6 +1151,7 @@ const FRENCH_LABELS: Record<ConnectorLabelKey, string> = {
   fieldValues: "Valeurs de {column}",
   valuesRaw: "Données brutes",
   valuesFormatted: "Telles qu’affichées",
+  values: "Valeurs",
   columnsAll: "Toutes ({count})",
   mapping: "Envoyer chaque colonne vers",
   newField: "Nouveau champ « {name} »",
@@ -3534,6 +3537,11 @@ export interface ConnectorFlowOptions<TContext, TPushContext> {
   direction?: SyncDirection;
   /** Called after a sync ran, e.g. to reload the table. */
   onSynced?: (result: SyncRunResult) => void;
+  /**
+   * `table.simpleConnectors` (beta): the view's visible columns are sent
+   * under their own names, and Send first applies what "Prepare" would.
+   */
+  simple?: boolean;
 }
 
 type SettingsPatch = Partial<
@@ -3557,6 +3565,8 @@ export interface ConnectorFlow {
   /** Push orientation: a column to a field (or `CONNECTOR_SKIP`). */
   setField: (columnId: string, value: string) => void;
   setColumnValues: (columnId: string, values: "raw" | "formatted") => void;
+  /** Raw or as displayed, for every column at once. */
+  setValues: (values: "raw" | "formatted") => void;
   /** Pull and two-way orientation: a target field to a column (or `CONNECTOR_SKIP`). */
   setTargetField: (field: string, columnId: string) => void;
   update: (patch: SettingsPatch) => void;
@@ -3748,7 +3758,10 @@ export function createConnectorFlow<TContext, TPushContext>(
     resolveConnectorSettings({
       columns,
       modes: connector.modes,
-      saved,
+      // Simple layout: every visible column under its own name, never a saved mapping.
+      saved: options.simple
+        ? { ...saved, columns: "visible", mapping: undefined }
+        : saved,
       schema,
       target,
       directions,
@@ -4045,6 +4058,18 @@ export function createConnectorFlow<TContext, TPushContext>(
     });
   };
 
+  const setValues = (values: "raw" | "formatted") => {
+    if (!state.settings) {
+      return;
+    }
+    setSettings({
+      ...state.settings,
+      columnValues: Object.fromEntries(
+        columns.map((column) => [column.id, values])
+      ),
+    });
+  };
+
   const setTargetField = (field: string, value: string) => {
     if (!state.settings) {
       return;
@@ -4319,6 +4344,17 @@ export function createConnectorFlow<TContext, TPushContext>(
       state.createChildOpen
     ) {
       return;
+    }
+    if (
+      options.simple &&
+      !isSyncDirection(state.settings?.direction) &&
+      (state.schemaReport?.fixes.length ?? 0) > 0
+    ) {
+      // Simple layout: missing columns are added on Send, not asked about.
+      await prepare();
+      if (state.error) {
+        return;
+      }
     }
     const settings = checkedSettings();
     if (!settings || (await schemaStops())) {
@@ -4638,6 +4674,7 @@ export function createConnectorFlow<TContext, TPushContext>(
     resolveInput,
     setField,
     setColumnValues,
+    setValues,
     setTargetField,
     update,
     setScope,
@@ -4728,6 +4765,8 @@ export interface ConnectorScreenOptions {
   name?: string;
   /** Locale used to check sample values; default English. */
   locale?: string;
+  /** `table.simpleConnectors` (beta): no per-column mapping, one "Values" choice. */
+  simple?: boolean;
 }
 
 /** The destination's name for "Send to …" and "In …". */
@@ -4955,6 +4994,40 @@ const pushMappingRows = (
     }
   );
   return title ? [titleRow(title, settings, mappedColumns, t), ...rows] : rows;
+};
+
+/**
+ * Simple layout: the page title row (Notion) and, for spreadsheets, one
+ * "Values" choice for every column; columns keep their own names.
+ */
+const simplePushRows = (
+  schema: ConnectorSchema,
+  settings: ConnectorSettings,
+  { columns, t }: ConnectorScreenOptions
+): ConnectorScreenField[] => {
+  const mappedColumns = connectorMappedColumns(columns, settings.columns);
+  const title = titleField(schema, settings);
+  const rows = title ? [titleRow(title, settings, mappedColumns, t)] : [];
+  if (schema.provider !== "sheets") {
+    return rows;
+  }
+  const formatted =
+    mappedColumns.length > 0 &&
+    mappedColumns.every(
+      (column) => settings.columnValues?.[column.id] === "formatted"
+    );
+  return [
+    ...rows,
+    {
+      id: "values",
+      label: t("values"),
+      value: formatted ? "formatted" : "raw",
+      options: [
+        { label: t("valuesFormatted"), value: "formatted" },
+        { label: t("valuesRaw"), value: "raw" },
+      ],
+    },
+  ];
 };
 
 /** Fields a pull or two-way sync maps: the target's, plus new ones a two-way sync adds. */
@@ -5201,12 +5274,17 @@ export function connectorScreenFields(
     fields.push(...languageFields(state, options));
     return fields;
   }
+  const simple = options.simple && !isSyncDirection(settings.direction);
   fields.push(
     ...directionFields(settings, options),
-    columnsField(settings, options),
+    ...(simple ? [] : [columnsField(settings, options)]),
     ...languageFields(state, options),
+    ...(simple ? simplePushRows(schema, settings, options) : []),
     ...(isSyncDirection(settings.direction)
       ? syncMappingRows(schema, settings, options)
+      : []),
+    ...(simple || isSyncDirection(settings.direction)
+      ? []
       : pushMappingRows(schema, settings, options)),
     ...sendingFields(state, schema, settings, options)
   );
@@ -5333,6 +5411,10 @@ export function applyConnectorField(
   id: string,
   value: string
 ): Promise<void> {
+  if (id === "values") {
+    flow.setValues(value === "formatted" ? "formatted" : "raw");
+    return Promise.resolve();
+  }
   if (id.startsWith(VALUES_PREFIX)) {
     flow.setColumnValues(
       id.slice(VALUES_PREFIX.length),
@@ -5375,6 +5457,7 @@ const TARGET_FIELD_IDS = new Set([
   "direction",
   "columns",
   "language",
+  "values",
 ]);
 
 const isMappingRow = (field: ConnectorScreenField) =>
