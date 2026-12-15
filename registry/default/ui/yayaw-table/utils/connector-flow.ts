@@ -529,6 +529,16 @@ export interface DataDestinationConnector<
   TPushContext = TContext,
 > {
   targets: (context: TContext) => MaybePromise<ConnectorTarget[]>;
+  /**
+   * The children (tabs) of one target, read when it is chosen: `targets` can
+   * then list them without children, which is much faster for many
+   * spreadsheets. With it, a target with several children waits for the
+   * person to choose one instead of opening on the first.
+   */
+  children?: (
+    targetId: string,
+    context: TContext
+  ) => MaybePromise<ConnectorTargetChild[]>;
   /** Free input (e.g. a pasted URL) resolved to a target. */
   allowTargetInput?: {
     label: string;
@@ -3506,6 +3516,8 @@ export interface ConnectorFlowState {
   creating: boolean;
   /** The target list is being read again. */
   refreshing: boolean;
+  /** The chosen target's children are being read (`connector.children`). */
+  childrenLoading: boolean;
   /** The connector's `account`, `null` without one or before its status is read. */
   account: ConnectorAccountStatus | null;
   /** `account.connect` or `account.disconnect` is running. */
@@ -3726,6 +3738,7 @@ const INITIAL_STATE: Omit<ConnectorFlowState, "scope"> = {
   createParents: null,
   creating: false,
   refreshing: false,
+  childrenLoading: false,
   account: null,
   connecting: false,
 };
@@ -3886,6 +3899,68 @@ export function createConnectorFlow<TContext, TPushContext>(
     return account.connected;
   };
 
+  /** The target with its children, read first when the connector reads them apart. */
+  const withChildren = async (
+    target: ConnectorTarget,
+    reload = false
+  ): Promise<ConnectorTarget | null> => {
+    if (!connector.children || (target.children && !reload)) {
+      return target;
+    }
+    set({ childrenLoading: true, error: null });
+    try {
+      const children = await connector.children(target.id, context);
+      const loaded = { ...target, children };
+      set({
+        childrenLoading: false,
+        targets: state.targets.map((item) =>
+          item.id === target.id ? loaded : item
+        ),
+      });
+      return loaded;
+    } catch (error) {
+      set({
+        childrenLoading: false,
+        error: failureText(error),
+        ...accountExpired(error),
+      });
+      return null;
+    }
+  };
+
+  /**
+   * Opens a target on its preferred child. When children are read apart, a
+   * target with several waits for a choice rather than opening on the first.
+   */
+  const open = async (targetId: string, preferred?: string) => {
+    const listed = targetById(targetId) ?? { id: targetId, label: targetId };
+    if (connector.children) {
+      request += 1;
+      set({
+        targetId,
+        childId: undefined,
+        schema: null,
+        settings: null,
+        schemaReport: null,
+        result: null,
+        preview: null,
+      });
+    }
+    const ticket = request;
+    const target = await withChildren(listed);
+    if (!target || ticket !== request) {
+      return;
+    }
+    const children = target.children ?? [];
+    const waits =
+      Boolean(connector.children) &&
+      children.length > 1 &&
+      !children.some((child) => child.id === preferred);
+    if (!waits) {
+      await describe(targetId, childFor(target, preferred));
+    }
+  };
+
   const start = async () => {
     if (started) {
       return;
@@ -3912,8 +3987,7 @@ export function createConnectorFlow<TContext, TPushContext>(
           : [...targets, { id: saved.targetId, label: saved.targetId }];
       set({ phase: "form", targets: list, ...(locale ? { locale } : {}) });
       if (saved?.targetId) {
-        const target = list.find((item) => item.id === saved.targetId);
-        await describe(saved.targetId, childFor(target, saved.childId));
+        await open(saved.targetId, saved.childId);
       }
     } catch (error) {
       set({
@@ -3930,11 +4004,16 @@ export function createConnectorFlow<TContext, TPushContext>(
     }
     // A child id only means something inside its own target (every Google
     // spreadsheet has a sheet 0): never carry it over to another one.
-    await describe(targetId, childFor(targetById(targetId)));
+    await open(targetId);
   };
 
   const selectChild = async (childId: string) => {
-    if (childId !== state.childId && state.targetId) {
+    if (
+      childId &&
+      childId !== CONNECTOR_NO_TARGET &&
+      childId !== state.childId &&
+      state.targetId
+    ) {
       await describe(state.targetId, childId);
     }
   };
@@ -3954,7 +4033,7 @@ export function createConnectorFlow<TContext, TPushContext>(
           target,
         ],
       });
-      await describe(target.id, childFor(target));
+      await open(target.id);
     } catch (error) {
       set({ resolving: false, error: failureText(error) });
     }
@@ -4480,6 +4559,10 @@ export function createConnectorFlow<TContext, TPushContext>(
         refreshing: false,
         targets: keep ? [...targets, current] : targets,
       });
+      const listed = targetById(state.targetId);
+      if (connector.children && listed) {
+        await withChildren(listed, true);
+      }
     } catch (error) {
       set({ refreshing: false, error: failureText(error) });
     }
@@ -4535,7 +4618,7 @@ export function createConnectorFlow<TContext, TPushContext>(
           target,
         ],
       });
-      await describe(target.id, childFor(target));
+      await open(target.id);
     } catch (error) {
       set({ creating: false, error: failureText(error) });
     }
@@ -4658,7 +4741,7 @@ export function createConnectorFlow<TContext, TPushContext>(
           target,
         ],
       });
-      await describe(target.id, childFor(target));
+      await open(target.id);
     } catch (error) {
       set({ resolving: false, error: failureText(error) });
     }
@@ -4809,9 +4892,13 @@ const targetFields = (
     fields.push({
       id: "child",
       label: connector.labels?.child ?? t("child"),
-      value: state.childId ?? "",
+      value: state.childId ?? CONNECTOR_NO_TARGET,
       ...(state.creating ? { disabled: true } : {}),
       options: [
+        // Children read apart: nothing is chosen until the person picks one.
+        ...(state.childId
+          ? []
+          : [{ value: CONNECTOR_NO_TARGET, label: t("chooseTarget") }]),
         ...(target.children ?? []).map((child) => ({
           value: child.id,
           label: child.label,

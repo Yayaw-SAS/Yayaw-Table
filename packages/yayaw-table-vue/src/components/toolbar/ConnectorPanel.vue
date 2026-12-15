@@ -325,8 +325,8 @@ const accountLabel = computed(() =>
           </button>
         </div>
       </section>
-      <p v-if="state.schemaLoading" class="yayaw-schedule-loading">
-        <span class="yayaw-spinner" aria-hidden="true" />{{ t("loadingFields") }}
+      <p v-if="state.schemaLoading || state.childrenLoading" class="yayaw-schedule-loading">
+        <span class="yayaw-spinner" aria-hidden="true" />{{ t(state.childrenLoading ? "loading" : "loadingFields") }}
       </p>
       <p v-if="state.phase === 'form' && state.targets.length === 0 && !state.error" class="yayaw-schedule-muted">
         {{ t("noTargets") }}
