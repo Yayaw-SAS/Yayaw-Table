@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.55.0
+
+### Minor Changes
+
+- 9f80652: Connectors can read a target's children apart: with `connector.children(targetId, context)`, `targets` may list spreadsheets without their tabs, and the tabs of the chosen one are read when it is chosen ("Loading…", an error with "Refresh list" to try again). A spreadsheet with several tabs then waits for the person to choose one ("Choose…") instead of opening on the first; with one tab it opens on it. "Refresh list" also reads the chosen spreadsheet's tabs again. Connectors without `children` behave as before.
+- faed6f5: Beta `table.simpleConnectors` (default false): the connector screen of a push sends the view's visible columns, in its order, under their own names. The per-column mapping and the Columns select give way to one "Values" choice (as displayed or raw) for spreadsheets, and Send adds missing columns to the target instead of asking to fix them first; a blocking issue is still shown. Pull and two-way keep the full screen.
+
+### Patch Changes
+
+- b5c6a11: Changing the connector's spreadsheet starts on that spreadsheet's own first tab: the tab chosen in the previous one is never carried over, even when a tab of the new one has the same id (every Google spreadsheet has a sheet 0). The Vue select also shows the label of its current options when the value stays the same, so the screen no longer names a tab that is not the one sent to.
+
 ## 3.54.0
 
 ### Minor Changes
