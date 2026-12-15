@@ -3915,7 +3915,9 @@ export function createConnectorFlow<TContext, TPushContext>(
     if (!targetId || targetId === state.targetId) {
       return;
     }
-    await describe(targetId, childFor(targetById(targetId), state.childId));
+    // A child id only means something inside its own target (every Google
+    // spreadsheet has a sheet 0): never carry it over to another one.
+    await describe(targetId, childFor(targetById(targetId)));
   };
 
   const selectChild = async (childId: string) => {
