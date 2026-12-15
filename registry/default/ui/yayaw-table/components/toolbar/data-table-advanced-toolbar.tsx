@@ -2107,6 +2107,7 @@ export function DataTableAdvancedToolbar<TData>({
                   unknown
                 >[]
               }
+              simple={tableConfig.table.simpleConnectors === true}
               syncEnabled={connectorSettings.syncEnabled}
               translate={connectorTranslate}
             />

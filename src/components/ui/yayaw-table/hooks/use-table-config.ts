@@ -162,6 +162,8 @@ export interface TableCatalogueTableConfig
   connectors?: boolean;
   /** Offer the pull and two-way directions of connectors that declare them; default true. */
   sync?: boolean;
+  /** Beta: simpler connector screens (`table.simpleConnectors`); default false. */
+  simpleConnectors?: boolean;
   /** Offer Data › Import when rows can be created or updated; default true. */
   import?: boolean;
   bulkExport?: boolean;
@@ -445,6 +447,7 @@ function resolveTableBehaviorConfig(
     schedule: mergedConfig.schedule,
     connectors: mergedConfig.connectors,
     sync: mergedConfig.sync,
+    simpleConnectors: mergedConfig.simpleConnectors,
     import: mergedConfig.import,
     exportFormats: mergedConfig.exportFormats,
     exportCsvSeparator: mergedConfig.exportCsvSeparator,

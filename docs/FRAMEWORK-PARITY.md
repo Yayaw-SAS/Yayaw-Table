@@ -63,6 +63,16 @@ table locale when more than 12 choices are available. Hosts can set
 `"configured"`. The threshold applies before searching. Reorderable lists
 follow the column order, and active rules retain their priority.
 
+## Simple connector screens (beta)
+
+`table.simpleConnectors` (default false) gives both editions the same push
+screen: no Columns select and no per-column mapping. Visible columns are sent
+in view order under their own names (a saved mapping is ignored), spreadsheets
+get one "Values" choice applied to every column, and Send applies the fixable
+target issues ("Prepare") before pushing. Only a blocking issue shows the
+Target check. Pull and two-way are unchanged. Covered by the shared
+`connector-flow-suite` in both test runners.
+
 ## Spreadsheet number formats
 
 Both editions support a column's `spreadsheetNumberFormat` as a native format

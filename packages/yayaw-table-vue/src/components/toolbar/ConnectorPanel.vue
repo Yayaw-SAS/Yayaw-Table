@@ -58,6 +58,8 @@ const props = defineProps<{
   syncEnabled?: boolean;
   /** Direction to open with, e.g. "pull" from Data › Import. */
   direction?: SyncDirection;
+  /** `table.simpleConnectors` (beta). */
+  simple?: boolean;
 }>();
 const emit = defineEmits<{ done: []; synced: [] }>();
 const id = useId();
@@ -67,6 +69,7 @@ const opened = {
   columns: props.columns,
   selectedRows: props.selectedRows,
   syncEnabled: props.syncEnabled !== false,
+  simple: props.simple === true,
   t: connectorLabels(props.locale, props.translate),
 };
 const { t } = opened;
@@ -78,6 +81,7 @@ const flow = createConnectorFlow({
   t,
   syncEnabled: opened.syncEnabled,
   direction: props.direction,
+  simple: opened.simple,
   pushContext: (scope, sent, locale) => connectorPushContext(opened.context, scope, sent, opened.selectedRows, locale ?? props.locale),
   onChange: (next) => {
     state.value = next;
@@ -108,6 +112,7 @@ const screen = computed(() => ({
   name: props.name,
   locale: props.locale,
   syncEnabled: opened.syncEnabled,
+  simple: opened.simple,
 }));
 // Target settings, the column mapping, the key field, then mode, records and the sync rules.
 const sections = computed(() => connectorMappingSections(connectorScreenFields(state.value, screen.value)));
@@ -126,6 +131,8 @@ const schemaBlocked = computed(() => connectorSchemaBlocker(state.value) !== nul
 const check = computed(() =>
   describeSchemaReport(state.value, { connector: props.connector, name: props.name, t, columns: opened.columns })
 );
+// Simple layout: Send fixes what it can, only a blocking issue is shown.
+const shownCheck = computed(() => (opened.simple && !check.value?.blocked ? null : check.value));
 const fixes = computed(() =>
   describeSchemaFixes(state.value.schemaReport?.fixes ?? [], {
     connector: {},
@@ -299,7 +306,7 @@ const accountLabel = computed(() =>
         </label>
         <ConnectorAppRules v-if="rules && !rulesAfterConflict" :view="rules" />
       </template>
-      <ConnectorTargetCheck v-if="check" :view="check" :preparing="state.preparing" :prepare-open="state.prepareOpen"
+      <ConnectorTargetCheck v-if="shownCheck" :view="shownCheck" :preparing="state.preparing" :prepare-open="state.prepareOpen"
         @prepare="flow.showPrepare(true)" @update-mapping="run(flow.updateMapping)" />
       <section v-if="state.prepareOpen" class="yayaw-connector-prepare" :aria-label="fixes.confirm"
         data-connector-prepare-confirm>

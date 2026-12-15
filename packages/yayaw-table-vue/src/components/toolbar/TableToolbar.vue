@@ -1130,6 +1130,7 @@ const viewResetInToolbar = computed(() => context.config.table.viewResetPlacemen
       <ConnectorPanel v-else-if="connectorDestination?.connector" :key="dataView" :connector="connectorDestination.connector"
         :context="destinationContext" :columns="connectorColumns()" :selected-rows="context.selectedRows.value" :locale="context.locale"
         :translate="connectorTranslate" :name="connectorDestination.label" :sync-enabled="syncEnabled"
+        :simple="context.config.table.simpleConnectors === true"
         :direction="connectorPull ? 'pull' : undefined" @synced="context.refresh()"
         @done="dataView = connectorPull ? 'import' : 'connect'" />
       <ImportPanel v-else-if="dataView === 'import' && importEnabled" :columns="importColumnsFrom(context.config.columns.definitions)"
