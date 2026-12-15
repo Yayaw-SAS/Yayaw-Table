@@ -1147,6 +1147,22 @@ function BlockerNote({
   );
 }
 
+/** Tabs or fields being read, or no target to pick. */
+function LoadingNotes({ state, t }: { state: ConnectorFlowState; t: ConnectorT }) {
+  if (state.schemaLoading || state.childrenLoading) {
+    return (
+      <p className="flex items-center gap-2 text-muted-foreground text-sm">
+        <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+        {t(state.childrenLoading ? "loading" : "loadingFields")}
+      </p>
+    );
+  }
+  if (state.phase === "form" && state.targets.length === 0 && !state.error) {
+    return <p className="text-muted-foreground text-sm">{t("noTargets")}</p>;
+  }
+  return null;
+}
+
 /** Error, field loading, the preview and Send or Sync now, after the settings. */
 function ConnectorActions({
   connector,
@@ -1186,15 +1202,7 @@ function ConnectorActions({
         state={state}
         t={t}
       />
-      {state.schemaLoading || state.childrenLoading ? (
-        <p className="flex items-center gap-2 text-muted-foreground text-sm">
-          <Loader2 aria-hidden="true" className="size-4 animate-spin" />
-          {t(state.childrenLoading ? "loading" : "loadingFields")}
-        </p>
-      ) : null}
-      {state.phase === "form" && state.targets.length === 0 && !state.error ? (
-        <p className="text-muted-foreground text-sm">{t("noTargets")}</p>
-      ) : null}
+      <LoadingNotes state={state} t={t} />
       <ConflictsEntry flow={flow} view={conflicts} />
       {canPreview && state.preview ? (
         <SyncPreviewGrid
