@@ -200,7 +200,10 @@ function FooterRowBase<TData>({
   ): CSSProperties | undefined => {
     const def = column.columnDef;
     const isFixed = column.id === "select" || column.id === "actions";
-    const isResizable = table.options.enableColumnResizing === true;
+    // Only a column the user resized is fixed; the others keep their automatic width.
+    const isResizable =
+      table.options.enableColumnResizing === true &&
+      Object.hasOwn(table.store.state.columnSizing ?? {}, column.id);
     const hasExplicitSizing =
       typeof (def as { size?: number }).size === "number" ||
       typeof (def as { minSize?: number }).minSize === "number" ||
@@ -225,7 +228,9 @@ function FooterRowBase<TData>({
     } else if (typeof (def as { minSize?: number }).minSize === "number") {
       style.minWidth = (def as { minSize: number }).minSize;
     }
-    if (typeof (def as { maxSize?: number }).maxSize === "number") {
+    if (isResizable) {
+      style.maxWidth = size;
+    } else if (typeof (def as { maxSize?: number }).maxSize === "number") {
       style.maxWidth = (def as { maxSize: number }).maxSize;
     }
     return style;

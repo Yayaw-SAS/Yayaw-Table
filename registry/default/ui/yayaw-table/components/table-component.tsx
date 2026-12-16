@@ -72,7 +72,13 @@ import {
   useTranslations,
 } from "../providers/table-provider";
 import { translatedOr } from "../providers/translation-cache";
-import type { Cell, ColumnDef, Header, Row } from "../tanstack";
+import type {
+  Cell,
+  ColumnDef,
+  Header,
+  Row,
+  Table as TanStackTable,
+} from "../tanstack";
 import { flexRender } from "../tanstack";
 import type { DataTableProps } from "../types";
 import type { DisplayModeRenderers } from "../types/display-mode-renderer";
@@ -518,11 +524,27 @@ function getColumnSizingStyle(
     style.minWidth = columnDef.minSize;
   }
 
-  if (typeof columnDef.maxSize === "number") {
+  if (forceWidth) {
+    // A resized column is exactly as wide as the user left it.
+    style.maxWidth = columnSize;
+    style.overflow = "hidden";
+  } else if (typeof columnDef.maxSize === "number") {
     style.maxWidth = columnDef.maxSize;
   }
 
   return style;
+}
+
+/** Only a column the user resized gets a fixed width; the others stay automatic. */
+function isColumnResized<TData>(
+  table: TanStackTable<TData>,
+  enableColumnResizing: boolean,
+  columnId: string
+): boolean {
+  return (
+    enableColumnResizing &&
+    Object.hasOwn(table.store.state.columnSizing ?? {}, columnId)
+  );
 }
 
 function getHeaderSizeStyle<TData>(
@@ -2729,7 +2751,7 @@ function ModernDataTable<
         def,
         cell.column.getSize(),
         isFixedColumn,
-        enableColumnResizing
+        isColumnResized(table, enableColumnResizing, cell.column.id)
       );
 
       return (
@@ -3038,7 +3060,14 @@ function ModernDataTable<
                   column={header.column as never}
                   id={header.id}
                   key={header.id}
-                  style={getHeaderSizeStyle(header, enableColumnResizing)}
+                  style={getHeaderSizeStyle(
+                    header,
+                    isColumnResized(
+                      table,
+                      enableColumnResizing,
+                      header.column.id
+                    )
+                  )}
                 >
                   {renderHeaderContent(
                     header,
@@ -3284,18 +3313,12 @@ function ModernDataTable<
           <Table
             className={cn(
               "w-full",
-              enableColumnResizing && "table-fixed",
               TABLE_DENSITY_CLASSES[densityMode].rows,
               TABLE_DENSITY_CLASSES[densityMode].text,
               TABLE_DENSITY_CLASSES[densityMode].controls,
               className
             )}
             data-density={densityMode}
-            style={
-              enableColumnResizing
-                ? { minWidth: "100%", width: table.getTotalSize() }
-                : undefined
-            }
           >
             {tableHeader}
             {tableBodyContent}

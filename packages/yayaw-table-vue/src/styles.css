@@ -945,9 +945,6 @@
   border-spacing: 0;
   table-layout: auto;
 }
-.yayaw-data-grid.resizable {
-  table-layout: fixed;
-}
 .yayaw-data-grid th,
 .yayaw-data-grid td {
   height: var(--yayaw-density-height);
@@ -1047,6 +1044,8 @@
 .yayaw-header-lock {
   position: absolute;
   inset-inline-start: -14px;
+  /* In tight densities it overhangs the previous column's resize edge: let the pointer through. */
+  pointer-events: none;
   top: 50%;
   display: inline-flex;
   color: var(--yayaw-muted-foreground);

@@ -130,6 +130,50 @@ describe("YayawDataTable", () => {
     expect(Number(handle.attributes("aria-valuenow"))).toBe(initialSize + 10);
   });
 
+  it("keeps automatic widths until a column is resized", async () => {
+    const wrapper = mount(YayawDataTable, {
+      props: { tableType: "test", config, data, syncUrl: false },
+      attachTo: document.body,
+    });
+    await flushPromises();
+    const header = () =>
+      wrapper.get('[data-column-resize-handle="status"]').element.closest("th");
+    expect(header()?.style.minWidth).toBe("");
+    expect(wrapper.get("table.yayaw-data-grid").attributes("style")).toBe(
+      undefined
+    );
+    await wrapper
+      .get('[data-column-resize-handle="status"]')
+      .trigger("keydown", { key: "ArrowRight" });
+    await nextTick();
+    expect(header()?.style.minWidth).toBe("160px");
+    expect(
+      wrapper.get('[data-column-resize-handle="name"]').element.closest("th")
+        ?.style.minWidth
+    ).toBe("");
+  });
+
+  it("does not sort a column when a resize is released on its header", async () => {
+    const wrapper = mount(YayawDataTable, {
+      props: { tableType: "test", config, data, syncUrl: false },
+      attachTo: document.body,
+    });
+    await flushPromises();
+    const handle = wrapper.get('[data-column-resize-handle="status"]');
+    const header = handle.element.closest("th");
+    await handle.trigger("mousedown", { clientX: 100 });
+    document.dispatchEvent(
+      new MouseEvent("mouseup", { bubbles: true, clientX: 80 })
+    );
+    header?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await nextTick();
+    expect(header?.getAttribute("aria-sort")).toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    header?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await nextTick();
+    expect(header?.getAttribute("aria-sort")).toBe("ascending");
+  });
+
   it("does not start a column drag while a resize handle is pulled", async () => {
     const wrapper = mount(YayawDataTable, {
       props: { tableType: "test", config, data, syncUrl: false },

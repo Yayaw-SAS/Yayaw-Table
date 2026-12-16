@@ -56,6 +56,31 @@ function ColumnResizeHandle<TData, TValue>({
 }) {
   const minSize = column.columnDef.minSize ?? 20;
   const maxSize = column.columnDef.maxSize ?? Number.MAX_SAFE_INTEGER;
+  // Unresized columns keep their automatic width: a pull starts from the
+  // width the column shows, not from its configured size. The sizing state is
+  // committed asynchronously, so the pull's own start values are moved too.
+  const shownWidth = (handle: Element): number | undefined => {
+    if (Object.hasOwn(table.store.state.columnSizing ?? {}, column.id)) {
+      return;
+    }
+    const width = handle.closest("th")?.getBoundingClientRect().width;
+    return width
+      ? Math.min(maxSize, Math.max(minSize, Math.round(width)))
+      : undefined;
+  };
+  const startResize = (handle: Element, event: unknown) => {
+    const shown = shownWidth(handle);
+    resizeHandler(event);
+    if (shown === undefined) {
+      return;
+    }
+    table.setColumnResizing((current) => ({
+      ...current,
+      columnSizingStart: [[column.id, shown]],
+      startSize: shown,
+    }));
+    table.setColumnSizing((current) => ({ ...current, [column.id]: shown }));
+  };
   return (
     <hr
       aria-label={label}
@@ -80,7 +105,12 @@ function ColumnResizeHandle<TData, TValue>({
           key: event.key,
           maxSize,
           minSize,
-          size: column.getSize(),
+          size: Object.hasOwn(table.store.state.columnSizing ?? {}, column.id)
+            ? column.getSize()
+            : Math.round(
+                event.currentTarget.closest("th")?.getBoundingClientRect()
+                  .width || column.getSize()
+              ),
         });
         if (nextSize === undefined) {
           return;
@@ -94,11 +124,11 @@ function ColumnResizeHandle<TData, TValue>({
       }}
       onMouseDown={(event) => {
         event.stopPropagation();
-        resizeHandler(event);
+        startResize(event.currentTarget, event);
       }}
       onTouchStart={(event) => {
         event.stopPropagation();
-        resizeHandler(event);
+        startResize(event.currentTarget, event);
       }}
       tabIndex={0}
     />
