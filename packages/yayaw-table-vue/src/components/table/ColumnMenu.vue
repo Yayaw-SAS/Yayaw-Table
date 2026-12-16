@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import TableTooltip from "../toolbar/TableTooltip.vue";
 import type { Column } from "../../tanstack";
-import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ArrowUpDown, EyeOff, Funnel, GripVertical, MoreHorizontal, PinOff, Tags } from "lucide-vue-next";
+import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ArrowUpDown, EyeOff, Funnel, GripVertical, MoreHorizontal, MoveHorizontal, PinOff, Tags } from "lucide-vue-next";
 import { DropdownMenuContent, DropdownMenuItem, DropdownMenuPortal, DropdownMenuRoot, DropdownMenuSeparator, DropdownMenuTrigger } from "reka-ui";
 import { computed, ref } from "vue";
 import { useTableContext } from "../../context";
@@ -20,7 +20,9 @@ const columnDndFeatureEnabled = computed(() => context.config.table.enableColumn
 // "Manage tags" for tags columns the host lets users edit (`actions.tags`).
 const canManageTags = computed(() => context.tags?.canManage(props.column.id) === true);
 const managingTags = ref(false);
-const available = computed(() => !["select", "actions"].includes(props.column.id) && (props.column.getCanSort() || props.column.getCanFilter() || props.column.getCanHide() || props.column.getCanPin() || columnDndFeatureEnabled.value || canManageTags.value));
+// Offered only once the user dragged this column away from its configured width.
+const canResetWidth = computed(() => context.config.table.enableColumnResizing === true && props.column.getCanResize() && Object.hasOwn(context.state.sizing.value, props.column.id));
+const available = computed(() => !["select", "actions"].includes(props.column.id) && (props.column.getCanSort() || props.column.getCanFilter() || props.column.getCanHide() || props.column.getCanPin() || columnDndFeatureEnabled.value || canManageTags.value || canResetWidth.value));
 const translate = (key: string): string => String(context.translations.value[key]);
 const toggleColumnDrag = (): void => {
   if (columnDndFeatureEnabled.value) {
@@ -71,6 +73,7 @@ const restoreMenuFocus = (event: Event): void => {
           <DropdownMenuItem v-if="column.getIsPinned()" class="yayaw-column-menu-item" @select="column.pin(false)"><PinOff :size="16" aria-hidden="true" />{{ translate('unpin') }}</DropdownMenuItem>
         </template>
         <DropdownMenuSeparator v-if="column.getCanPin() && column.getCanHide()" class="yayaw-column-menu-divider" />
+        <DropdownMenuItem v-if="canResetWidth" class="yayaw-column-menu-item" @select="column.resetSize()"><MoveHorizontal :size="16" aria-hidden="true" />{{ translate('resetWidth') }}</DropdownMenuItem>
         <DropdownMenuItem v-if="column.getCanHide()" class="yayaw-column-menu-item" @select="column.toggleVisibility(false)"><EyeOff :size="16" aria-hidden="true" />{{ translate('hideColumn') }}</DropdownMenuItem>
         <DropdownMenuSeparator v-if="columnDndFeatureEnabled && (column.getCanSort() || column.getCanPin() || column.getCanHide())" class="yayaw-column-menu-divider" />
         <DropdownMenuItem v-if="columnDndFeatureEnabled" class="yayaw-column-menu-item" @select="toggleColumnDrag"><GripVertical :size="16" aria-hidden="true" />{{ translate('columns.reorder') }}<span v-if="context.state.columnDragEnabled.value" aria-hidden="true">✓</span></DropdownMenuItem>

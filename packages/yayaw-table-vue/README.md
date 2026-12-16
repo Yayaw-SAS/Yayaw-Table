@@ -147,7 +147,8 @@ header label. Menus provide keyboard navigation, Escape dismissal and focus retu
 
 Set `enableColumnResizing: true` on the table to expose resize handles. Pointer
 and touch dragging resize continuously; focused handles accept Left/Right Arrow,
-Home, and End, and a double-click restores the configured width. Set
+Home, and End. A double-click on the handle, or "Reset width" in the column
+menu (shown once the column was resized), restores the configured width. Set
 `enableResizing: false` on an individual column to keep it fixed. Widths are
 stored in saved views and shareable URLs.
 
