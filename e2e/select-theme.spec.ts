@@ -77,7 +77,11 @@ for (const theme of ["light", "dark"]) {
       await expect(row.locator('[data-column-id="status"]')).toHaveText(
         "Low Stock"
       );
-      await row.locator('[data-column-id="status"] .yayaw-cell').click();
+      // The "Row updated" toast can sit over the cell, depending on the column
+      // widths: reopen the editor from the keyboard.
+      const status = row.locator('[data-column-id="status"] .yayaw-cell');
+      await status.focus();
+      await status.press("Enter");
       await expect(
         page.getByRole("option", { name: "Low Stock", exact: true })
       ).toHaveAttribute("aria-selected", "true");
