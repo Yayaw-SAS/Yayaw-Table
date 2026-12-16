@@ -417,14 +417,44 @@ const visibleColumns = computed(() => [
   ...table.getEndVisibleLeafColumns(),
 ]);
 const totalPages = computed(() => Math.max(1, table.getPageCount()));
-const dataGridStyle = computed<CSSProperties | undefined>(() =>
-  context.config.table.enableColumnResizing
-    ? {
-        minWidth: "100%",
-        width: `${table.getTotalSize()}px`,
-      }
-    : undefined
-);
+// Columns keep their automatic width until the user pulls one: only resized
+// columns are fixed, so turning resizing on changes nothing on its own.
+const isResized = (columnId: string): boolean =>
+  context.config.table.enableColumnResizing === true &&
+  Object.hasOwn(context.state.sizing.value, columnId);
+const shownWidth = (handle: EventTarget | null, fallback: number): number => {
+  const width = handle instanceof Element ? handle.closest("th")?.getBoundingClientRect().width : 0;
+  return width ? Math.round(width) : fallback;
+};
+// Releasing a pull inside its header must not sort the column.
+let resizingPointer = false;
+const endResizePointer = (): void => {
+  setTimeout(() => {
+    resizingPointer = false;
+  }, 0);
+};
+const sortFromHeader = (column: Column<TableRecord>, event: MouseEvent): void => {
+  if (resizingPointer) {
+    return;
+  }
+  column.getToggleSortingHandler()?.(event);
+};
+/** A first pull starts from the width the column shows, not its configured size. */
+const startColumnResize = (
+  column: Column<TableRecord>,
+  resize: (event: MouseEvent | TouchEvent) => void,
+  event: MouseEvent | TouchEvent
+): void => {
+  if (!isResized(column.id)) {
+    const shown = shownWidth(event.currentTarget, column.getSize());
+    const min = column.columnDef.minSize ?? 20;
+    const max = column.columnDef.maxSize ?? Number.MAX_SAFE_INTEGER;
+    table.setColumnSizing((current) => ({ ...current, [column.id]: Math.min(max, Math.max(min, shown)) }));
+  }
+  resizingPointer = true;
+  window.addEventListener(event.type === "touchstart" ? "touchend" : "mouseup", endResizePointer, { once: true });
+  resize(event);
+};
 const canDragColumn = (columnId: string): boolean =>
   columnDragEnabled.value && !["select", "actions"].includes(columnId);
 const startColumnDrag = (columnId: string, event: DragEvent): void => {
@@ -523,7 +553,7 @@ const handleColumnResizeKeyboard = (
     key: event.key,
     maxSize: column.columnDef.maxSize ?? Number.MAX_SAFE_INTEGER,
     minSize: column.columnDef.minSize ?? 20,
-    size: column.getSize(),
+    size: isResized(column.id) ? column.getSize() : shownWidth(event.currentTarget, column.getSize()),
   });
   if (nextSize === undefined) {
     return;
@@ -837,7 +867,7 @@ const columnAlign = (columnId: string) => (numberColumnIds.value.has(columnId) ?
 const pinnedStyle = (column: Column<TableRecord>): CSSProperties => {
   const pinned = column.getIsPinned();
   const size = `${column.getSize()}px`;
-  const sizingStyle = context.config.table.enableColumnResizing
+  const sizingStyle = isResized(column.id)
     ? { maxWidth: size, minWidth: size, width: size }
     : { width: size };
   if (!pinned) {
@@ -864,7 +894,6 @@ const pinnedStyle = (column: Column<TableRecord>): CSSProperties => {
         data-yayaw-table-selection-scope=""
         class="yayaw-data-grid"
         :class="{ resizable: context.config.table.enableColumnResizing }"
-        :style="dataGridStyle"
       >
         <thead>
           <tr v-for="headerGroup in table.getHeaderGroups()" :key="headerGroup.id">
@@ -881,7 +910,7 @@ const pinnedStyle = (column: Column<TableRecord>): CSSProperties => {
               @dragend="draggedColumn = undefined"
               @dragover="allowColumnDrop"
               @drop="moveColumn(header.column.id)"
-              @click="header.column.getToggleSortingHandler()?.($event)"
+              @click="sortFromHeader(header.column, $event)"
             >
               <div class="yayaw-header-cell">
                 <TableTooltip
@@ -935,8 +964,8 @@ const pinnedStyle = (column: Column<TableRecord>): CSSProperties => {
                   @click.stop
                   @dblclick.stop="header.column.resetSize()"
                   @keydown="handleColumnResizeKeyboard(header.column, $event)"
-                  @mousedown.stop="header.getResizeHandler()($event)"
-                  @touchstart.stop="header.getResizeHandler()($event)"
+                  @mousedown.stop="startColumnResize(header.column, header.getResizeHandler(), $event)"
+                  @touchstart.stop="startColumnResize(header.column, header.getResizeHandler(), $event)"
                 />
               </div>
             </th>
