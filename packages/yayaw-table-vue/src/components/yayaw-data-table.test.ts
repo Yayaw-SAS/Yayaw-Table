@@ -130,6 +130,73 @@ describe("YayawDataTable", () => {
     expect(Number(handle.attributes("aria-valuenow"))).toBe(initialSize + 10);
   });
 
+  it("does not start a column drag while a resize handle is pulled", async () => {
+    const wrapper = mount(YayawDataTable, {
+      props: { tableType: "test", config, data, syncUrl: false },
+      attachTo: document.body,
+    });
+    await flushPromises();
+    const handle = wrapper.get('[data-column-resize-handle="status"]');
+    const header = handle.element.closest("th");
+    const dragFromHeader = () => {
+      const event = new Event("dragstart", { bubbles: true, cancelable: true });
+      header?.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(dragFromHeader()).toBe(false);
+    await handle.trigger("mousedown", { clientX: 100 });
+    expect(dragFromHeader()).toBe(true);
+    document.dispatchEvent(new MouseEvent("mouseup", { clientX: 100 }));
+    await nextTick();
+    expect(dragFromHeader()).toBe(false);
+  });
+
+  it("offers Reset width in the column menu only after a resize", async () => {
+    const wrapper = mount(YayawDataTable, {
+      props: { tableType: "test", config, data, syncUrl: false },
+      attachTo: document.body,
+      // jsdom has no layout; exercise real menu semantics without Floating UI measurement.
+      global: {
+        stubs: {
+          PopperArrow: true,
+          PopperContent: { template: "<div><slot /></div>" },
+        },
+      },
+    });
+    await flushPromises();
+    const menuItem = (label: string) =>
+      [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+        (element) => element.textContent?.trim() === label
+      );
+    const openNameMenu = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await wrapper
+        .get('[aria-label="Column options: Name"]')
+        .trigger("keydown", { key: "Enter" });
+      await flushPromises();
+    };
+    const handle = wrapper.get('[data-column-resize-handle="name"]');
+    const initialSize = Number(handle.attributes("aria-valuenow"));
+
+    await openNameMenu();
+    expect(menuItem("Hide column")).toBeUndefined();
+    expect(menuItem("Ascending")).toBeDefined();
+    expect(menuItem("Reset width")).toBeUndefined();
+    menuItem("Ascending")?.click();
+    await flushPromises();
+
+    await handle.trigger("keydown", { key: "ArrowRight" });
+    await nextTick();
+    expect(Number(handle.attributes("aria-valuenow"))).toBe(initialSize + 10);
+
+    await openNameMenu();
+    const reset = menuItem("Reset width");
+    expect(reset).toBeDefined();
+    reset?.click();
+    await flushPromises();
+    expect(Number(handle.attributes("aria-valuenow"))).toBe(initialSize);
+  });
+
   it("filters static rows using global search", async () => {
     const wrapper = mount(YayawDataTable, {
       props: { tableType: "test", config, data, syncUrl: false },

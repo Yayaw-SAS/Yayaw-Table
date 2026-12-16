@@ -27,6 +27,7 @@ export interface DataTableUiStrings {
   columnPinRight: string;
   columnReorder: string;
   columnResize: string;
+  columnResetWidth: string;
   columnSortAsc: string;
 
   columnSortDesc: string;
@@ -216,6 +217,7 @@ export const translationKeysMap: DataTableUiStrings = {
   columnPinRight: "columns.pin_right",
   columnReorder: "columns.reorder",
   columnResize: "columns.resize",
+  columnResetWidth: "columns.reset_width",
   columnSortAsc: "columns.sort_ascending",
 
   columnSortDesc: "columns.sort_descending",

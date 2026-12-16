@@ -666,6 +666,7 @@ export const defaultTranslations: DataTableTranslations = {
     pin_right: "Pin right",
     reorder: "Drag to Reorder",
     resize: "Resize column",
+    reset_width: "Reset width",
     sort_ascending: "Sort Ascending",
     sort_descending: "Sort Descending",
     unpin: "Unpin",

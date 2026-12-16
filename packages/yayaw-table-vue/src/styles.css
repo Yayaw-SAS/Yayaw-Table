@@ -1096,6 +1096,17 @@
   color: var(--yayaw-muted-foreground);
   cursor: pointer;
 }
+/* Free space goes between the label and the menu: a wide (resized) column keeps
+   its label at the start instead of floating it to the middle. */
+.yayaw-column-drag-handle {
+  margin-left: 0;
+}
+.yayaw-data-grid th[data-align="end"] .yayaw-column-drag-handle {
+  margin-left: auto;
+}
+.yayaw-data-grid th[data-align="end"] .yayaw-column-menu-trigger {
+  margin-left: 0;
+}
 .yayaw-column-sort {
   display: inline-flex;
   align-items: center;

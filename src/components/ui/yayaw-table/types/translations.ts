@@ -49,6 +49,7 @@ export interface DataTableTranslations {
     hide_in_view: string;
     reorder: string;
     resize?: string;
+    reset_width?: string;
     pin_left?: string;
     pin_right?: string;
     unpin?: string;

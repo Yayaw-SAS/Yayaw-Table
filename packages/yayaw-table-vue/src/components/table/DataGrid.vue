@@ -428,7 +428,9 @@ const dataGridStyle = computed<CSSProperties | undefined>(() =>
 const canDragColumn = (columnId: string): boolean =>
   columnDragEnabled.value && !["select", "actions"].includes(columnId);
 const startColumnDrag = (columnId: string, event: DragEvent): void => {
-  if (!canDragColumn(columnId)) {
+  // Pulling a resize handle must not also pick up its (draggable) header.
+  const resizing = table.getVisibleLeafColumns().some((column) => column.getIsResizing());
+  if (!canDragColumn(columnId) || resizing) {
     draggedColumn.value = undefined;
     event.preventDefault();
     return;

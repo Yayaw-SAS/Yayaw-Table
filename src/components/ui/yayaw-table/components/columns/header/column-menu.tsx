@@ -12,6 +12,7 @@ import {
   FunnelIcon,
   GripVertical,
   MenuIcon,
+  MoveHorizontal,
   PinOff,
   Tags,
 } from "lucide-react";
@@ -274,6 +275,11 @@ function ColumnMenuBase<TData, TValue>({
     canFilter: column.getCanFilter(),
     canHide: column.getCanHide(),
     canPin: column.getCanPin(),
+    // Offered only once the user dragged this column away from its configured width.
+    canResetWidth:
+      table.options.enableColumnResizing === true &&
+      column.getCanResize() &&
+      Object.hasOwn(table.store.state.columnSizing ?? {}, column.id),
     canSort: column.getCanSort(),
     isVisible: column.getIsVisible(),
     pinnedPosition: column.getIsPinned(),
@@ -284,6 +290,7 @@ function ColumnMenuBase<TData, TValue>({
     canFilter,
     canHide,
     canPin,
+    canResetWidth,
     canSort,
     isVisible,
     pinnedPosition,
@@ -339,6 +346,11 @@ function ColumnMenuBase<TData, TValue>({
 
   const handleUnpin = useCallback(() => {
     column.pin(false);
+    setIsOpen(false);
+  }, [column]);
+
+  const handleResetWidth = useCallback(() => {
+    column.resetSize();
     setIsOpen(false);
   }, [column]);
 
@@ -460,6 +472,14 @@ function ColumnMenuBase<TData, TValue>({
               </div>
             )}
 
+            {canResetWidth && (
+              <MenuItem
+                icon={MoveHorizontal}
+                label={translations.columnResetWidth}
+                onClick={handleResetWidth}
+              />
+            )}
+
             {canHide && (
               <MenuItem
                 icon={EyeOffIcon}
@@ -506,6 +526,8 @@ function ColumnMenuBase<TData, TValue>({
     handlePinLeft,
     handlePinRight,
     handleUnpin,
+    canResetWidth,
+    handleResetWidth,
     canHide,
     handleToggleVisibility,
     handleToggleDrag,
