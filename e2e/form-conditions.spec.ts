@@ -284,8 +284,7 @@ test("bulk edit notes conditions on values that differ across rows", async ({
   await rows.nth(0).click();
   await rows.nth(1).click();
   await page.getByRole("button", { name: BULK_EDIT }).click();
-  await page.getByRole("button", { name: "Add a field" }).click();
-  await page.locator('[data-bulk-option="description"]').click();
+  await page.locator('[data-bulk-pick="description"]').click();
   // The rule names the field to choose first, with a button that adds it.
   const mixed = page.locator('[data-bulk-mixed="description"]');
   await expect(mixed).toContainText(
