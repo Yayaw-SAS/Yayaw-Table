@@ -8,6 +8,9 @@ const ROW_ACTIONS = /^(Actions|Open actions menu)$/;
 const PRICE_399 = /399/;
 const ACTIVE_TWICE = /Active\s*×2/;
 const DRAFT_ONCE = /Draft\s*×1/;
+const FIRST_DESCRIPTION = /A shared workspace for product teams\./;
+const BOTH_DESCRIPTIONS =
+  /A shared workspace for product teams\..*Dedicated support for your team\./;
 
 const row = (page: Page, name: string) =>
   page.getByRole("row").filter({ hasText: name });
@@ -56,7 +59,7 @@ test("adding a field without a value clears nothing; a percentage applies to eac
   ).toBeChecked();
   await expect(
     page.locator('[data-bulk-summary="description"]')
-  ).toHaveAttribute("title", /A shared workspace for product teams\./);
+  ).toHaveAttribute("title", FIRST_DESCRIPTION);
   const previewButton = page.getByRole("button", { name: "Preview changes" });
   await expect(previewButton).toBeDisabled();
 
@@ -86,10 +89,7 @@ test("adding a field without a value clears nothing; a percentage applies to eac
   await addField(page, "description");
   const summary = page.locator('[data-bulk-summary="description"]');
   await expect(summary).toHaveText("Several values (2)");
-  await expect(summary).toHaveAttribute(
-    "title",
-    /A shared workspace for product teams\..*Dedicated support for your team\./
-  );
+  await expect(summary).toHaveAttribute("title", BOTH_DESCRIPTIONS);
 });
 
 test("find and replace and replace a value keep the rest of each row", async ({
