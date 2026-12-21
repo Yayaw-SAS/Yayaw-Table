@@ -1,6 +1,8 @@
 import { expect } from "@playwright/test";
 import { test } from "./fixtures/test";
 
+const EDIT_ALL = /^Edit all/;
+
 test("saved view counts and record subtitle tones work in table, list and gallery", async ({
   page,
 }) => {
@@ -36,7 +38,10 @@ test("record header actions work with the keyboard and receive the active record
   await page.keyboard.press("Escape");
   await expect(menu).toBeFocused();
   await expect(archive).toBeHidden();
+  // "Edit all" comes first in the record's menu, then the host's actions.
   await menu.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: EDIT_ALL })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
   await expect(archive).toBeFocused();
   await archive.press("Enter");
   await expect(

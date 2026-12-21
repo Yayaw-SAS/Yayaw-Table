@@ -6,6 +6,7 @@ const TWO_MILLION = /2.?000.?000/;
 const TEXT_HEADER = /^Text$/;
 
 /** The editable part of a cell: its trigger, the cell itself in Vue, a button inside it in React. */
+const EDIT_IN_RECORD = /is not edited in the table: open the record/;
 const cell = (row: Locator, column: string) =>
   row
     .locator(`[data-inline-cell="${column}"]`)
@@ -122,7 +123,7 @@ test("shows a refused value in the panel and keeps the input", async ({
   await expect(panel(page)).toHaveCount(0);
 });
 
-test("tells which cells do not edit: locked rows and read-only columns", async ({
+test("tells which cells do not edit: locked rows and read-only cells", async ({
   page,
 }) => {
   await open(page);
@@ -132,13 +133,19 @@ test("tells which cells do not edit: locked rows and read-only columns", async (
   const header = page
     .getByRole("columnheader")
     .filter({ hasText: "Custom (read-only)" });
-  await expect(header.locator("[data-inline-locked]")).toHaveCount(1);
+  // No lock in the headers.
+  await expect(header.locator("[data-inline-locked]")).toHaveCount(0);
   await expect(
     page
       .getByRole("columnheader")
       .filter({ hasText: TEXT_HEADER })
       .locator("[data-inline-locked]")
   ).toHaveCount(0);
+  // Where a click opens the record, the record is the answer; otherwise a hint names it.
+  await bodyRow(page, 0).locator("[data-inline-read-only]").first().dblclick();
+  await expect(
+    page.getByText(EDIT_IN_RECORD).or(page.getByRole("dialog")).first()
+  ).toBeVisible();
 });
 
 test("fills a value down after a preview", async ({ page }) => {

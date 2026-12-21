@@ -30,6 +30,7 @@ import {
   bulkOperationIsAmount,
   bulkOperationMissingValue,
   bulkPlanChanges,
+  bulkSummaryDetail,
   bulkSummaryText,
   bulkUndoChanges,
   bulkValueLabel,
@@ -506,6 +507,22 @@ function BulkEditorForm({
       value: bulkOperationIsAmount(op) ? amounts[name] : values[name],
     };
   };
+  /** What a field holds across the selection: short text and, when mixed, the values. */
+  const heldSummary = (name: string) => {
+    const shape = shapes.get(name);
+    if (!shape) {
+      return { summary: "", summaryDetail: "" };
+    }
+    const held = summarizeBulkValues(
+      shape,
+      remaining.map((target) => target.row),
+      label(shape)
+    );
+    return {
+      summary: bulkSummaryText(held, words),
+      summaryDetail: bulkSummaryDetail(held, words),
+    };
+  };
   const drafts: BulkDraftField[] = applied.flatMap((name) => {
     const field = fieldOf(name);
     const shape = shapes.get(name);
@@ -523,14 +540,7 @@ function BulkEditorForm({
         find: bulkFindReplaceOf(finds[name]),
         swapItems: op === "swap" ? itemsOf(shape) : undefined,
         swapKeys: swapKeys[name] ?? [],
-        summary: bulkSummaryText(
-          summarizeBulkValues(
-            shape,
-            remaining.map((target) => target.row),
-            label(shape)
-          ),
-          words
-        ),
+        ...heldSummary(name),
         missing: bulkOperationMissingValue(operationOf(name), locale),
         mixed: bulkMixedDependenciesOf(field, ruleContext),
       },
@@ -730,6 +740,7 @@ function BulkEditorForm({
               disabled={working || !canSave()}
               drafts={drafts}
               form={builder.form}
+              heldSummary={heldSummary}
               onAdd={(name) =>
                 setApplied((previous) =>
                   previous.includes(name) ? previous : [...previous, name]

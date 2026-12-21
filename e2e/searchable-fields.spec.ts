@@ -138,7 +138,10 @@ test("remote Tag and Media lists save choices and resolve their labels on reopen
   await dialog.getByRole("button", { name: "Create", exact: true }).click();
   await expect(dialog).toBeHidden();
   await page.getByText("Remote record", { exact: true }).first().click();
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  // Values edit in place; "Edit all" (Ctrl+E / ⌘E) opens the whole form.
+  await page
+    .locator(".yayaw-detail")
+    .dispatchEvent("keydown", { key: "e", ctrlKey: true, bubbles: true });
   const edit = page.getByRole("dialog", { name: "Remote record", exact: true });
   await expect(
     edit.getByRole("button", { name: "Remove Launch", exact: true })

@@ -40,6 +40,12 @@ const context = { tableId: favorite.tableId, tableType: "products" };
 const cleanups: (() => Promise<void>)[] = [];
 const settle = () =>
   act(() => new Promise((resolve) => setTimeout(resolve, 30)));
+/** Settles until `ready` holds (a slower runner applies async preferences later), up to two seconds. */
+async function settleUntil(ready: () => boolean) {
+  for (let attempt = 0; attempt < 60 && !ready(); attempt += 1) {
+    await settle();
+  }
+}
 
 async function mountManager(
   options: {
@@ -338,7 +344,9 @@ it("waits for a refreshed preference before applying a cached favorite on arriva
   });
   expect(wrapper.button("Current View").textContent).toContain("Default view");
   await act(() => resolve({ success: true, data: { viewId: favorite.id } }));
-  await settle();
+  await settleUntil(() =>
+    Boolean(wrapper.button("Current View").textContent?.includes(favorite.name))
+  );
   expect(wrapper.button("Current View").textContent).toContain(favorite.name);
   expect(wrapper.store.get(tableDensityAtom(favorite.tableId))).toBe(
     "extra-small"

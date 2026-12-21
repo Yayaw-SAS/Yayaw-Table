@@ -90,8 +90,10 @@ function ColumnResizeHandle<TData, TValue>({
       aria-valuenow={column.getSize()}
       className={cn(
         "absolute inset-y-0 right-0 z-20 m-0 h-auto w-2 cursor-col-resize touch-none border-0 p-0 outline-none",
-        "after:absolute after:inset-y-1 after:right-0 after:w-0.5 after:bg-border",
-        "hover:after:bg-primary focus-visible:after:bg-primary",
+        // The bar shows only while the header is hovered, focused or pulled: a resting header row stays clean.
+        "after:absolute after:inset-y-1 after:right-0 after:w-0.5 after:bg-border after:opacity-0 after:transition-opacity",
+        "hover:after:bg-primary hover:after:opacity-100 focus-visible:after:bg-primary focus-visible:after:opacity-100 [th:hover_&]:after:opacity-100",
+        column.getIsResizing() && "after:opacity-100",
         column.getIsResizing() && "after:bg-primary"
       )}
       data-column-resize-handle={column.id}

@@ -30,6 +30,7 @@ import {
   bulkOperationIsAmount,
   bulkOperationMissingValue,
   bulkPlanChanges,
+  bulkSummaryDetail,
   bulkSummaryText,
   bulkUndoChanges,
   bulkValueLabel,
@@ -154,6 +155,13 @@ const operationOf = (name: string): BulkFieldOperation => {
   }
   return { op, value: cloneFormValue(bulkOperationIsAmount(op) ? amounts.value[name] : values.value[name]) };
 };
+/** What a field holds across the selection, shown before it joins the draft. */
+const heldSummary = (name: string): { summary: string; summaryDetail: string } => {
+  const shape = shapes.value.get(name);
+  if (!shape) return { summary: "", summaryDetail: "" };
+  const held = summarizeBulkValues(shape, rows, value => bulkValueLabel(shape, value, words.value));
+  return { summary: bulkSummaryText(held, words.value), summaryDetail: bulkSummaryDetail(held, words.value) };
+};
 const drafts = computed<BulkDraftField[]>(() => applied.value.flatMap(name => {
   const field = fieldOf(name);
   const shape = shapes.value.get(name);
@@ -166,7 +174,7 @@ const drafts = computed<BulkDraftField[]>(() => applied.value.flatMap(name => {
     find: bulkFindReplaceOf(finds.value[name]),
     swapItems: opOf(name) === "swap" ? itemsOf(shape) : undefined,
     swapKeys: swapKeys.value[name] ?? [],
-    summary: bulkSummaryText(summarizeBulkValues(shape, rows, value => bulkValueLabel(shape, value, words.value)), words.value),
+    ...heldSummary(name),
     missing: bulkOperationMissingValue(operationOf(name), context.locale),
     mixed: bulkMixedDependenciesOf(field, ruleContext.value),
   }];
@@ -324,7 +332,7 @@ const title = computed(() => (count === 1 ? words.value.titleOne : words.value.t
       <div class="yayaw-record-body">
         <p v-if="formError" class="yayaw-error" role="alert">{{ formError }}</p>
         <fieldset v-show="step === 'edit'" class="yayaw-form-fields" :disabled="!canSave">
-          <BulkEditorFields :drafts="drafts" :available="available" :blocked="blocked" :words="words" :disabled="!canSave"
+          <BulkEditorFields :drafts="drafts" :available="available" :blocked="blocked" :held-summary="heldSummary" :words="words" :disabled="!canSave"
             @add="addField" @remove="removeField" @operation="chooseOperation" @amount="(name, value) => { amounts = { ...amounts, [name]: value }; }"
             @find="(name, value) => { finds = { ...finds, [name]: value }; }"
             @swap="(name, keys) => { swapKeys = { ...swapKeys, [name]: keys }; }">

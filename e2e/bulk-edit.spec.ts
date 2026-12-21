@@ -8,6 +8,9 @@ const ROW_ACTIONS = /^(Actions|Open actions menu)$/;
 const PRICE_399 = /399/;
 const ACTIVE_TWICE = /Active\s*×2/;
 const DRAFT_ONCE = /Draft\s*×1/;
+const FIRST_DESCRIPTION = /A shared workspace for product teams\./;
+const BOTH_DESCRIPTIONS =
+  /A shared workspace for product teams\..*Dedicated support for your team\./;
 
 const row = (page: Page, name: string) =>
   page.getByRole("row").filter({ hasText: name });
@@ -26,6 +29,17 @@ const chooseIn = async (
   await page.getByRole("option", { name: option, exact: true }).click();
 };
 const addField = async (page: Page, name: string) => {
+  // Up to twelve fields left are listed with what they hold; more go in the picker.
+  await page
+    .locator("[data-bulk-available]")
+    .or(page.getByRole("button", { name: "Add a field" }))
+    .first()
+    .waitFor();
+  const listed = page.locator(`[data-bulk-pick="${name}"]`);
+  if (await listed.count()) {
+    await listed.click();
+    return;
+  }
   await page.getByRole("button", { name: "Add a field" }).click();
   await page.locator(`[data-bulk-option="${name}"]`).click();
 };
@@ -43,9 +57,9 @@ test("adding a field without a value clears nothing; a percentage applies to eac
   await expect(
     description.locator('[data-bulk-op="keep"] input')
   ).toBeChecked();
-  await expect(page.locator('[data-bulk-summary="description"]')).toContainText(
-    "A shared workspace for product teams."
-  );
+  await expect(
+    page.locator('[data-bulk-summary="description"]')
+  ).toHaveAttribute("title", FIRST_DESCRIPTION);
   const previewButton = page.getByRole("button", { name: "Preview changes" });
   await expect(previewButton).toBeDisabled();
 
@@ -74,8 +88,8 @@ test("adding a field without a value clears nothing; a percentage applies to eac
   await page.getByRole("button", { name: BULK_EDIT }).click();
   await addField(page, "description");
   const summary = page.locator('[data-bulk-summary="description"]');
-  await expect(summary).toContainText("A shared workspace for product teams.");
-  await expect(summary).toContainText("Dedicated support for your team.");
+  await expect(summary).toHaveText("Several values (2)");
+  await expect(summary).toHaveAttribute("title", BOTH_DESCRIPTIONS);
 });
 
 test("find and replace and replace a value keep the rest of each row", async ({

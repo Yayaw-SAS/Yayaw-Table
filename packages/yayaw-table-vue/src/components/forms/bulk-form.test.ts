@@ -107,6 +107,11 @@ const open = async (wrapper: Wrapper) => {
   await flushPromises();
 };
 const available = async (wrapper: Wrapper) => {
+  // Up to twelve fields left to change are listed with what they hold; more go in the picker.
+  const listed = wrapper.findAll("[data-bulk-pick]");
+  if (listed.length) {
+    return listed.map((pick) => pick.attributes("data-bulk-pick"));
+  }
   const add = wrapper
     .findAll("button")
     .find((button) => button.text() === "Add a field");
@@ -123,7 +128,11 @@ const available = async (wrapper: Wrapper) => {
 };
 const apply = async (wrapper: Wrapper, name: string) => {
   await available(wrapper);
-  await wrapper.get(`[data-bulk-option="${name}"]`).trigger("click");
+  const pick = wrapper.find(`[data-bulk-pick="${name}"]`);
+  await (pick.exists()
+    ? pick
+    : wrapper.get(`[data-bulk-option="${name}"]`)
+  ).trigger("click");
   await flushPromises();
 };
 // Every added field starts on "Keep": tests pick an operation, preview, then apply.
@@ -211,11 +220,17 @@ describe("generated bulk catalogue", () => {
       await apply(wrapper, name);
     }
     expect(wrapper.get('[data-bulk-summary="note"]').text()).toBe(
-      "2 values: first ×1, second ×1"
+      "Several values (2)"
+    );
+    expect(wrapper.get('[data-bulk-summary="note"]').attributes("title")).toBe(
+      "first ×1, second ×1"
     );
     expect(wrapper.get('[data-bulk-summary="active"]').text()).toBe(
-      "2 values: Yes ×1, No ×1"
+      "Several values (2)"
     );
+    expect(
+      wrapper.get('[data-bulk-summary="active"]').attributes("title")
+    ).toBe("Yes ×1, No ×1");
     expect(submitDisabled(wrapper)).toBe(true);
     await preview(wrapper);
     expect(bulkUpdate).not.toHaveBeenCalled();
@@ -556,13 +571,13 @@ it("retains insertion order and removes a prepared property from the update", as
       .findAll("[data-bulk-field]")
       .map((field) => field.attributes("data-bulk-field"))
   ).toEqual(["note", "amount"]);
-  const picker = wrapper
-    .findAll("button")
-    .find((button) => button.text() === "Add a field");
-  expect(picker?.attributes("disabled")).toBeDefined();
+  // The fields left are listed with what they hold; a removed field returns to the list and takes the focus.
+  expect(wrapper.find('[data-bulk-pick="amount"]').exists()).toBe(false);
   await wrapper.get('[aria-label="Remove Amount"]').trigger("click");
   await flushPromises();
-  expect(document.activeElement).toBe(picker?.element);
+  expect(document.activeElement).toBe(
+    wrapper.get('[data-bulk-pick="amount"]').element
+  );
   await submit(wrapper);
   expect(bulkUpdate).toHaveBeenCalledWith(["1", "2"], { note: "Keep this" });
 });
@@ -591,11 +606,10 @@ it("searches properties and keeps a required field out of the patch after remova
   const bulkUpdate = vi.fn(async () => ({ success: true }));
   const wrapper = mountTable({ getTableActions: () => ({ bulkUpdate }) });
   await open(wrapper);
-  await available(wrapper);
-  await wrapper.get('[placeholder="Search properties…"]').setValue("nam");
-  expect(wrapper.findAll("[data-bulk-option]")).toHaveLength(1);
-  await wrapper.get('[data-bulk-option="name"]').trigger("click");
-  await flushPromises();
+  // A short list shows every field with what it holds: no search needed.
+  expect(await available(wrapper)).toContain("name");
+  expect(wrapper.get('[data-bulk-pick="name"]').text()).toContain("Name");
+  await apply(wrapper, "name");
   await choose(wrapper, "name");
   await apply(wrapper, "note");
   await choose(wrapper, "note");

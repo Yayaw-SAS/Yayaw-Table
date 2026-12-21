@@ -736,7 +736,22 @@ const fill = (text: string, params: Record<string, number | string>) =>
     text
   );
 
-/** "Same value everywhere: Active", "3 values: Active ×2, Draft ×1". */
+/** The values a mixed field holds, with their counts ("Active ×2, Draft ×1"), for its tooltip. */
+export function bulkSummaryDetail(
+  summary: BulkValueSummary,
+  words: Pick<BulkEditorWords, "emptyValue">
+): string {
+  if (summary.same) {
+    return "";
+  }
+  const parts = summary.values.map((entry) => `${entry.label} ×${entry.count}`);
+  if (summary.empty) {
+    parts.push(`${words.emptyValue} ×${summary.empty}`);
+  }
+  return parts.join(", ");
+}
+
+/** "Same value everywhere: Active", "Several values (3)" (the values go in `bulkSummaryDetail`). */
 export function bulkSummaryText(
   summary: BulkValueSummary,
   words: Pick<
@@ -1292,7 +1307,7 @@ export const bulkEditorWords = (locale = "en") =>
         clearHint: "La valeur sera vidée sur les lignes concernées.",
         summarySame: "Même valeur partout : {value}",
         summaryEmpty: "Vide partout",
-        summaryMixed: "{count} valeurs : {values}",
+        summaryMixed: "Plusieurs valeurs ({count})",
         summaryMore: "+{count} autres",
         emptyValue: "vide",
         yes: "Oui",
@@ -1386,7 +1401,7 @@ export const bulkEditorWords = (locale = "en") =>
         clearHint: "The value will be cleared on the affected rows.",
         summarySame: "Same value everywhere: {value}",
         summaryEmpty: "Empty on every row",
-        summaryMixed: "{count} values: {values}",
+        summaryMixed: "Several values ({count})",
         summaryMore: "+{count} more",
         emptyValue: "empty",
         yes: "Yes",

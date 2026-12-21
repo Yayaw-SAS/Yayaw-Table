@@ -465,7 +465,7 @@ const mountTable = (actions: TableActions) => {
 const gridCell = (wrapper: VueWrapper, row: number, column: string) =>
   wrapper.findAll("tbody tr")[row]?.find(`[data-inline-cell="${column}"]`);
 
-it("locks the header of read-only columns and honors canEdit per row", async () => {
+it("shows no header lock by default, marks read-only cells and honors canEdit per row", async () => {
   const wrapper = mountTable({
     update: vi.fn(async () => ({ success: true })),
   });
@@ -473,8 +473,18 @@ it("locks the header of read-only columns and honors canEdit per row", async () 
   const headers = wrapper.findAll("thead th");
   const owner = headers.find((th) => th.text().includes("Owner"));
   const name = headers.find((th) => th.text().includes("Name"));
-  expect(owner?.find("[data-inline-locked]").exists()).toBe(true);
+  expect(owner?.find("[data-inline-locked]").exists()).toBe(false);
   expect(name?.find("[data-inline-locked]").exists()).toBe(false);
+  expect(
+    wrapper
+      .find('tbody td[data-column-id="owner"]')
+      .attributes("data-inline-read-only")
+  ).toBe("");
+  expect(
+    wrapper
+      .find('tbody td[data-column-id="name"]')
+      .attributes("data-inline-read-only")
+  ).toBeUndefined();
   expect(gridCell(wrapper, 0, "price")?.exists()).toBe(true);
   // The second row is locked by `canEdit`.
   expect(gridCell(wrapper, 1, "price")?.exists()).toBe(false);

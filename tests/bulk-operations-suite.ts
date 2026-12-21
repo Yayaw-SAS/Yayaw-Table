@@ -15,6 +15,7 @@ type BulkHelper =
   | "bulkPlanChanges"
   | "bulkPrecheck"
   | "bulkResponseResults"
+  | "bulkSummaryDetail"
   | "bulkSummaryText"
   | "bulkUndoChanges"
   | "bulkValueLabel"
@@ -297,7 +298,7 @@ export function bulkOperationsSuite(
     assert.equal(bulk.applyBulkOperation(price, { op: "clear" }, 3), null);
   });
 
-  test("the summary names the shared value or counts the differing ones", () => {
+  test("the summary names the shared value or the number of differing ones, listed apart", () => {
     const words = bulk.bulkEditorWords("fr");
     const label = (field: Bulk.BulkOperationField) => (value: unknown) =>
       bulk.bulkValueLabel(field, value, words);
@@ -310,7 +311,18 @@ export function bulkOperationsSuite(
         ),
         words
       ),
-      "2 valeurs : Active ×2, Draft ×1"
+      "Plusieurs valeurs (2)"
+    );
+    assert.equal(
+      bulk.bulkSummaryDetail(
+        bulk.summarizeBulkValues(
+          status,
+          targets.map((t) => t.row),
+          label(status)
+        ),
+        words
+      ),
+      "Active ×2, Draft ×1"
     );
     assert.equal(
       bulk.bulkSummaryText(
@@ -332,7 +344,18 @@ export function bulkOperationsSuite(
         ),
         bulk.bulkEditorWords("en")
       ),
-      "2 values: One ×1, empty ×2"
+      "Several values (2)"
+    );
+    assert.equal(
+      bulk.bulkSummaryDetail(
+        bulk.summarizeBulkValues(
+          description,
+          targets.map((t) => t.row),
+          label(description)
+        ),
+        bulk.bulkEditorWords("en")
+      ),
+      "One ×1, empty ×2"
     );
     assert.equal(
       bulk.bulkSummaryText(

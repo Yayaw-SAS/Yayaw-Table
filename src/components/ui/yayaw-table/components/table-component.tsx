@@ -1189,12 +1189,14 @@ function supportsAutomaticPageSize(
 /** In a table that edits in place, the label of the lock on read-only column headers. */
 function inlineReadOnlyHeaderLabel(input: {
   inlineEdit: boolean;
+  lock?: boolean;
   allowEdit?: boolean;
   update?: unknown;
   locale?: string;
   t: (key: string) => string;
 }): string | undefined {
   const editsInPlace =
+    input.lock === true &&
     input.inlineEdit &&
     input.allowEdit !== false &&
     typeof input.update === "function";
@@ -1248,6 +1250,35 @@ async function saveInlineValue<TData>(input: {
   if (!success) {
     throw new Error(input.saveError);
   }
+}
+
+/** In a table that edits in place, a hint for a double click on a cell that does not: it is edited in the record. */
+function useReadOnlyCellHint({
+  editsInline,
+  allowEdit,
+  update,
+  locale,
+  t,
+}: {
+  editsInline: boolean;
+  allowEdit: boolean | undefined;
+  update: unknown;
+  locale: string;
+  t: Parameters<typeof translateWithFallback>[0];
+}) {
+  const enabled =
+    editsInline && allowEdit !== false && typeof update === "function";
+  const explain = useCallback(
+    (label: string) =>
+      toast.info(
+        inlineLabel("inline.edit_in_record", locale, (key, fallback) =>
+          translateWithFallback(t, key, fallback)
+        ).replaceAll("{label}", label),
+        { id: "yayaw-inline-read-only" }
+      ),
+    [locale, t]
+  );
+  return enabled ? explain : undefined;
 }
 
 function ModernDataTable<
@@ -1457,9 +1488,19 @@ function ModernDataTable<
     tableConfig.table.inlineEdit?.enabled,
   ]);
 
-  // Read-only columns of a table that edits in place show a lock in their header.
+  // On request (`inlineEdit.readOnlyLock`), read-only columns of a table that edits in place show a lock in their header.
   const inlineReadOnlyLabel = inlineReadOnlyHeaderLabel({
     inlineEdit: hasInlineEditConfiguration,
+    lock: tableConfig.table.inlineEdit?.readOnlyLock,
+    allowEdit: tableConfig.table.allowEdit,
+    update: providerTableActions?.update,
+    locale,
+    t,
+  });
+  // A table that edits in place: a double click on a cell that does not says where it is edited.
+  // A table that edits in place: a double click on a cell that does not says where it is edited.
+  const explainReadOnlyCell = useReadOnlyCellHint({
+    editsInline: hasInlineEditConfiguration,
     allowEdit: tableConfig.table.allowEdit,
     update: providerTableActions?.update,
     locale,
@@ -2701,8 +2742,25 @@ function ModernDataTable<
             false
         )
       ) {
+        if (!explainReadOnlyCell) {
+          return (
+            <div className={DATA_CELL_CONTENT_CLASS}>{defaultCellContent}</div>
+          );
+        }
+        const columnLabel =
+          typeof cell.column.columnDef.header === "string"
+            ? cell.column.columnDef.header
+            : cell.column.id;
         return (
-          <div className={DATA_CELL_CONTENT_CLASS}>{defaultCellContent}</div>
+          // biome-ignore lint/a11y/noStaticElementInteractions: a mouse-only hint; the keyboard path to edit is the record sheet.
+          // biome-ignore lint/a11y/noNoninteractiveElementInteractions: same mouse-only hint.
+          <div
+            className={DATA_CELL_CONTENT_CLASS}
+            data-inline-read-only=""
+            onDoubleClick={() => explainReadOnlyCell(columnLabel)}
+          >
+            {defaultCellContent}
+          </div>
         );
       }
 
@@ -3027,6 +3085,7 @@ function ModernDataTable<
     activeRowId,
     enableColumnResizing,
     locale,
+    explainReadOnlyCell,
   ]);
 
   // Optimize table header with better memoization (columnOrder in deps so header re-renders when order changes)

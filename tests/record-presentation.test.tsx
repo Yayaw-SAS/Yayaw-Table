@@ -49,6 +49,15 @@ afterEach(async () => {
   document.body.replaceChildren();
 });
 const settle = () => new Promise((resolve) => setTimeout(resolve, 40));
+/** Waits for the open record (it loads on demand, the first time). */
+async function recordOpened() {
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    if (document.querySelector(".yayaw-record-surface")) {
+      return;
+    }
+    await settle();
+  }
+}
 const row: Record<string, unknown> = { id: "one", name: "Example" };
 const form = {
   id: "records",
@@ -103,6 +112,14 @@ function button(label: string) {
     throw new Error(`Missing ${label}`);
   }
   return result;
+}
+/** "Edit all": ⌘E / Ctrl+E on the record (the entry sits in its actions menu). */
+function editAll() {
+  document
+    .querySelector(".yayaw-detail")
+    ?.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "e", ctrlKey: true, bubbles: true })
+    );
 }
 function responsive() {
   let mobile = false;
@@ -164,12 +181,12 @@ for (const presentation of ["drawer", "modal", "inline"] as const) {
     );
     await act(async () => {
       view.host.querySelector<HTMLTableCellElement>("tbody td")?.click();
-      await settle();
+      await recordOpened();
     });
     const surface = document.querySelector(".yayaw-record-surface");
     expect(surface?.getAttribute("data-presentation")).toBe(presentation);
     await act(async () => {
-      button("Edit").click();
+      editAll();
       await settle();
     });
     expect(document.querySelector(".yayaw-record-surface")).toBe(surface);
@@ -188,9 +205,11 @@ for (const presentation of ["drawer", "modal", "inline"] as const) {
     await act(() => button("Cancel").click());
     expect(surface?.textContent).toContain("Example");
     expect(update).not.toHaveBeenCalled();
-    expect(document.activeElement).toBe(button("Edit"));
+    expect(document.activeElement).toBe(
+      document.querySelector("[data-record-edit]")
+    );
     await act(async () => {
-      button("Edit").click();
+      editAll();
       await settle();
     });
     expect(
@@ -324,10 +343,10 @@ for (const mobile of ["modal", "inline"] as const) {
     );
     await act(async () => {
       view.host.querySelector<HTMLTableCellElement>("tbody td")?.click();
-      await settle();
+      await recordOpened();
     });
     await act(async () => {
-      button("Edit").click();
+      editAll();
       await settle();
     });
     const input = await fill("Preserved embedded draft");
@@ -344,3 +363,112 @@ for (const mobile of ["modal", "inline"] as const) {
     expect(input.value).toBe("Preserved embedded draft");
   });
 }
+
+it("edits one value in place, saves it alone and offers it in the header as a key field", async () => {
+  const view = mount();
+  const update = mock(async () => ({ success: true }));
+  await view.render(
+    <Provider store={createStore()}>
+      <NuqsTestingAdapter hasMemory>
+        <DataTable
+          details={{ keyFields: ["name"] }}
+          getFormConfig={() => form}
+          getTableActions={() => ({ update })}
+          getTableConfig={() => configuration("drawer")}
+          initialData={[row]}
+          initialPageCount={1}
+          initialRowCount={1}
+          queryClient={view.client}
+          tableType="records"
+        />
+      </NuqsTestingAdapter>
+    </Provider>
+  );
+  await act(async () => {
+    view.host.querySelector<HTMLTableCellElement>("tbody td")?.click();
+    await recordOpened();
+  });
+  // The key field sits under the title, not again in the sections.
+  const keys = document.querySelector(".yayaw-detail-keys");
+  expect(keys?.textContent).toContain("Example");
+  expect(document.querySelectorAll('[data-edit-field="name"]')).toHaveLength(1);
+  // "Edit" moved to the actions menu: values edit in place.
+  expect(
+    Array.from(document.querySelectorAll("button")).some(
+      (item) => item.textContent?.trim() === "Edit"
+    )
+  ).toBe(false);
+  await act(async () => {
+    document
+      .querySelector<HTMLButtonElement>('[data-edit-field="name"]')
+      ?.click();
+    await settle();
+    await settle();
+  });
+  const input = document.querySelector<HTMLInputElement>(
+    '[data-field-editor="name"] input'
+  );
+  expect(input).not.toBeNull();
+  await act(() => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value"
+    )?.set?.call(input, "Renamed");
+    input?.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => {
+    input?.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", bubbles: true })
+    );
+    await settle();
+    await settle();
+  });
+  // Only the edited field is sent.
+  expect(update).toHaveBeenCalledWith("one", { name: "Renamed" }, { row });
+  expect(document.querySelector("[data-field-editor]")).toBeNull();
+});
+
+it("cancels a value edited in place with Escape, without saving or closing the record", async () => {
+  const view = mount();
+  const update = mock(async () => ({ success: true }));
+  await view.render(
+    <Provider store={createStore()}>
+      <NuqsTestingAdapter hasMemory>
+        <DataTable
+          details={{}}
+          getFormConfig={() => form}
+          getTableActions={() => ({ update })}
+          getTableConfig={() => configuration("drawer")}
+          initialData={[row]}
+          initialPageCount={1}
+          initialRowCount={1}
+          queryClient={view.client}
+          tableType="records"
+        />
+      </NuqsTestingAdapter>
+    </Provider>
+  );
+  await act(async () => {
+    view.host.querySelector<HTMLTableCellElement>("tbody td")?.click();
+    await recordOpened();
+  });
+  await act(async () => {
+    document
+      .querySelector<HTMLButtonElement>('[data-edit-field="name"]')
+      ?.click();
+    await settle();
+    await settle();
+  });
+  const input = document.querySelector<HTMLInputElement>(
+    '[data-field-editor="name"] input'
+  );
+  await act(async () => {
+    input?.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
+    );
+    await settle();
+  });
+  expect(update).not.toHaveBeenCalled();
+  expect(document.querySelector("[data-field-editor]")).toBeNull();
+  expect(document.querySelector(".yayaw-record-surface")).not.toBeNull();
+});

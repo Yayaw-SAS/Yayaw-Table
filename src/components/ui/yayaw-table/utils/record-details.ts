@@ -307,6 +307,17 @@ export interface RecordDetailsConfig<TNode = unknown> {
   onSuggestion?: (event: DetailSuggestionEvent) => Promise<void> | void;
   /** Empty fields offer this action ("Add") instead of the empty mark. */
   emptyAction?: DetailEmptyAction;
+  /**
+   * Field ids shown under the title (status, owner…), edited there and not
+   * repeated in the sections.
+   */
+  keyFields?: readonly string[];
+  /**
+   * How an editable record changes: one value at a time, clicked in place and
+   * saved alone (`"field"`, default), or only through "Edit all" with one save
+   * (`"form"`, for records nothing may change field by field).
+   */
+  editMode?: "field" | "form";
   /** Renders a field; return `undefined` for the standard renderer. */
   renderField?: (
     field: DetailField,
@@ -365,6 +376,20 @@ export interface DetailLabels {
   retry: string;
   open: string;
   add: string;
+  /** Opens every field as a control, saved at once (⌘E). */
+  editAll: string;
+  /** An empty value that can be filled in place. */
+  addValue: string;
+  /** {field} is replaced with the field's label. */
+  editField: string;
+  save: string;
+  /** {field} is replaced with the field's label. */
+  fieldSaved: string;
+  fieldSaveError: string;
+  /** Keyboard help of a value edited in place. */
+  fieldEditHint: string;
+  /** The delete entry of the actions menu (opens the confirmation). */
+  deleteMenu: string;
 }
 
 export type DetailRevertHandler = (
@@ -423,6 +448,14 @@ export function detailLabels(
         retry: "Réessayer",
         open: "Ouvrir",
         add: "Ajouter",
+        editAll: "Tout modifier",
+        addValue: "Ajouter…",
+        editField: "Modifier {field}",
+        save: "Enregistrer",
+        fieldSaved: "{field} enregistré",
+        fieldSaveError: "L’enregistrement a échoué. Veuillez réessayer.",
+        fieldEditHint: "Entrée pour enregistrer · Échap pour annuler",
+        deleteMenu: "Supprimer…",
       }
     : {
         details: "Details",
@@ -468,6 +501,14 @@ export function detailLabels(
         retry: "Retry",
         open: "Open",
         add: "Add",
+        editAll: "Edit all",
+        addValue: "Add…",
+        editField: "Edit {field}",
+        save: "Save",
+        fieldSaved: "{field} saved",
+        fieldSaveError: "Saving failed. Please try again.",
+        fieldEditHint: "Enter to save · Esc to cancel",
+        deleteMenu: "Delete…",
       };
   return { ...labels, ...overrides };
 }
@@ -1164,4 +1205,47 @@ function changedSince(
       !cancelled.has(item.id) &&
       item.changes?.some((change) => fields.has(change.field))
   );
+}
+
+/**
+ * The record's key fields (shown and edited under the title) and its
+ * sections without them; a section left empty is dropped.
+ */
+export function detailKeyFields(
+  config: Pick<RecordDetailsConfig, "keyFields">,
+  layout: readonly DetailLayoutSection[]
+): { keyFields: DetailField[]; layout: DetailLayoutSection[] } {
+  const ids = config.keyFields ?? [];
+  if (!ids.length) {
+    return { keyFields: [], layout: [...layout] };
+  }
+  const found = new Map<string, DetailField>();
+  for (const item of layout) {
+    if (item.kind === "fields") {
+      for (const field of item.section.fields) {
+        if (ids.includes(field.id) && !found.has(field.id)) {
+          found.set(field.id, field);
+        }
+      }
+    }
+  }
+  const keyFields = ids.flatMap((id) => {
+    const field = found.get(id);
+    return field ? [field] : [];
+  });
+  const rest = layout.flatMap((item): DetailLayoutSection[] => {
+    if (item.kind !== "fields") {
+      return [item];
+    }
+    const fields = item.section.fields.filter((field) => !found.has(field.id));
+    return fields.length
+      ? [{ kind: "fields", section: { ...item.section, fields } }]
+      : [];
+  });
+  return { keyFields, layout: rest };
+}
+
+/** The name of the form field that edits a record field. */
+export function detailFieldName(field: DetailField): string {
+  return field.accessorKey ?? field.id;
 }

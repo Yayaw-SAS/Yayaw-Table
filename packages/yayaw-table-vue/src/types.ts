@@ -167,6 +167,8 @@ export interface TableInlineEditConfig {
   fill?: boolean;
   /** A toast "X updated · Undo" and Ctrl/⌘+Z after each change. Default true. */
   undo?: boolean;
+  /** A lock on the headers of columns that do not edit in place. Default false: the hover outline of editable cells tells them apart. */
+  readOnlyLock?: boolean;
 }
 
 export type CalculationType =

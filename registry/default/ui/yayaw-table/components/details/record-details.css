@@ -635,3 +635,149 @@
 .yayaw-detail .yayaw-record-heading > .yayaw-detail-action-error {
   color: var(--yayaw-danger, var(--destructive, #b91c1c));
 }
+
+/* Values edited in place: the whole value is the target, a pencil shows on hover and focus. */
+.yayaw-detail {
+  --detail-primary: var(--yayaw-primary, var(--primary, #18181b));
+  --detail-destructive: var(--yayaw-destructive, var(--destructive, #dc2626));
+}
+.yayaw-detail-field[data-editable] dd {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: -6px -8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  transition: background-color 120ms;
+}
+.yayaw-detail-field[data-editable] dd:hover,
+.yayaw-detail-field[data-editable] dd:focus-within {
+  background: var(--detail-muted);
+}
+.yayaw-detail-value {
+  flex: 1;
+  min-width: 0;
+}
+/* Links and media inside a value stay clickable above the edit target. */
+.yayaw-detail-value :is(a, video, button) {
+  position: relative;
+  z-index: 1;
+}
+.yayaw-detail-edit-trigger {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--detail-secondary);
+  cursor: pointer;
+  opacity: 0;
+}
+.yayaw-detail-edit-trigger::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  content: "";
+}
+.yayaw-detail-edit-trigger:focus-visible {
+  outline: none;
+}
+.yayaw-detail-edit-trigger:focus-visible::after {
+  outline: 2px solid var(--detail-primary);
+  outline-offset: 1px;
+}
+.yayaw-detail-field[data-editable] dd:hover .yayaw-detail-edit-trigger,
+.yayaw-detail-edit-trigger:focus-visible {
+  opacity: 1;
+}
+.yayaw-detail-edit-trigger:disabled {
+  cursor: default;
+}
+@media (hover: none) {
+  .yayaw-detail-field[data-editable] dd {
+    background: var(--detail-muted);
+  }
+  .yayaw-detail-edit-trigger {
+    opacity: 1;
+  }
+}
+.yayaw-detail-add {
+  color: var(--detail-secondary);
+  font-size: 14px;
+}
+.yayaw-detail-field[data-editing] dd {
+  display: block;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+}
+.yayaw-detail-field-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--detail-primary);
+  border-radius: 10px;
+  background: var(--detail-bg);
+}
+.yayaw-detail-field-editor fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+/* The label is already beside the value. */
+.yayaw-detail-field-editor [data-slot="field-label"],
+.yayaw-detail-field-editor legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.yayaw-detail-field-error {
+  margin: 0;
+  color: var(--detail-destructive);
+  font-size: 13px;
+}
+.yayaw-detail-field-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+.yayaw-detail-field-hint {
+  color: var(--detail-secondary);
+  font-size: 12px;
+}
+.yayaw-detail-field-buttons {
+  display: flex;
+  gap: 6px;
+}
+/* Key fields under the title. */
+.yayaw-detail-keys {
+  width: 100%;
+  margin: 12px 0 0;
+}
+.yayaw-detail-keys .yayaw-detail-field {
+  grid-template-columns: minmax(96px, 26%) minmax(0, 1fr);
+  padding: 6px 0;
+  border-bottom: 0;
+}
+.yayaw-detail-menu-item {
+  white-space: nowrap;
+}
+.yayaw-detail-kbd {
+  padding-left: 16px;
+  margin-left: auto;
+  color: var(--detail-secondary);
+  font: inherit;
+  font-size: 12px;
+}
