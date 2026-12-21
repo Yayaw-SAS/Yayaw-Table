@@ -58,7 +58,13 @@ import { useStackedCreate } from "../../composables/use-field-create";
 import { ChevronDown } from "lucide-vue-next";
 import "../../form-experience.css";
 
-const props = defineProps<{ embedded?: boolean }>();
+const props = defineProps<{
+  embedded?: boolean;
+  /** Embedded in record details: the record's title heads the form. */
+  title?: string;
+  /** Embedded in record details: the details' sections shape a form that declares none. */
+  layoutSections?: { id: string; title?: string; fields: string[] }[];
+}>();
 const emit = defineEmits<{ busy: [busy: boolean] }>();
 const context = useTableContext();
 const formElement = ref<HTMLFormElement>();
@@ -127,7 +133,7 @@ const config = computed<FormConfig>(() => {
     };
   return translateFormConfig({ ...selected, blocks: selected.blocks ?? context.config.form?.blocks });
 });
-const title = computed(() =>
+const title = computed(() => props.embedded && props.title ? props.title :
   typeof config.value.title === "function"
     ? config.value.title(context.form.value.mode, context.form.value.row)
     : config.value.title ??
@@ -214,10 +220,26 @@ const sectionShapes = computed(() =>
       section: field.section,
       followUpOf: (field as { followUpOf?: string }).followUpOf,
     })),
-    config.value.sections,
+    recordSections.value,
     ux.value("formUx.other")
   )
 );
+/** A form without sections or blocks follows the record details' sections ("Edit all" keeps the reading layout). */
+const recordSections = computed(() => {
+  const sections = config.value.sections;
+  const layout = props.layoutSections;
+  if (sections?.length || config.value.blocks || !layout?.length) return sections;
+  const names = new Set(config.value.fields.map((field) => field.name));
+  const placed = new Set<string>();
+  const shaped = layout.flatMap((section) => {
+    const own = section.fields.filter((name) => names.has(name) && !placed.has(name));
+    for (const name of own) placed.add(name);
+    return own.length ? [{ id: section.id, title: section.title, fields: own }] : [];
+  });
+  const rest = [...names].filter((name) => !placed.has(name));
+  if (rest.length && shaped.length) shaped.push({ id: "__rest", title: undefined, fields: rest });
+  return shaped.length ? shaped : sections;
+});
 const stepList = computed(() =>
   resolveFormSteps(
     config.value.steps,

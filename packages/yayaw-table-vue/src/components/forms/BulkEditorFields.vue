@@ -30,6 +30,7 @@ export interface BulkDraftField {
   swapItems?: BulkValueCount[];
   swapKeys?: string[];
   summary: string;
+  summaryDetail?: string;
   missing: boolean;
   mixed: { id: string; label: string }[];
 }
@@ -41,7 +42,14 @@ const props = defineProps<{
   disabled: boolean;
   /** Fields held back by a rule that reads values differing across the selection. */
   blocked?: { field: FormFieldDefinition; mixed: string[]; mixedIds: string[] }[];
+  /** What a field holds across the selection: with it, the fields left to change are listed with their values. */
+  heldSummary?: (name: string) => { summary: string; summaryDetail: string };
 }>();
+/** Up to this many fields left to change are listed with their values; more go in the searchable picker. */
+const LISTED_FIELDS = 12;
+const listed = computed(() => Boolean(props.heldSummary) && props.available.length > 0 && props.available.length <= LISTED_FIELDS);
+const pickerHidden = computed(() => Boolean(props.heldSummary) && props.available.length <= LISTED_FIELDS && !props.blocked?.length);
+const list = ref<HTMLUListElement>();
 const emit = defineEmits<{
   add: [name: string];
   remove: [name: string];
@@ -89,7 +97,9 @@ const missingText = (op: BulkOperationId): string => {
 const remove = async (name: string): Promise<void> => {
   emit("remove", name);
   await nextTick();
-  trigger.value?.focus();
+  // A listed field takes the focus back; otherwise the picker does.
+  const back = [...(list.value?.querySelectorAll<HTMLElement>("[data-bulk-pick]") ?? [])].find(item => item.dataset.bulkPick === name);
+  (back ?? trigger.value)?.focus();
 };
 </script>
 
@@ -100,7 +110,7 @@ const remove = async (name: string): Promise<void> => {
       <div class="yayaw-bulk-field-head">
         <div>
           <h3 :id="`${groupId}-${draft.field.name}`" class="yayaw-bulk-section-title">{{ draft.field.label }}</h3>
-          <p class="yayaw-help" :data-bulk-summary="draft.field.name">{{ draft.summary }}</p>
+          <p class="yayaw-help" :data-bulk-summary="draft.field.name" :title="draft.summaryDetail || undefined">{{ draft.summary }}</p>
         </div>
         <button type="button" class="yayaw-icon-button yayaw-bulk-remove" :aria-label="words.removeField.replace('{field}', draft.field.label)" :disabled="disabled" @click="remove(draft.field.name)"><X :size="16" aria-hidden="true" /></button>
       </div>
@@ -161,7 +171,15 @@ const remove = async (name: string): Promise<void> => {
         </p>
       </div>
     </section>
-    <PopoverRoot :open="open && !disabled" @update:open="open = $event; search = ''">
+    <ul v-if="listed" ref="list" class="yayaw-bulk-available" data-bulk-available="">
+      <li v-for="field in available" :key="field.name">
+        <button type="button" class="yayaw-bulk-pick" :data-bulk-pick="field.name" :disabled="disabled" :title="heldSummary?.(field.name).summaryDetail || undefined" @click="add(field.name)">
+          <span class="yayaw-bulk-pick-label">{{ field.label }}</span>
+          <span class="yayaw-bulk-pick-summary">{{ heldSummary?.(field.name).summary }}</span>
+        </button>
+      </li>
+    </ul>
+    <PopoverRoot v-if="!pickerHidden" :open="open && !disabled" @update:open="open = $event; search = ''">
       <PopoverTrigger as-child>
         <button ref="trigger" type="button" class="yayaw-button yayaw-button-outline" :disabled="disabled || !(available.length || blocked?.length)"><Plus :size="16" aria-hidden="true" />{{ words.addField }}</button>
       </PopoverTrigger>

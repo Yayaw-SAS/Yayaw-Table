@@ -555,13 +555,16 @@ const cellTrigger = (container: HTMLElement, row: number, column: string) =>
       `[data-inline-cell="${column}"] [data-inline-trigger]`
     ) ?? null;
 
-it("locks the header of read-only columns and honors canEdit per row", async () => {
+it("shows no header lock by default and honors canEdit per row", async () => {
   const container = await mountTable(async () => ({ success: true }));
   const headers = Array.from(container.querySelectorAll("thead th"));
   const owner = headers.find((th) => th.textContent?.includes("Owner"));
-  const name = headers.find((th) => th.textContent?.includes("Name"));
-  expect(owner?.querySelector("[data-inline-locked]")).not.toBeNull();
-  expect(name?.querySelector("[data-inline-locked]")).toBeNull();
+  // The hover outline of editable cells tells them apart; a lock is opt-in (`inlineEdit.readOnlyLock`).
+  expect(owner?.querySelector("[data-inline-locked]")).toBeNull();
+  // A double click on a read-only cell says where it is edited.
+  expect(
+    container.querySelector("tbody tr [data-inline-read-only]")
+  ).not.toBeNull();
   expect(cellTrigger(container, 0, "price")).not.toBeNull();
   // The second row is locked by `canEdit`.
   expect(cellTrigger(container, 1, "price")).toBeNull();

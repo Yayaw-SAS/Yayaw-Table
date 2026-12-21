@@ -223,6 +223,8 @@ export const presentationForm = {
 export const presentationDetails = {
   title: (row: Record<string, unknown>) => String(row.name),
   description: () => "Product details",
+  // Status is shown and edited under the title.
+  keyFields: ["status"],
   updatedAt: (row: Record<string, unknown>) => String(row.createdAt),
   sections: [
     {

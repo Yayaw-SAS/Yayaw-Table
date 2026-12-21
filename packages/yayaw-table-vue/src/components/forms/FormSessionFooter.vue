@@ -46,7 +46,7 @@ const cancel = (): void => {
       {{ statusText }}
     </output>
     <slot name="extra" />
-    <label v-if="allowCreateAnother && mode === 'create' && session.lastStep.value">
+    <label v-if="allowCreateAnother && mode === 'create' && session.lastStep.value" :title="ux('formUx.createAnotherHint')">
       <input
         v-model="session.createAnother.value"
         type="checkbox"

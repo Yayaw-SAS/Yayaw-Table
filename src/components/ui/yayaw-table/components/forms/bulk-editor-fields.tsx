@@ -36,6 +36,8 @@ import type {
 import type { BulkWords } from "./use-bulk-words";
 
 const listFields = (names: string[]) => names.join(", ");
+/** Up to this many fields left to change are listed with their values; more go in the searchable picker. */
+const LISTED_FIELDS = 12;
 
 /** What the operation still needs. */
 const missingText = (op: BulkOperationId, words: BulkWords): string => {
@@ -58,6 +60,8 @@ export interface BulkDraftField {
   swapItems?: BulkValueCount[];
   swapKeys?: string[];
   summary: string;
+  /** The values behind a mixed summary, with their counts (tooltip). */
+  summaryDetail?: string;
   missing: boolean;
   /** Mixed fields the field's rules read, with their ids for "Choose … first". */
   mixed: { id: string; label: string }[];
@@ -336,6 +340,7 @@ export function BulkEditorFields({
   words,
   disabled,
   onAdd,
+  heldSummary,
   onRemove,
   onOperationChange,
   onAmountChange,
@@ -356,6 +361,8 @@ export function BulkEditorFields({
   form: FormBuilderFormInstance<FieldValues>;
   words: BulkWords;
   disabled: boolean;
+  /** What a field holds across the selection, shown beside the fields left to change. */
+  heldSummary?: (name: string) => { summary: string; summaryDetail?: string };
   onAdd: (name: string) => void;
   onRemove: (name: string) => void;
   onOperationChange: (name: string, op: BulkOperationId) => void;
@@ -367,12 +374,19 @@ export function BulkEditorFields({
   const conditionWords = bulkConditionMessages(locale);
   const [pickerOpen, setPickerOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
-  const restoreFocus = useRef(false);
+  const restoreFocus = useRef<string | false>(false);
+  const listRef = useRef<HTMLUListElement>(null);
   useEffect(() => {
     // The picker may still be disabled until the removed field becomes available again.
     if (restoreFocus.current && available.length > 0 && !disabled) {
+      const removed = restoreFocus.current;
       restoreFocus.current = false;
-      trigger.current?.focus();
+      // A listed field takes the focus back; otherwise the picker does.
+      const listed = [
+        ...(listRef.current?.querySelectorAll<HTMLElement>("[data-bulk-pick]") ??
+          []),
+      ].find((item) => item.dataset.bulkPick === removed);
+      (listed ?? trigger.current)?.focus();
     }
   }, [available.length, disabled]);
   const canAdd = (id: string) =>
@@ -399,6 +413,7 @@ export function BulkEditorFields({
                 <p
                   className="text-muted-foreground text-xs"
                   data-bulk-summary={draft.field.name}
+                  title={draft.summaryDetail || undefined}
                 >
                   {draft.summary}
                 </p>
@@ -411,7 +426,7 @@ export function BulkEditorFields({
                 className="size-11 md:size-8"
                 disabled={disabled}
                 onClick={() => {
-                  restoreFocus.current = true;
+                  restoreFocus.current = draft.field.name;
                   onRemove(draft.field.name);
                 }}
                 size="icon-sm"
@@ -472,6 +487,35 @@ export function BulkEditorFields({
           </section>
         );
       })}
+      {heldSummary && available.length > 0 && available.length <= LISTED_FIELDS ? (
+        <ul
+          className="divide-y rounded-lg border"
+          data-bulk-available=""
+          ref={listRef}
+        >
+          {available.map((field) => {
+            const held = heldSummary(field.name);
+            return (
+              <li key={field.name}>
+                <button
+                  className="flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-muted focus-visible:bg-muted focus-visible:outline-none md:min-h-9"
+                  data-bulk-pick={field.name}
+                  disabled={disabled}
+                  onClick={() => onAdd(field.name)}
+                  title={held.summaryDetail || undefined}
+                  type="button"
+                >
+                  <span className="font-medium">{field.label}</span>
+                  <span className="truncate text-muted-foreground text-xs">
+                    {held.summary}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+      {heldSummary && available.length <= LISTED_FIELDS && !blocked.length ? null : (
       <Popover onOpenChange={setPickerOpen} open={pickerOpen && !disabled}>
         <PopoverTrigger
           render={
@@ -541,6 +585,7 @@ export function BulkEditorFields({
           </Command>
         </PopoverContent>
       </Popover>
+      )}
     </div>
   );
 }

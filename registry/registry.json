@@ -405,6 +405,11 @@
           "target": "components/ui/yayaw-table/components/details/detail-value.tsx"
         },
         {
+          "path": "registry/default/ui/yayaw-table/components/details/open-table-record-details.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/details/open-table-record-details.tsx"
+        },
+        {
           "path": "registry/default/ui/yayaw-table/components/details/record-activity.tsx",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/components/details/record-activity.tsx"
@@ -418,6 +423,11 @@
           "path": "registry/default/ui/yayaw-table/components/details/record-details.tsx",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/components/details/record-details.tsx"
+        },
+        {
+          "path": "registry/default/ui/yayaw-table/components/details/record-field-editor.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/details/record-field-editor.tsx"
         },
         {
           "path": "registry/default/ui/yayaw-table/components/details/related-records.tsx",

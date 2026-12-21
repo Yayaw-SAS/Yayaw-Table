@@ -86,8 +86,12 @@ const FORM_UX_LABELS = {
   "formUx.close": { en: "Close", fr: "Fermer" },
   "formUx.cancel": { en: "Cancel", fr: "Annuler" },
   "formUx.createAnother": {
-    en: "Create another",
-    fr: "Créer une autre fiche",
+    en: "Continue with another record",
+    fr: "Enchaîner une autre fiche",
+  },
+  "formUx.createAnotherHint": {
+    en: "After saving, an empty record opens for the next one.",
+    fr: "Après la création, une fiche vide s’ouvre pour saisir la suivante.",
   },
   "formUx.revert": { en: "Revert", fr: "Rétablir" },
   "formUx.revertField": {

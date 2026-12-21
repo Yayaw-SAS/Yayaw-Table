@@ -427,7 +427,7 @@ export function FormFooter({
       </output>
       {extra}
       {allowCreateAnother && mode === "create" && session.lastStep ? (
-        <label>
+        <label title={ux("formUx.createAnotherHint")}>
           <input
             checked={session.createAnother}
             data-create-another=""

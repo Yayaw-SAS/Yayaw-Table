@@ -20,6 +20,7 @@ import {
 } from "../../tanstack";
 import { ArrowDown, ArrowUp, ChartGantt, GripVertical, Lock } from "lucide-vue-next";
 import { inlineLabel } from "../../inline-edit";
+import { toast } from "vue-sonner";
 import { translationLookup } from "../../field-kit";
 import { resolveDataType as resolveColumnDataType, TABLE_DATA_TYPES as COLUMN_DATA_TYPES } from "../../table-contracts";
 import { type CSSProperties, computed, h, ref, watch, onBeforeUnmount } from "vue";
@@ -53,15 +54,27 @@ const inlineColumnEditable = (id: string): boolean => {
     COLUMN_DATA_TYPES[resolveColumnDataType(definition.type)].inline !== null
   );
 };
-// In a table that edits in place, a lock tells which columns do not.
-const inlineReadOnlyLabel = computed(() =>
+// On request (`inlineEdit.readOnlyLock`), a lock tells which columns of a table that edits in place do not.
+const inlineEditsInPlace = computed(() => Boolean(
   context.config.table.allowInlineEdit &&
   context.config.table.allowEdit !== false &&
   context.actions.value?.update &&
   context.config.columns.definitions.some((column) => !["select", "actions"].includes(column.id) && inlineColumnEditable(column.id))
+));
+const inlineReadOnlyLabel = computed(() =>
+  inlineEditsInPlace.value && context.config.table.inlineEdit?.readOnlyLock === true
     ? inlineLabel("inline.read_only", context.locale, translationLookup(context.translations.value))
     : undefined
 );
+const readOnlyCell = (id: string): boolean =>
+  inlineEditsInPlace.value && !["select", "actions"].includes(id) && !inlineColumnEditable(id);
+// A double click on a cell that does not edit in place says where it is edited.
+const explainReadOnlyCell = (id: string): void => {
+  if (!readOnlyCell(id)) return;
+  const column = context.config.columns.definitions.find(item => item.id === id);
+  const label = typeof column?.header === "string" ? column.header : (column?.label ?? id);
+  toast.info(inlineLabel("inline.edit_in_record", context.locale, translationLookup(context.translations.value)).replaceAll("{label}", String(label)), { id: "yayaw-inline-read-only" });
+};
 const showsInlineLock = (id: string): boolean =>
   Boolean(inlineReadOnlyLabel.value) && !["select", "actions"].includes(id) && !inlineColumnEditable(id);
 // The task dialog edits dates, parents and dependencies: a read-only planning gets no button to open it.
@@ -992,7 +1005,7 @@ const pinnedStyle = (column: Column<TableRecord>): CSSProperties => {
               </td>
             </tr>
             <tr v-else :class="{ selected: row.getIsSelected() }" :data-row-id="row.id" @click="rowClick(row.original, $event)">
-              <td v-for="cell in row.getVisibleCells()" :key="cell.id" :style="pinnedStyle(cell.column)" :data-column-id="cell.column.id" :data-align="columnAlign(cell.column.id)">
+              <td v-for="cell in row.getVisibleCells()" :key="cell.id" :style="pinnedStyle(cell.column)" :data-column-id="cell.column.id" :data-align="columnAlign(cell.column.id)" :data-inline-read-only="readOnlyCell(cell.column.id) ? '' : undefined" @dblclick="explainReadOnlyCell(cell.column.id)">
                 <span v-if="context.planning && cell.column.id === row.getVisibleCells().find(item => !['select', 'actions'].includes(item.column.id))?.column.id" :style="{display: 'inline-flex', alignItems: 'center', gap: '4px', paddingInlineStart: `${row.depth * 16}px`}">
                   <button v-if="row.subRows.length" type="button" :aria-expanded="row.getIsExpanded()" :aria-label="`${row.getIsExpanded() ? 'Collapse' : 'Expand'} ${row.id}`" @click.stop="row.toggleExpanded()">{{ row.getIsExpanded() ? '▾' : '▸' }}</button>
                   <FlexRender :render="cell.column.columnDef.cell" :props="cell.getContext()" />

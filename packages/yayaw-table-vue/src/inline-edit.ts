@@ -654,6 +654,10 @@ const INLINE_LABELS = {
     en: "This field cannot be edited inline.",
     fr: "Ce champ ne peut pas être modifié dans le tableau.",
   },
+  "inline.edit_in_record": {
+    en: "{label} is not edited in the table: open the record to change it.",
+    fr: "{label} ne se modifie pas dans le tableau : ouvrez la fiche pour le changer.",
+  },
   "inline.changed": { en: "{label} updated", fr: "{label} modifié" },
   "inline.changed_many": {
     en: "{count} values updated",

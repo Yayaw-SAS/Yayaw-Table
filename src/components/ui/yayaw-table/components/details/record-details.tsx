@@ -26,17 +26,19 @@ import {
   type DetailLabels,
   type DetailRecord,
   type DetailRevertHandler,
-  detailActivity,
-  detailDate,
-  detailLabels,
-  detailSections,
-  detailEmptyAction,
-  detailSuggestion,
-  detailValue,
   deleteConfirmationMatches,
   deleteConfirmationValue,
+  detailActivity,
+  detailDate,
+  detailDisplay,
+  detailEmptyAction,
+  detailKeyFields,
+  detailLabels,
   detailLayout,
+  detailSections,
+  detailSuggestion,
   detailTitle,
+  detailValue,
   type RecordDetailsConfig,
 } from "../../utils/record-details";
 import { RecordSurface, RecordSurfaceHeader } from "../records/record-surface";
@@ -45,11 +47,19 @@ import { RecordActivity } from "./record-activity";
 import { RelatedRecords } from "./related-records";
 import { TypedConfirmation } from "./typed-confirmation";
 import "./record-details.css";
-import {
-  DropdownMenuContent,
-} from "../layers/layered-content";
+import { DropdownMenuContent } from "../layers/layered-content";
+
+/** Ends a value edited in place; `saved` tells whether it was saved. */
+export type DetailFieldEditorDone = (saved: boolean) => void;
 
 export interface RecordDetailsProps {
+  /**
+   * Edits one value in place (a click on it, or Enter on its button); the
+   * table connects it to its form and saves the field alone.
+   */
+  fieldEditor?: (field: DetailField, done: DetailFieldEditorDone) => ReactNode;
+  /** Whether a value can be edited in place (with `fieldEditor`). */
+  canEditField?: (field: DetailField) => boolean;
   /** Keeps the surrounding surface mounted while editing the current record. */
   editor?: ReactNode;
   editorBusy?: boolean;
@@ -95,6 +105,90 @@ function asReactNode(value: unknown): ReactNode | undefined {
   return Array.isArray(value) ? (value as ReactNode[]) : undefined;
 }
 
+const APPLE_PLATFORM = /Mac|iPhone|iPad/;
+
+/** The ⋯ menu of a record: "Edit all" (with its shortcut), the host's actions, then "Delete…". */
+function DetailHeaderMenu({
+  actionPending,
+  busy,
+  deleteButton,
+  hostActions,
+  labels,
+  onDelete,
+  onEdit,
+  runAction,
+}: {
+  actionPending: boolean;
+  busy: boolean;
+  deleteButton: RefObject<HTMLButtonElement | null>;
+  hostActions: readonly DetailHeaderAction[];
+  labels: DetailLabels;
+  onDelete?: () => void;
+  onEdit?: () => void;
+  runAction: (action: DetailHeaderAction) => void;
+}) {
+  const shortcut =
+    typeof navigator !== "undefined" && APPLE_PLATFORM.test(navigator.platform)
+      ? "⌘E"
+      : "Ctrl+E";
+  if (!(hostActions.length || onEdit || onDelete)) {
+    return null;
+  }
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            aria-label={labels.headerActions}
+            data-record-edit={onEdit ? "" : undefined}
+            disabled={busy}
+            ref={onDelete ? deleteButton : undefined}
+            size="icon-sm"
+            type="button"
+            variant="ghost"
+          >
+            <Ellipsis aria-hidden="true" size={16} />
+          </Button>
+        }
+      />
+      <DropdownMenuContent align="end">
+        {onEdit ? (
+          <DropdownMenuItem
+            className="yayaw-detail-menu-item"
+            data-record-edit-all=""
+            onClick={onEdit}
+          >
+            <Pencil aria-hidden="true" size={15} />
+            {labels.editAll}
+            <kbd className="yayaw-detail-kbd">{shortcut}</kbd>
+          </DropdownMenuItem>
+        ) : null}
+        {hostActions.map((action) => (
+          <DropdownMenuItem
+            disabled={actionPending}
+            key={action.id}
+            onClick={() => runAction(action)}
+            variant={action.variant}
+          >
+            {asReactNode(action.icon)}
+            {action.label}
+          </DropdownMenuItem>
+        ))}
+        {onDelete ? (
+          <DropdownMenuItem
+            data-record-delete=""
+            onClick={onDelete}
+            variant="destructive"
+          >
+            <Trash2 aria-hidden="true" size={15} />
+            {labels.deleteMenu}
+          </DropdownMenuItem>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 function DetailHeader({
   row,
   title,
@@ -107,6 +201,8 @@ function DetailHeader({
   onDelete,
   onClose,
   deleteButton,
+  editInMenu,
+  keyFields,
 }: {
   row: DetailRecord;
   title: string;
@@ -119,7 +215,11 @@ function DetailHeader({
   onDelete?: () => void;
   onClose: () => void;
   deleteButton: RefObject<HTMLButtonElement | null>;
+  /** Values edit in place: "Edit all" and "Delete" sit in the actions menu. */
+  editInMenu: boolean;
+  keyFields?: ReactNode;
 }) {
+  const hostActions = config.headerActions ?? [];
   const updated = config.updatedAt?.(row);
   const updatedBy = config.updatedBy?.(row);
   const [actionPending, setActionPending] = useState(false);
@@ -135,7 +235,8 @@ function DetailHeader({
     } catch (error) {
       setActionFailure({
         row,
-        message: error instanceof Error ? error.message : labels.headerActionError,
+        message:
+          error instanceof Error ? error.message : labels.headerActionError,
       });
     } finally {
       setActionPending(false);
@@ -149,36 +250,18 @@ function DetailHeader({
         description={config.description?.(row)}
         onClose={onClose}
         title={title}
-        trailing={config.headerActions?.length ? (
-          <DropdownMenu modal={false}>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  aria-label={labels.headerActions}
-                  disabled={busy}
-                  size="icon-sm"
-                  type="button"
-                  variant="ghost"
-                >
-                  <Ellipsis aria-hidden="true" size={16} />
-                </Button>
-              }
-            />
-            <DropdownMenuContent align="end">
-              {config.headerActions.map((action) => (
-                <DropdownMenuItem
-                  disabled={actionPending}
-                  key={action.id}
-                  onClick={() => runAction(action)}
-                  variant={action.variant}
-                >
-                  {asReactNode(action.icon)}
-                  {action.label}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ) : null}
+        trailing={
+          <DetailHeaderMenu
+            actionPending={actionPending}
+            busy={busy}
+            deleteButton={deleteButton}
+            hostActions={hostActions}
+            labels={labels}
+            onDelete={editInMenu ? onDelete : undefined}
+            onEdit={editInMenu && onEdit ? () => onEdit(row) : undefined}
+            runAction={runAction}
+          />
+        }
       >
         <div className="yayaw-detail-actions">
           {onPlanning && (
@@ -191,7 +274,7 @@ function DetailHeader({
               {locale.startsWith("fr") ? "Planification" : "Planning"}
             </Button>
           )}
-          {onEdit ? (
+          {onEdit && !editInMenu ? (
             <Button
               data-record-edit=""
               disabled={busy}
@@ -202,7 +285,7 @@ function DetailHeader({
               {labels.edit}
             </Button>
           ) : null}
-          {onDelete ? (
+          {onDelete && !editInMenu ? (
             <Button
               className="yayaw-detail-delete"
               disabled={busy}
@@ -215,7 +298,12 @@ function DetailHeader({
             </Button>
           ) : null}
         </div>
-        {actionFailure?.row === row ? <p className="yayaw-detail-action-error" role="alert">{actionFailure.message}</p> : null}
+        {actionFailure?.row === row ? (
+          <p className="yayaw-detail-action-error" role="alert">
+            {actionFailure.message}
+          </p>
+        ) : null}
+        {keyFields}
       </RecordSurfaceHeader>
       {updated ? (
         <div className="yayaw-detail-meta">
@@ -243,7 +331,159 @@ function DetailHeader({
 }
 
 /** Mount with a stable record key; the content works in a drawer, modal, or any page container. */
+/** The record's key fields, in its header (none: nothing). */
+function DetailKeys({ children }: { children: ReactNode[] }) {
+  return children.length ? (
+    <dl className="yayaw-detail-keys">{children}</dl>
+  ) : null;
+}
+
+/** One value of a record: read, or edited in place (a pencil opens the field's own control). */
+function DetailFieldRow({
+  busy,
+  content,
+  editable,
+  editor,
+  empty,
+  field,
+  labels,
+  onEdit,
+}: {
+  busy: boolean;
+  content: ReactNode;
+  editable: boolean;
+  editor: ReactNode;
+  empty: boolean;
+  field: DetailField;
+  labels: DetailLabels;
+  onEdit: () => void;
+}) {
+  const labelId = `yayaw-detail-label-${field.id}`;
+  const editing = editable && editor !== undefined;
+  let value = content;
+  if (editing) {
+    value = editor;
+  } else if (editable) {
+    value = (
+      <>
+        <span className="yayaw-detail-value">
+          {empty ? (
+            <span className="yayaw-detail-add">{labels.addValue}</span>
+          ) : (
+            content
+          )}
+        </span>
+        <button
+          aria-describedby={labelId}
+          aria-label={labels.editField.replaceAll("{field}", field.label)}
+          className="yayaw-detail-edit-trigger"
+          data-edit-field={field.id}
+          disabled={busy}
+          onClick={onEdit}
+          type="button"
+        >
+          <Pencil aria-hidden="true" size={14} />
+        </button>
+      </>
+    );
+  }
+  return (
+    <div
+      className="yayaw-detail-field"
+      data-editable={editable ? "" : undefined}
+      data-editing={editing ? "" : undefined}
+    >
+      <dt id={labelId}>{field.label}</dt>
+      <dd>{value}</dd>
+    </div>
+  );
+}
+
+/** Values edited one at a time where they are shown, and ⌘E / Ctrl+E for "Edit all". */
+function useInPlaceEditing({
+  canEditField,
+  contentRef,
+  editMode,
+  editor,
+  fieldEditor,
+  onEdit,
+  row,
+}: {
+  canEditField?: (field: DetailField) => boolean;
+  contentRef: RefObject<HTMLElement | null>;
+  editMode?: "field" | "form";
+  editor?: ReactNode;
+  fieldEditor?: (field: DetailField, done: DetailFieldEditorDone) => ReactNode;
+  onEdit?: (row: DetailRecord) => void;
+  row: DetailRecord;
+}) {
+  const editInPlace = Boolean(fieldEditor && editMode !== "form");
+  const [editingField, setEditingField] = useState<string>();
+  const editable = (field: DetailField) =>
+    editInPlace && (canEditField?.(field) ?? true);
+  const finishField = (id: string) => () => {
+    setEditingField(undefined);
+    // The pencil of the field takes the focus back.
+    requestAnimationFrame(() =>
+      [
+        ...(contentRef.current?.querySelectorAll<HTMLElement>(
+          "[data-edit-field]"
+        ) ?? []),
+      ]
+        .find((item) => item.dataset.editField === id)
+        ?.focus()
+    );
+  };
+  const editorFor = (field: DetailField) =>
+    editingField === field.id
+      ? fieldEditor?.(field, finishField(field.id))
+      : undefined;
+  useEditAllShortcut(
+    contentRef,
+    onEdit && !editor
+      ? () => {
+          setEditingField(undefined);
+          onEdit(row);
+        }
+      : undefined
+  );
+  return { editInPlace, editingField, setEditingField, editable, editorFor };
+}
+
+/** ⌘E / Ctrl+E while the focus is in the record's surface (the dialog around it, once mounted). */
+function useEditAllShortcut(
+  contentRef: RefObject<HTMLElement | null>,
+  editAll: (() => void) | undefined
+) {
+  const latest = useRef(editAll);
+  latest.current = editAll;
+  const enabled = Boolean(editAll);
+  useEffect(() => {
+    if (!enabled) {
+      return;
+    }
+    const onKey = (event: KeyboardEvent) => {
+      const content = contentRef.current;
+      const root = content?.closest<HTMLElement>('[role="dialog"]') ?? content;
+      const inside =
+        root && event.target instanceof Node && root.contains(event.target);
+      const shortcut =
+        (event.metaKey || event.ctrlKey) &&
+        !event.altKey &&
+        event.key.toLowerCase() === "e";
+      if (inside && shortcut) {
+        event.preventDefault();
+        latest.current?.();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [contentRef, enabled]);
+}
+
 export function RecordDetails({
+  canEditField,
+  fieldEditor,
   editor,
   editorBusy,
   row,
@@ -281,7 +521,18 @@ export function RecordDetails({
   const labels = detailLabels(locale, config.labels);
   const title = detailTitle(config, row, labels.record);
   const sections = detailSections(config, columns, row, labels.details);
-  const layout = detailLayout(config, columns, row, labels.details);
+  const fullLayout = detailLayout(config, columns, row, labels.details);
+  const { keyFields, layout } = detailKeyFields(config, fullLayout);
+  const { editInPlace, editingField, setEditingField, editable, editorFor } =
+    useInPlaceEditing({
+      canEditField,
+      contentRef,
+      editMode: config.editMode,
+      editor,
+      fieldEditor,
+      onEdit,
+      row,
+    });
   const fields = sections.flatMap((section) => section.fields);
   const expected = deleteConfirmationValue(
     config.deleteConfirmation,
@@ -343,6 +594,22 @@ export function RecordDetails({
       )
     );
   };
+  const fieldRow = (field: DetailField) => (
+    <DetailFieldRow
+      busy={Boolean(editingField) || confirming || deleting}
+      content={fieldContent(field)}
+      editable={editable(field)}
+      editor={editorFor(field)}
+      empty={
+        detailDisplay(field, detailValue(row, field), row, locale, labels)
+          .kind === "empty"
+      }
+      field={field}
+      key={field.id}
+      labels={labels}
+      onEdit={() => setEditingField(field.id)}
+    />
+  );
   const activity = detailActivity(config, row);
   const [undoPending, setUndoPending] = useState(false);
   const confirmDelete = async () => {
@@ -381,6 +648,8 @@ export function RecordDetails({
           busy={confirming || deleting || undoPending}
           config={config}
           deleteButton={deleteButton}
+          editInMenu={editInPlace}
+          keyFields={<DetailKeys>{keyFields.map(fieldRow)}</DetailKeys>}
           labels={labels}
           locale={locale}
           onClose={onClose}
@@ -494,19 +763,11 @@ export function RecordDetails({
                       {section.description}
                     </p>
                   ) : null}
-                  <dl>
-                    {section.fields.map((field) => (
-                      <div className="yayaw-detail-field" key={field.id}>
-                        <dt>{field.label}</dt>
-                        <dd>{fieldContent(field)}</dd>
-                      </div>
-                    ))}
-                  </dl>
+                  <dl>{section.fields.map(fieldRow)}</dl>
                 </section>
               );
             })}
             {layout.length === 0 ? (
-
               <p className="yayaw-detail-empty">{labels.empty}</p>
             ) : null}
           </Tabs.Panel>

@@ -92,6 +92,17 @@ function button(label: string) {
   }
   return result;
 }
+/** "Edit all" (Ctrl+E): values edit in place, so the whole form opens from the shortcut or the ⋯ menu. */
+async function editAll() {
+  const record = document.querySelector<HTMLElement>(".yayaw-detail");
+  if (!record) {
+    throw new Error("Missing record details");
+  }
+  record.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "e", ctrlKey: true, bubbles: true })
+  );
+  await settle();
+}
 const settle = async () => {
   await flushPromises();
   await new Promise((resolve) => setTimeout(resolve, 30));
@@ -103,8 +114,7 @@ for (const presentation of ["drawer", "modal", "inline"] as const) {
     await settle();
     const surface = document.querySelector(".yayaw-record-surface");
     expect(surface?.getAttribute("data-presentation")).toBe(presentation);
-    await button("Edit").trigger("click");
-    await settle();
+    await editAll();
     expect(document.querySelector(".yayaw-record-surface")).toBe(surface);
     expect(document.querySelectorAll(".yayaw-record-surface")).toHaveLength(1);
     const body = new DOMWrapper(document.body);
@@ -121,9 +131,10 @@ for (const presentation of ["drawer", "modal", "inline"] as const) {
     await settle();
     expect(surface?.textContent).toContain("Example");
     expect(update).not.toHaveBeenCalled();
-    expect(document.activeElement).toBe(button("Edit").element);
-    await button("Edit").trigger("click");
-    await settle();
+    expect(document.activeElement).toBe(
+      document.querySelector("[data-record-edit]")
+    );
+    await editAll();
     expect(
       (body.get(".yayaw-record-body input").element as HTMLInputElement).value
     ).toBe("Example");
@@ -190,7 +201,7 @@ it("preserves an edited value and the dialog node across the mobile override", a
   }));
   const { wrapper } = mountTable({ desktop: "drawer", mobile: "modal" });
   await wrapper.get("tbody td").trigger("click");
-  await button("Edit").trigger("click");
+  await editAll();
   await settle();
   const surface = document.querySelector(".yayaw-record-surface");
   const input = new DOMWrapper(document.body).get(".yayaw-record-body input");
@@ -224,7 +235,7 @@ it("preserves the embedded editor and its value when mobile uses inline", async 
   }));
   const { wrapper } = mountTable({ desktop: "drawer", mobile: "inline" });
   await wrapper.get("tbody td").trigger("click");
-  await button("Edit").trigger("click");
+  await editAll();
   await settle();
   const input = new DOMWrapper(document.body).get(".yayaw-record-body input");
   await input.setValue("Preserved embedded draft");
@@ -251,4 +262,44 @@ it("preserves the embedded editor and its value when mobile uses inline", async 
   expect((input.element as HTMLInputElement).value).toBe(
     "Preserved embedded draft"
   );
+});
+
+it("edits one value in place and saves it alone", async () => {
+  const { wrapper, update } = mountTable("drawer");
+  await wrapper.get("tbody td").trigger("click");
+  await settle();
+  const body = new DOMWrapper(document.body);
+  expect(body.find("[data-record-edit-all]").exists()).toBe(false);
+  await body.get('[data-edit-field="name"]').trigger("click");
+  await settle();
+  const input = body.get('[data-field-editor="name"] input');
+  expect(document.activeElement).toBe(input.element);
+  await input.setValue("Renamed");
+  await input.trigger("keydown", { key: "Enter" });
+  await settle();
+  expect(update).toHaveBeenCalledWith(
+    "one",
+    { name: "Renamed" },
+    expect.anything()
+  );
+  expect(body.find("[data-field-editor]").exists()).toBe(false);
+  expect(document.activeElement).toBe(
+    body.get('[data-edit-field="name"]').element
+  );
+});
+
+it("cancels an in-place edit with Escape without closing the record", async () => {
+  const { wrapper, update } = mountTable("drawer");
+  await wrapper.get("tbody td").trigger("click");
+  await settle();
+  const body = new DOMWrapper(document.body);
+  await body.get('[data-edit-field="name"]').trigger("click");
+  await settle();
+  const input = body.get('[data-field-editor="name"] input');
+  await input.setValue("Draft");
+  await input.trigger("keydown", { key: "Escape" });
+  await settle();
+  expect(update).not.toHaveBeenCalled();
+  expect(body.find("[data-field-editor]").exists()).toBe(false);
+  expect(document.querySelector(".yayaw-detail")).not.toBeNull();
 });

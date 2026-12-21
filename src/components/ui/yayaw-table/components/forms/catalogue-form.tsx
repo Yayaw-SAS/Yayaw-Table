@@ -59,7 +59,12 @@ import {
 import { CreatePanelContext } from "./fields/field-create";
 import { CreateRecordPanel } from "./record-form";
 import { useFormCatalogue } from "./hooks/use-form-catalogue";
-import type { AnyFieldDefinition, FieldValues, FormConfig } from "./types";
+import type {
+  AnyFieldDefinition,
+  FieldValues,
+  FormConfig,
+  FormSectionDefinition,
+} from "./types";
 
 interface CatalogueFormTranslations {
   updated?: string;
@@ -79,6 +84,10 @@ interface CatalogueFormProps<TFieldValues extends FieldValues = FieldValues> {
   /** Render inside the existing record surface during consultation-to-edit. */
   embedded?: boolean;
   onBusyChange?: (busy: boolean) => void;
+  /** The record's title, kept as the heading while all its fields are edited (embedded). */
+  title?: string;
+  /** The record view's sections, used when the form declares none: editing keeps the same layout. */
+  layoutSections?: { id: string; title?: string; fields: string[] }[];
 
   /**
    * Type of form to use (corresponds to a key in the form catalogue)
@@ -563,6 +572,7 @@ export function CatalogueForm<TFieldValues extends FieldValues>(
 
   const configuredTitle = resolveFormTitle(formConfig, mode, initialData);
   const formTitle =
+    (props.embedded ? props.title : undefined) ??
     configuredTitle ??
     (mode === "update"
       ? (translations["updateForm.title"] ?? "Edit")
@@ -580,6 +590,7 @@ export function CatalogueForm<TFieldValues extends FieldValues>(
       drawerContentRef={drawerContentRef}
       formDescription={formDescription}
       formTitle={formTitle}
+      layoutSections={props.layoutSections}
       loading={working}
       mode={mode}
       onClose={session.requestClose}
@@ -731,17 +742,47 @@ function FormActivityTabs({
   );
 }
 
+/** The form's sections, or the record view's when the form declares none (fields it does not hold are left out). */
+function recordSections<TFieldValues extends FieldValues>(
+  sections: FormSectionDefinition<TFieldValues>[] | undefined,
+  layout: { id: string; title?: string; fields: string[] }[] | undefined,
+  fields: { name: unknown }[],
+  blocks: unknown
+): FormSectionDefinition<TFieldValues>[] | undefined {
+  if (sections?.length || blocks || !layout?.length) {
+    return sections;
+  }
+  const names = new Set(fields.map((field) => String(field.name)));
+  const placed = new Set<string>();
+  const shaped = layout.flatMap((section) => {
+    const own = section.fields.filter((name) => names.has(name) && !placed.has(name));
+    for (const name of own) {
+      placed.add(name);
+    }
+    return own.length
+      ? [{ id: section.id, title: section.title, fields: own as never[] }]
+      : [];
+  });
+  const rest = [...names].filter((name) => !placed.has(name));
+  if (rest.length && shaped.length) {
+    shaped.push({ id: "__rest", title: undefined, fields: rest as never[] });
+  }
+  return shaped.length ? shaped : sections;
+}
+
 function CatalogueFormBody<TFieldValues extends FieldValues>({
   activity,
   builder,
   mode,
   formTitle,
   formDescription,
+  layoutSections,
   loading,
   drawerContentRef,
   onClose,
   session,
 }: {
+  layoutSections?: { id: string; title?: string; fields: string[] }[];
   activity?: FormActivity;
   builder: ReturnType<typeof useFormCatalogue<TFieldValues>>;
   mode: "create" | "update";
@@ -846,7 +887,7 @@ function CatalogueFormBody<TFieldValues extends FieldValues>({
                 isSubmitting={loading}
                 markChanges={mode === "update"}
                 onStepsChange={session.setSteps}
-                sections={sections}
+                sections={recordSections(sections, layoutSections, fields, builder.blocks)}
                 step={session.step}
                 submitText={null}
               />

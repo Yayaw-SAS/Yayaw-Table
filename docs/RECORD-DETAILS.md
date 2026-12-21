@@ -84,11 +84,38 @@ renderer (see host-defined fields below). Pass `locale` and optional
   @deleted="refreshList" @reverted="reloadRecord" />
 ```
 
-In a table, Edit opens the existing catalogue form. Edit and Delete require the
+In a table, "Edit all" opens the existing catalogue form. Editing and Delete require the
 corresponding action handler and table/row permissions. Delete opens an accessible
 confirmation modal naming the record, initially focuses Cancel, prevents duplicate
 requests, and keeps errors visible for retry. It closes the record only after a
 successful mutation. List refresh failures must not repeat an acknowledged delete.
+
+## Editing in place
+
+In a table, record details are also the edit surface. Each value the record's edit
+form edits (present, not read only, computed, disabled or hidden) shows a pencil on
+hover; a click opens that field's own form control where the value was. Enter saves
+the field alone (a one-field patch through `actions.update`), Escape cancels without
+closing the record, and a toast "{field} saved" offers Undo. Empty values read
+"Add…". Other values stay read only.
+
+"Edit all" (⌘E on macOS, Ctrl+E elsewhere) and "Delete…" sit in the ⋯ menu. "Edit
+all" opens the whole form in the same surface, under the record's title; a form
+without its own `sections` or `blocks` follows the details' sections.
+
+```ts
+const details = {
+  // Shown in the header, edited there, and not repeated in the body.
+  keyFields: ["status", "owner"],
+  // "form" keeps the former Edit button and no in-place editing.
+  editMode: "field",
+} satisfies RecordDetailsConfig;
+```
+
+Standalone React hosts opt in with `fieldEditor(field, done)` (render a control,
+call `done(saved)` when it ends) and `canEditField(field)`. Standalone Vue hosts
+pass `field-editable`; the in-place editor reads the table context, so it runs
+inside `DataTable`.
 
 ## Typed delete confirmation
 

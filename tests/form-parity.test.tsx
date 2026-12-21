@@ -587,6 +587,17 @@ const bulkButton = (text: string) => {
   return button;
 };
 const addBulkProperty = async (name: string) => {
+  // A short list of fields is shown with their values; a long one is searched in the picker.
+  const listed = document.querySelector<HTMLElement>(
+    `[data-bulk-pick="${name}"]`
+  );
+  if (listed) {
+    await act(async () => {
+      listed.click();
+      await settle();
+    });
+    return;
+  }
   await act(() => bulkButton("Add a field").click());
   await act(async () => {
     document
@@ -677,7 +688,12 @@ it("added fields keep their values until an operation is chosen: nothing is clea
   ).toBe("Same value everywhere: Same");
   expect(
     document.querySelector('[data-bulk-summary="amount"]')?.textContent
-  ).toBe("2 values: 1 ×1, 2 ×1");
+  ).toBe("Several values (2)");
+  expect(
+    document
+      .querySelector('[data-bulk-summary="amount"]')
+      ?.getAttribute("title")
+  ).toBe("1 ×1, 2 ×1");
   expect(
     document.querySelector<HTMLInputElement>(
       '[data-bulk-field="note"] [data-bulk-op="keep"] input'
@@ -726,7 +742,7 @@ it("find and replace changes only the matched text of each row", async () => {
   expect(calls).toEqual([{ ids: ["one"], values: { name: "Premier" } }]);
 });
 
-it("starts empty, searches properties, retains insertion order and excludes removed drafts", async () => {
+it("starts empty, lists properties, retains insertion order and excludes removed drafts", async () => {
   const calls: FieldValues[] = [];
   await mountBulkProperties(
     {
@@ -754,14 +770,18 @@ it("starts empty, searches properties, retains insertion order and excludes remo
   ).toEqual(["amount", "name"]);
   await chooseBulkOp("name", "replace");
   await fillBulkInput("name", "Do not persist");
-  expect(bulkButton("Add a field").disabled).toBe(true);
+  // Every field is in the draft: none is left to list.
+  expect(document.querySelector("[data-bulk-available]")).toBeNull();
   await act(async () => {
     document
       .querySelector<HTMLButtonElement>('[aria-label="Remove Name"]')
       ?.click();
     await settle();
   });
-  expect(document.activeElement).toBe(bulkButton("Add a field"));
+  // The removed field is listed again, with what the selection holds, and takes the focus.
+  expect(document.activeElement).toBe(
+    document.querySelector('[data-bulk-pick="name"]')
+  );
   await previewAndApply("Change 2 rows");
   expect(calls).toEqual([{ amount: 24 }]);
 });

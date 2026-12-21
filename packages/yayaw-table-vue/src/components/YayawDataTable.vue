@@ -7,7 +7,7 @@ import PlanningSurface from "./planning/PlanningSurface.vue";
 import GanttView from "./planning/GanttView.vue";
 import { createSelectionDuplicate, duplicateLabels } from "../duplicate-shortcut";
 import { createActivityUndo } from "../activity-shortcuts";
-import { detailRedoMessage, detailUndoMessage, detailLabels } from "../record-details";
+import { detailFieldName, detailLayout, detailRedoMessage, detailTitle, detailUndoMessage, detailLabels } from "../record-details";
 import { cardRows } from "../composables/use-card-rows";
 import { registerSelectionShortcuts } from "../selection-shortcuts";
 import { QueryClient } from "@tanstack/vue-query";
@@ -55,7 +55,8 @@ import { createFilterMenuStore } from "../composables/use-filter-menu";
 import CatalogueForm from "./forms/CatalogueForm.vue";
 import BulkEditor from "./forms/BulkEditor.vue";
 import RecordDetails from "./details/RecordDetails.vue";
-import type { DetailRevertHandler, RecordDetailsConfig } from "../record-details";
+import type { DetailField, DetailRevertHandler, RecordDetailsConfig } from "../record-details";
+import { formEditsField, recordEditForm, recordFormContext } from "../composables/record-field-form";
 import GalleryView from "./gallery/GalleryView.vue";
 import DisplayModeRendererHost from "./DisplayModeRendererHost.vue";
 import type { DisplayModeRenderers } from "../display-mode-renderer";
@@ -419,6 +420,24 @@ const isSelectingAll = ref(false);
 const form = ref<OpenFormState>({ open: false, mode: "create" });
 const detailRow = ref<TableRecord>();
 const detailEditorBusy = ref(false);
+// Record details edit a value in place when the record's edit form edits that field.
+const detailFormFields = computed(() => {
+  const row = currentDetailRow.value as TableRecord | undefined;
+  if (!row) return [];
+  const formContext = recordFormContext(tableContext, row);
+  return recordEditForm(tableContext, formContext.formType, formContext).fields;
+});
+const detailFieldEditable = (field: DetailField): boolean => formEditsField(detailFormFields.value, field);
+const detailRecordTitle = computed(() => recordDetails.value && currentDetailRow.value
+  ? detailTitle(recordDetails.value, currentDetailRow.value, detailLabels(props.locale, recordDetails.value.labels).record)
+  : undefined);
+const detailLayoutSections = computed(() => {
+  const details = recordDetails.value;
+  const row = currentDetailRow.value;
+  if (!(details && row)) return undefined;
+  return detailLayout(details, config.columns.definitions, row, detailLabels(props.locale, details.labels).details)
+    .flatMap(item => item.kind === "fields" ? [{ id: item.section.id, title: item.section.title, fields: item.section.fields.map(detailFieldName) }] : []);
+});
 const closeDetails = () => {
   if (detailEditorBusy.value) return;
   if (detailRow.value && form.value.open) form.value = { ...form.value, open: false };
@@ -808,7 +827,7 @@ watch(
   { deep: true, immediate: true }
 );
 
-provide(tableContextKey, {
+const tableContext = {
   config,
   planning,
   planningState,
@@ -861,7 +880,8 @@ provide(tableContextKey, {
   onBulkCopy: props.onBulkCopy,
   onBulkExport: props.onBulkExport,
   onExport: props.onExport,
-} as TableContextValue);
+} as TableContextValue;
+provide(tableContextKey, tableContext);
 
 // The view the table shows, as both editions report it.
 const viewConfig = computed(() => canonicalViewConfig(state.snapshot.value));
@@ -966,9 +986,9 @@ defineExpose({ refresh, getViewConfig: () => viewConfig.value });
       :can-edit="config.table.allowEdit && Boolean(actions?.update) && config.table.canEditRow?.(currentDetailRow) !== false"
       :can-delete="config.table.allowDelete && Boolean(actions?.delete) && config.table.canDeleteRow?.(currentDetailRow) !== false"
       :on-planning="planning ? (row) => planning?.open({source: planning.config.sourceId, id: getRowId(row)}) : undefined"
-      :on-delete="deleteDetail" :on-revert-activity="onRevertActivity" @reverted="detailReverted" @edit="editDetails" @close="closeDetails" @deleted="detailDeleted">
+      :on-delete="deleteDetail" :on-revert-activity="onRevertActivity" :field-editable="detailFieldEditable" @reverted="detailReverted" @edit="editDetails" @close="closeDetails" @deleted="detailDeleted">
       <template v-for="(_, name) in $slots" #[name]="scope"><slot :name="name" v-bind="scope" /></template>
-      <template #editor><CatalogueForm embedded @busy="detailEditorBusy = $event">
+      <template #editor><CatalogueForm embedded :title="detailRecordTitle" :layout-sections="detailLayoutSections" @busy="detailEditorBusy = $event">
         <template v-for="(_, name) in $slots" #[name]="scope"><slot :name="name" v-bind="scope" /></template>
       </CatalogueForm></template>
     </RecordDetails>
