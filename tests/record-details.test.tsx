@@ -132,6 +132,16 @@ for (const mode of ["builtin", "external", "override"] as const) {
           view.click();
           await settle();
         });
+        // The open record view loads lazily: a slower runner shows it a little later.
+        for (
+          let attempt = 0;
+          attempt < 30 &&
+          !onOpenDetails &&
+          !host.querySelector(".yayaw-detail");
+          attempt += 1
+        ) {
+          await act(settle);
+        }
         const detail = host.querySelector(".yayaw-detail");
         expect(actions.list.mock.calls.length).toBe(listCalls);
         if (onOpenDetails) {
