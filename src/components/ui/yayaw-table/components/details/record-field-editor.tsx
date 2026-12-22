@@ -10,6 +10,7 @@ import {
   type DetailRecord,
   detailFieldName,
 } from "../../utils/record-details";
+import { inPlacePatch } from "../../utils/form-experience";
 import { FormBuilder } from "../forms/form-builder";
 import { useFormCatalogue } from "../forms/hooks/use-form-catalogue";
 import type { FieldValues } from "../forms/types";
@@ -30,12 +31,10 @@ const failed = (answer: unknown): string | undefined => {
   return;
 };
 
-const sameValue = (left: unknown, right: unknown) =>
-  JSON.stringify(left ?? null) === JSON.stringify(right ?? null);
-
 /**
  * One value of a record edited where it is shown: the field's own form
- * control, saved alone (a patch of that field), with a toast to undo.
+ * control, saved alone (with what its control or its choice set beside it),
+ * with a toast to undo.
  */
 export function RecordFieldEditor({
   field,
@@ -70,24 +69,29 @@ export function RecordFieldEditor({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
   const formField = builder.fields.find((item) => String(item.name) === name);
-  const before = (builder.form.options.defaultValues as FieldValues | undefined)?.[
-    name
-  ];
+  const start = (builder.form.options.defaultValues ?? {}) as FieldValues;
   const save = async () => {
     if (saving || !formField) {
-      return;
-    }
-    const value = values[name];
-    if (sameValue(value, before)) {
-      done(false);
       return;
     }
     setSaving(true);
     setError(undefined);
     try {
-      const errors = (await builder.validateValues(values)) ?? {};
+      const changes: FieldValues = await inPlacePatch({
+        context: builder.context,
+        field: formField as never,
+        name,
+        start,
+        values,
+      });
+      if (!Object.keys(changes).length) {
+        done(false);
+        return;
+      }
+      const errors =
+        (await builder.validateValues({ ...values, ...changes })) ?? {};
       const own = Object.entries(errors).find(
-        ([path]) => path.split(".")[0] === name
+        ([path]) => (path.split(".")[0] ?? path) in changes
       );
       if (own) {
         builder.form.setFieldMeta(name as never, (meta) => ({
@@ -99,20 +103,23 @@ export function RecordFieldEditor({
         setError(own[1]);
         return;
       }
-      const answer = await builder.savePatch({ [name]: value });
+      const answer = await builder.savePatch(changes);
       const refusal = failed(answer);
       if (refusal !== undefined) {
         setError(refusal || labels.fieldSaveError);
         return;
       }
+      const before = Object.fromEntries(
+        Object.keys(changes).map((key) => [key, start[key] ?? null])
+      );
       const label = labels.fieldSaved.replaceAll("{field}", field.label);
       toast.success(label, {
         action: {
           label: labels.cancel,
           onClick: async () => {
-            const undone = await builder.savePatch({ [name]: before });
+            const undone = await builder.savePatch(before);
             if (failed(undone) === undefined) {
-              await onSaved({ [name]: before });
+              await onSaved(before);
             } else {
               toast.error(labels.undoError);
             }
@@ -121,7 +128,7 @@ export function RecordFieldEditor({
         duration: 6000,
       });
       done(true);
-      await onSaved({ [name]: value });
+      await onSaved(changes);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : labels.fieldSaveError);
     } finally {
@@ -129,7 +136,7 @@ export function RecordFieldEditor({
     }
   };
   const cancel = () => {
-    builder.form.setFieldValue(name as never, before as never);
+    builder.form.reset();
     done(false);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -199,7 +206,8 @@ export function RecordFieldEditor({
         context={builder.context}
         disabled={saving}
         experience={{ validateOn: "submit", sectionNav: false }}
-        fields={[formField]}
+        // What the choice prefills is saved with it (`inPlacePatch`).
+        fields={[{ ...formField, afterChange: undefined }]}
         form={builder.form}
         isSubmitting={saving}
         showFormErrors={false}

@@ -297,6 +297,30 @@ export function recordSurfacesSuite(
     assert.ok(shows(find(".yayaw-detail"), "Grace"));
   });
 
+  test("standalone record: saves what a choice prefills with the value", async () => {
+    const { calls, save } = recorder();
+    const filling = {
+      ...form,
+      fields: form.fields.map((field) =>
+        field.name === "name"
+          ? {
+              ...field,
+              afterChange: async (value: unknown) => ({
+                owner: `Owner of ${String(value)}`,
+              }),
+            }
+          : field
+      ),
+    };
+    await adapter.openDetails({ details, form: filling, record: shown, save });
+    await click(find('[data-edit-field="name"]'));
+    const editor = find<HTMLInputElement>('[data-field-editor="name"] input');
+    await type(editor, "Grace");
+    await press(editor, "Enter");
+    assert.deepEqual(calls, [{ owner: "Owner of Grace", name: "Grace" }]);
+    assert.ok(shows(find(".yayaw-detail"), "Owner of Grace"));
+  });
+
   test("standalone record: Escape cancels, an invalid or refused value stays open", async () => {
     const { calls, save } = recorder({ success: false, error: "Refused" });
     await adapter.openDetails({ details, form, record: shown, save });

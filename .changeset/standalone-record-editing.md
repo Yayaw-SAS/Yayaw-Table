@@ -11,3 +11,4 @@ Records edit in place outside a table, and Vue catches up with React.
 - Vue `DataTable` accepts `activeRowId`, `closeOnError` and `showDefaultToastsForCustomHandlers`, and the `#table-title` and `#table-description` slots.
 - Vue table forms lay their fields out on the 6-column grid again, and opening an edit form no longer runs `afterChange`.
 - React: the error summary focuses a field placed by `blocks`.
+- A value edited in place saves with it what its own control set beside it (`form.setFieldValue`) and what its `afterChange` prefills, in tables too; the undo restores them all.

@@ -95,7 +95,7 @@ successful mutation. List refresh failures must not repeat an acknowledged delet
 In a table, record details are also the edit surface. Each value the record's edit
 form edits (present, not read only, computed, disabled or hidden) shows a pencil on
 hover; a click opens that field's own form control where the value was. Enter saves
-the field alone (a one-field patch through `actions.update`), Escape cancels without
+the field alone (a patch through `actions.update`, with what its control or `afterChange` set beside it), Escape cancels without
 closing the record, and a toast "{field} saved" offers Undo. Empty values read
 "Add…". Other values stay read only.
 
@@ -133,7 +133,8 @@ callback that saves some of its values. It answers as table actions do, so
 </RecordDetails>
 ```
 
-The values the form edits show the pencil, one saves alone, and "Edit all" opens the
+The values the form edits show the pencil. One saves alone, with the values its own
+control set beside it and those its `afterChange` prefills, and "Edit all" opens the
 whole form in the same surface. `onSaved` (`@saved` in Vue) receives the saved values,
 then the former ones after an undo: give the record its new `row` there. A value the
 host renders keeps its rendering, and its links stay clickable. To open the record

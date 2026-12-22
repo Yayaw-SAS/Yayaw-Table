@@ -1200,6 +1200,40 @@ export function applyPrefill(
 }
 
 /**
+ * What an edit in place saves: the field, the values its own control set
+ * beside it, and those the choice prefills (`field.afterChange`).
+ */
+export async function inPlacePatch<TContext>(input: {
+  field: Pick<FormFieldExperience<TContext, never>, "afterChange">;
+  name: string;
+  start: Readonly<Record<string, unknown>>;
+  values: Readonly<Record<string, unknown>>;
+  context: TContext;
+}): Promise<Record<string, unknown>> {
+  const { field, name, start, values } = input;
+  const changed = Object.fromEntries(
+    Object.entries(values).filter(
+      ([key, value]) =>
+        JSON.stringify(value ?? null) !== JSON.stringify(start[key] ?? null)
+    )
+  );
+  if (!(field.afterChange && name in changed)) {
+    return changed;
+  }
+  try {
+    const prefilled = await field.afterChange(
+      values[name],
+      input.context,
+      new AbortController().signal
+    );
+    return { ...prefilled, ...changed };
+  } catch {
+    // A failed prefill leaves the other fields as they are.
+    return changed;
+  }
+}
+
+/**
  * The payload split between the record and the sub-objects saved apart
  * (`field.saveSeparately`): those leave the main payload and are saved by
  * their own handler, only when they changed.
