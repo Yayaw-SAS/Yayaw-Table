@@ -4330,7 +4330,9 @@ and rule hints, an error summary that focuses fields, changed fields with
 Revert, a status line with the Ctrl/⌘+Enter shortcut, a discard confirmation,
 session drafts, "Create another", steps, automatic or immediate saving, locked
 uncertain saves and separate saves. Fields share the choice control rule
-(`control`, a list up to 7 options, a search above, segmented on request),
+(`control`, a list up to 7 options, a search above, segmented, cards or pills
+on request, pills with the options' `iconUrl`, `hideLabel` keeping the label for
+assistive technology),
 date shortcuts, follow-ups, computed and read-only values (shown, not sent),
 prefill after a choice, linked records and inline collection tables (totals,
 uniqueness, a primary item, templates). `field.create` proposes similar

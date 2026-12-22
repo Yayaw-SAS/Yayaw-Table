@@ -77,6 +77,26 @@ sections: [
 ]
 ```
 
+### Values without a label, and a button under a section
+
+`hideLabel: true` on a field gives its value the whole row, for an image or a list
+under a section title that already names it. The label stays for assistive
+technology, and the value still edits in place.
+
+A fields or custom section can carry a button of the host under its content. It shows
+when `onSectionAction` handles it.
+
+```ts
+const details = {
+  sections: [
+    { id: "visuals", title: "Visuals", fields: [{ id: "image", label: "Image", hideLabel: true }] },
+    { id: "contact", title: "Contact details", fields: channels,
+      action: { action: "add-channel", label: "Add a channel" } },
+  ],
+  onSectionAction: ({ action, section, row }) => openChannelForm(row),
+} satisfies RecordDetailsConfig;
+```
+
 ## Actions and presentation
 
 ```tsx

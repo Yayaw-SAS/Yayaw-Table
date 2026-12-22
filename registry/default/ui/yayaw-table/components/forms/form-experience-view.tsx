@@ -35,6 +35,7 @@ import {
   setPrimaryItem,
 } from "../../utils/form-experience";
 import { optionControlKey } from "../../utils/table-contracts";
+import { OptionIcon } from "../option-icon";
 import { RecordSurface, RecordSurfaceHeader } from "../records/record-surface";
 import { CreatePanelContext } from "./fields/field-create";
 import { TablePickerField } from "./fields/table-picker-field";
@@ -377,11 +378,29 @@ export function FormErrorSummary({
   );
 }
 
-/** Up to 4 options as one row of segments (`control: "segmented"`): native radios, so arrow keys move the choice. */
+function ChoiceLegend({ field }: { field: AnyFieldDefinition }) {
+  return (
+    <legend
+      className={
+        field.hideLabel ? "yayaw-fx-hidden-label" : "mb-2 font-medium text-sm"
+      }
+    >
+      {field.label}
+    </legend>
+  );
+}
+
+/**
+ * A short list as one row of segments (`control: "segmented"`) or as rounded
+ * choices with their icons (`control: "pills"`): native radios, so arrow keys
+ * move the choice.
+ */
 export function SegmentedField({
+  control = "segmented",
   field,
   fieldApi,
 }: {
+  control?: "segmented" | "pills";
   field: AnyFieldDefinition;
   fieldApi: FormFieldApi<unknown>;
 }) {
@@ -398,16 +417,12 @@ export function SegmentedField({
     <fieldset
       aria-describedby={describedBy}
       className="min-w-0"
-      data-segmented-field=""
+      data-pills-field={control === "pills" ? "" : undefined}
+      data-segmented-field={control === "segmented" ? "" : undefined}
       disabled={field.disabled === true}
     >
-      <legend className="mb-2 font-medium text-sm">{field.label}</legend>
-      {field.description ? (
-        <p className="yayaw-fx-hint" id={helpId}>
-          {field.description}
-        </p>
-      ) : null}
-      <div className="yayaw-fx-segmented">
+      <ChoiceLegend field={field} />
+      <div className={`yayaw-fx-${control}`}>
         {options.map((option) => (
           <label key={optionControlKey(option.value)}>
             <input
@@ -420,10 +435,16 @@ export function SegmentedField({
               required={field.required}
               type="radio"
             />
+            <OptionIcon option={option} />
             <span>{option.label}</span>
           </label>
         ))}
       </div>
+      {field.description ? (
+        <p className="yayaw-fx-hint" id={helpId}>
+          {field.description}
+        </p>
+      ) : null}
       {errors.length ? (
         <p className="yayaw-fx-error" id={errorId}>
           {errors.join("; ")}
@@ -450,10 +471,7 @@ export function ChoiceCardsField({
       className="min-w-0"
       disabled={field.disabled === true}
     >
-      <legend className="mb-2 font-medium text-sm">{field.label}</legend>
-      {field.description ? (
-        <p className="yayaw-fx-hint">{field.description}</p>
-      ) : null}
+      <ChoiceLegend field={field} />
       <div className="yayaw-fx-cards">
         {options.map((option) => (
           <label className="yayaw-fx-card" key={optionControlKey(option.value)}>
@@ -481,6 +499,9 @@ export function ChoiceCardsField({
           </label>
         ))}
       </div>
+      {field.description ? (
+        <p className="yayaw-fx-hint">{field.description}</p>
+      ) : null}
       {errors.length ? (
         <p className="yayaw-fx-error">{errors.join("; ")}</p>
       ) : null}

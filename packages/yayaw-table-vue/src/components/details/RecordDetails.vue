@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, provide, onBeforeUnmount, onMounted, ref, shallowRef, useSlots, watch } from "vue";
-import { Clock3, History, Pencil, Trash2 } from "lucide-vue-next";
+import { Clock3, History, Pencil, Plus, Trash2 } from "lucide-vue-next";
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from "reka-ui";
 import { deleteConfirmationMatches, deleteConfirmationValue, detailActivity, detailColumns, detailDate, detailFieldName, detailInPage, detailOffersEditAll, detailKeyFields, detailLabels, detailSuggestion, detailLayout, detailSections, detailTitle, type DetailField, type DetailRecord, type RecordDetailsConfig } from "../../record-details";
 import type { ColumnDefinition, FormConfig, FormFieldContext, TableRecord } from "../../types";
@@ -283,12 +283,13 @@ const confirmDelete = async (): Promise<void> => {
                 <section v-else-if="item.kind === 'custom' && customSlot(item.section.id)" class="yayaw-detail-section" :data-custom-section="item.section.id">
                   <h3>{{ item.section.title }}</h3><p v-if="item.section.description" class="yayaw-detail-description">{{ item.section.description }}</p>
                   <slot :name="customSlot(item.section.id) ?? 'record-section'" :row="row" :section="item.section" />
+                  <button v-if="item.section.action && config.onSectionAction" type="button" class="yayaw-detail-related-button yayaw-detail-section-action" :data-section-action="item.section.action.action" @click="config.onSectionAction({ action: item.section.action.action, row, section: item.section })"><Plus :size="14" aria-hidden="true" />{{ item.section.action.label }}</button>
                 </section>
                 <section v-else-if="item.kind === 'fields'" class="yayaw-detail-section"><h3>{{ item.section.title }}</h3><p v-if="item.section.description" class="yayaw-detail-description">{{ item.section.description }}</p><dl>
                   <RecordFieldRow v-for="field in item.section.fields" :key="field.id" v-bind="rowProps(field)" @edit="editingField = field.id" @done="finishField(field.id)">
                     <template #default="{ value }"><slot :name="fieldSlot(field.id)" :row="row" :value="value" :field="field" /></template>
                   </RecordFieldRow>
-                </dl></section>
+                </dl><button v-if="item.section.action && config.onSectionAction" type="button" class="yayaw-detail-related-button yayaw-detail-section-action" :data-section-action="item.section.action.action" @click="config.onSectionAction({ action: item.section.action.action, row, section: item.section })"><Plus :size="14" aria-hidden="true" />{{ item.section.action.label }}</button></section>
               </template>
             </div>
           </div>

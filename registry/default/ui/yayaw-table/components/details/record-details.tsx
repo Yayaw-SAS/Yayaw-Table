@@ -3,7 +3,7 @@
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { Tabs } from "@base-ui/react/tabs";
 import type { QueryClient } from "@tanstack/react-query";
-import { Clock3, Ellipsis, History, Pencil, Trash2 } from "lucide-react";
+import { Clock3, Ellipsis, History, Pencil, Plus, Trash2 } from "lucide-react";
 import {
   isValidElement,
   type ReactNode,
@@ -30,6 +30,7 @@ import {
   type DetailLayoutSection,
   type DetailRecord,
   type DetailRevertHandler,
+  type DetailSection,
   deleteConfirmationMatches,
   deleteConfirmationValue,
   detailActivity,
@@ -532,6 +533,7 @@ function DetailFieldRow({
       className="yayaw-detail-field"
       data-editable={editable ? "" : undefined}
       data-editing={editing ? "" : undefined}
+      data-label-hidden={field.hideLabel ? "" : undefined}
     >
       <dt id={labelId}>{field.label}</dt>
       <dd>{value}</dd>
@@ -654,6 +656,31 @@ function useFocusAfterEditing(
   }, [actionsTarget, contentRef, editor]);
 }
 
+/** The host's button under a section ("Add an address"). */
+function SectionAction({
+  config,
+  row,
+  section,
+}: {
+  config: RecordDetailsConfig;
+  row: DetailRecord;
+  section: DetailSection | DetailCustomSection;
+}) {
+  const { action } = section;
+  const { onSectionAction } = config;
+  return action && onSectionAction ? (
+    <button
+      className="yayaw-detail-related-button yayaw-detail-section-action"
+      data-section-action={action.action}
+      onClick={() => onSectionAction({ action: action.action, row, section })}
+      type="button"
+    >
+      <Plus aria-hidden="true" size={14} />
+      {action.label}
+    </button>
+  ) : null;
+}
+
 /** The record's sections, in one or two columns. */
 function DetailSections({
   config,
@@ -703,6 +730,7 @@ function DetailSections({
             </p>
           ) : null}
           {custom}
+          <SectionAction config={config} row={row} section={item.section} />
         </section>
       );
     }
@@ -714,6 +742,7 @@ function DetailSections({
           <p className="yayaw-detail-description">{section.description}</p>
         ) : null}
         <dl>{section.fields.map(fieldRow)}</dl>
+        <SectionAction config={config} row={row} section={section} />
       </section>
     );
   };

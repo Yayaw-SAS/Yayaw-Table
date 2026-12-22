@@ -18,3 +18,5 @@ Records edit in place outside a table, and Vue catches up with React.
 - `details.editAll: false` leaves out "Edit all" and its shortcut for records whose every value changes in place.
 - `details.activityTab: false` leaves the history to the page around the record, without tabs.
 - Form fields show their help under the control, several picks of a searchable field are chips inside it, and a foldable section reads on one line, its description beside its title.
+- Choice fields accept `control: "pills"`: rounded choices with the options' `iconUrl`, over several lines if needed. `hideLabel` keeps the label of a segmented, cards or pills field for assistive technology.
+- Record fields accept `hideLabel` (the value takes the whole row), and field and custom sections an `action`: a button under the section, handled by `details.onSectionAction`.

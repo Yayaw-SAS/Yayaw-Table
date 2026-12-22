@@ -158,6 +158,23 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
+/* `hideLabel`: the value takes the whole row. */
+.yayaw-detail-section .yayaw-detail-field[data-label-hidden] {
+  display: block;
+}
+.yayaw-detail-section .yayaw-detail-field[data-label-hidden] dt {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.yayaw-detail-field[data-label-hidden] .yayaw-detail-image {
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
 .yayaw-detail-text {
   white-space: pre-wrap;
 }
@@ -582,6 +599,13 @@
   cursor: pointer;
 }
 
+.yayaw-detail .yayaw-detail-section-action {
+  min-height: 28px;
+  margin-top: 12px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
 /* A suggestion above the fields: found data, applied or refused in one click. */
 .yayaw-detail-suggestion {
   display: flex;
@@ -694,6 +718,12 @@
 .yayaw-detail-field[data-editable] dd:hover .yayaw-detail-edit-trigger,
 .yayaw-detail-edit-trigger:focus-visible {
   opacity: 1;
+}
+/* Without a label, the value keeps the whole width: the pencil lies over it. */
+.yayaw-detail-field[data-label-hidden] .yayaw-detail-edit-trigger {
+  margin: 4px 4px 0 -34px;
+  border-radius: 6px;
+  background: var(--detail-muted);
 }
 .yayaw-detail-edit-trigger:disabled {
   cursor: default;

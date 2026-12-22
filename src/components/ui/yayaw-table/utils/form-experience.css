@@ -82,6 +82,7 @@
 .yayaw-fx-nav a:focus-visible,
 .yayaw-fx-summary a:focus-visible,
 .yayaw-fx-segmented label:has(input:focus-visible),
+.yayaw-fx-pills label:has(input:focus-visible),
 .yayaw-fx-card:focus-within {
   outline: 2px solid var(--fx-ring);
   outline-offset: 2px;
@@ -310,6 +311,59 @@
 .yayaw-fx-segmented label:has(input:checked) {
   background: var(--fx-primary);
   color: var(--fx-primary-fg);
+}
+/* `control: "pills"`: a short list as rounded choices with their icons, over several lines if needed. */
+.yayaw-fx-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+.yayaw-fx-pills input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.yayaw-fx-pills label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 2rem;
+  padding: 0 0.625rem;
+  border: 1px solid var(--fx-border);
+  border-radius: 999px;
+  background: none;
+  font: inherit;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.yayaw-fx-pills label:hover {
+  background: var(--fx-accent);
+}
+.yayaw-fx-pills label:has(input:checked) {
+  border-color: var(--fx-primary);
+  background: color-mix(in srgb, var(--fx-primary) 10%, transparent);
+  font-weight: 600;
+}
+.yayaw-fx-pills label:has(input:disabled) {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.yayaw-fx-pills [data-yayaw-option-icon] {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.yayaw-fx-hidden-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .yayaw-fx-cards {
   display: grid;
@@ -547,6 +601,7 @@
   }
   .yayaw-fx-button,
   .yayaw-fx-segmented label,
+  .yayaw-fx-pills label,
   .yayaw-fx-icon-button {
     min-height: 2.75rem;
     min-width: 2.75rem;
@@ -570,7 +625,7 @@
   position: relative;
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: 0 0.5rem;
 }
 .yayaw-fx-section > header > .yayaw-fx-section-title > .yayaw-fx-section-toggle {

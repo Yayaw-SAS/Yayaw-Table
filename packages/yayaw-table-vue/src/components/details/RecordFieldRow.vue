@@ -26,7 +26,7 @@ const emptyAction = computed(() => detailEmptyAction(props.config, props.field, 
 </script>
 
 <template>
-  <div class="yayaw-detail-field" :data-editable="editable ? '' : undefined" :data-editing="editable && editing ? '' : undefined">
+  <div class="yayaw-detail-field" :data-editable="editable ? '' : undefined" :data-editing="editable && editing ? '' : undefined" :data-label-hidden="field.hideLabel ? '' : undefined">
     <dt :id="`yayaw-detail-label-${field.id}`">{{ field.label }}</dt>
     <dd>
       <RecordFieldEditor v-if="editable && editing" :field="field" :row="row" :labels="labels" :source="source" @done="$emit('done')" />

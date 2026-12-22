@@ -69,6 +69,8 @@ export interface DetailField {
   format?: ColumnValueFormat;
   /** Options of a field type (money, ranges, files…). */
   typeOptions?: FieldTypeOptions;
+  /** The value takes the whole row (an image, a list); its label stays for assistive technology. */
+  hideLabel?: boolean;
   /** Explicitly omit sensitive or irrelevant fields from both details and activity. */
   hidden?: boolean | ((row: DetailRecord) => boolean);
 }
@@ -88,6 +90,14 @@ export interface DetailSection {
   /** The section's column; default `"main"`. */
   column?: DetailSectionColumn;
   fields: readonly DetailField[];
+  /** A button under the section handled by the host (`onSectionAction`). */
+  action?: DetailSectionAction;
+}
+
+/** `action` names the button in `onSectionAction`. */
+export interface DetailSectionAction {
+  action: string;
+  label: string;
 }
 
 /** A host-handled action of a related list: `action` names it in `onRelatedAction`. */
@@ -140,6 +150,8 @@ export interface DetailCustomSection {
   description?: string;
   /** The section's column; default `"main"`. */
   column?: DetailSectionColumn;
+  /** A button under the section handled by the host (`onSectionAction`). */
+  action?: DetailSectionAction;
   /** Serializable settings handed to the host renderer. */
   data?: Record<string, unknown>;
   hidden?: boolean | ((row: DetailRecord) => boolean);
@@ -162,6 +174,14 @@ export type DetailRelatedLoader = (
   row: DetailRecord,
   query: DetailRelatedQuery
 ) => readonly DetailRecord[] | Promise<readonly DetailRecord[]>;
+
+export interface DetailSectionActionEvent {
+  /** The configured action name. */
+  action: string;
+  section: DetailSection | DetailCustomSection;
+  /** The record whose details are shown. */
+  row: DetailRecord;
+}
 
 export interface DetailRelatedActionEvent {
   /** The configured action name. */
@@ -324,6 +344,8 @@ export interface RecordDetailsConfig<TNode = unknown> {
   loadRelated?: DetailRelatedLoader;
   /** Handles the related sections' "open" and "add" actions. */
   onRelatedAction?: (event: DetailRelatedActionEvent) => void;
+  /** Handles the button under a section (`action`); without it, the button is not shown. */
+  onSectionAction?: (event: DetailSectionActionEvent) => void;
   /** Found data to offer above the fields (a registry match): one per record. */
   suggestion?: (row: DetailRecord) => DetailSuggestion | undefined;
   /** Applies or dismisses the suggestion; the host owns the change. */
