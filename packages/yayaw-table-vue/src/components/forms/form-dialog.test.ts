@@ -33,3 +33,14 @@ it("keeps the form attached across dialog renders, so its scroll position surviv
   ).toEqual([]);
   expect(body?.isConnected).toBe(true);
 });
+
+it("leaves an inline surface its page's theme, which can change while it is open", async () => {
+  const dialog = mount(FormDialog, {
+    attachTo: document.body,
+    props: { open: true, title: "Record", presentation: "inline" },
+  });
+  await flushPromises();
+  expect(
+    dialog.get("section.yayaw-record-surface").attributes("style")
+  ).toBeUndefined();
+});

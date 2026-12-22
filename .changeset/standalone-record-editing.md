@@ -20,3 +20,4 @@ Records edit in place outside a table, and Vue catches up with React.
 - Form fields show their help under the control, several picks of a searchable field are chips inside it, and a foldable section reads on one line, its description beside its title.
 - Choice fields accept `control: "pills"`: rounded choices with the options' `iconUrl`, over several lines if needed. `hideLabel` keeps the label of a segmented, cards or pills field for assistive technology.
 - Record fields accept `hideLabel` (the value takes the whole row), and field and custom sections an `action`: a button under the section, handled by `details.onSectionAction`.
+- Vue: an inline record surface follows the page when it changes theme, instead of keeping the colors it opened with.

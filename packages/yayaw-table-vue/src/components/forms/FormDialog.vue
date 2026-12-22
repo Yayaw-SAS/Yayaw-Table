@@ -112,7 +112,7 @@ const restoreFocus = (event: Event): void => {
       <RecordSurfaceHeader v-if="!headerless" :title="title" :description="description" :busy="busy" :close-label="closeLabel ?? 'Close'" @close="emit('close')" />
       <slot />
     </Teleport>
-    <section v-if="presentation === 'inline' && open" class="yayaw-record-surface" data-presentation="inline" :data-bulk-editor="bulk || undefined" :aria-label="title" :style="theme"><div :ref="mountContent" class="yayaw-record-content" /><div ref="layerHost" class="yayaw-layer-host" :data-yayaw-layer="layer.depth" /></section>
+    <section v-if="presentation === 'inline' && open" class="yayaw-record-surface" data-presentation="inline" :data-bulk-editor="bulk || undefined" :aria-label="title"><div :ref="mountContent" class="yayaw-record-content" /><div ref="layerHost" class="yayaw-layer-host" :data-yayaw-layer="layer.depth" /></section>
     <DialogPortal v-else>
       <DialogOverlay class="yayaw-dialog-backdrop yayaw-dialog-layer" :style="overlayStyle">
         <DialogContent
