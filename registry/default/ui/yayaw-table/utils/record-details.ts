@@ -307,6 +307,11 @@ export interface RecordDetailsConfig<TNode = unknown> {
   sections?: readonly DetailSectionConfig[];
   updatedAt?: (row: DetailRecord) => string | Date | undefined;
   updatedBy?: (row: DetailRecord) => string | undefined;
+  /**
+   * `false` when the host shows the history elsewhere: the record has no
+   * Activity tab, and no tabs at all. Default `true`.
+   */
+  activityTab?: boolean;
   /** The host application owns fetching and storing the audit log. */
   activity?: (row: DetailRecord) => readonly DetailActivity[];
   /** Table-wide activity, including removed records, used by Ctrl/Cmd+Z and record details. */
@@ -336,6 +341,11 @@ export interface RecordDetailsConfig<TNode = unknown> {
    * (`"form"`, for records nothing may change field by field).
    */
   editMode?: "field" | "form";
+  /**
+   * `false` leaves out "Edit all" and its shortcut: every value then changes in
+   * place. Default `true`; `editMode: "form"` always keeps its button.
+   */
+  editAll?: boolean;
   /** Renders a field; return `undefined` for the standard renderer. */
   renderField?: (
     field: DetailField,
@@ -696,6 +706,13 @@ export function detailColumns(
       items: layout.filter((item) => columnOf(item) === id),
     }))
     .filter((column) => column.items.length > 0);
+}
+
+/** Whether the record offers its whole form at once. */
+export function detailOffersEditAll(
+  config: Pick<RecordDetailsConfig, "editAll" | "editMode">
+): boolean {
+  return config.editAll !== false || config.editMode === "form";
 }
 
 /** Whether the page shows the record's title: a drawer or a modal always shows its own. */

@@ -2,7 +2,7 @@
 import { computed, inject, nextTick, provide, onBeforeUnmount, onMounted, ref, shallowRef, useSlots, watch } from "vue";
 import { Clock3, History, Pencil, Trash2 } from "lucide-vue-next";
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from "reka-ui";
-import { deleteConfirmationMatches, deleteConfirmationValue, detailActivity, detailColumns, detailDate, detailFieldName, detailInPage, detailKeyFields, detailLabels, detailSuggestion, detailLayout, detailSections, detailTitle, type DetailField, type DetailRecord, type RecordDetailsConfig } from "../../record-details";
+import { deleteConfirmationMatches, deleteConfirmationValue, detailActivity, detailColumns, detailDate, detailFieldName, detailInPage, detailOffersEditAll, detailKeyFields, detailLabels, detailSuggestion, detailLayout, detailSections, detailTitle, type DetailField, type DetailRecord, type RecordDetailsConfig } from "../../record-details";
 import type { ColumnDefinition, FormConfig, FormFieldContext, TableRecord } from "../../types";
 import { formEditsField, standaloneEditSource, type RecordDetailsForm, type RecordSavePatch } from "../../composables/record-field-form";
 import { cloneFormValue } from "../../form-runtime";
@@ -97,6 +97,9 @@ const finishField = async (id: string): Promise<void> => {
   await nextTick();
   [...(article.value?.querySelectorAll<HTMLElement>("[data-edit-field]") ?? [])].find(item => item.dataset.editField === id)?.focus();
 };
+// Without an Activity tab, the values stand alone.
+const tabbed = computed(() => props.config.activityTab !== false);
+const canEditAll = computed(() => props.canEdit && detailOffersEditAll(props.config));
 const editAll = (): void => {
   editingField.value = undefined;
   if (source.value) editingAll.value = true;
@@ -127,7 +130,7 @@ const editShortcut = (event: KeyboardEvent): void => {
   const content = article.value;
   const root = content?.closest<HTMLElement>('[role="dialog"]') ?? content;
   const { target } = event;
-  if (!(props.canEdit && root && target instanceof Node)) return;
+  if (!(canEditAll.value && root && target instanceof Node)) return;
   if (!(root.contains(target) || (inPage.value && (target === document.body || props.actionsTarget?.contains(target))))) return;
   if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "e") {
     event.preventDefault();
@@ -190,7 +193,7 @@ const menuProps = computed(() => ({
   actions: props.config.headerActions,
   busy: confirming.value || deleting.value || undoPending.value,
   pending: actionPending.value,
-  canEdit: editInPlace.value && props.canEdit,
+  canEdit: editInPlace.value && canEditAll.value,
   canDelete: editInPlace.value && props.canDelete && Boolean(props.onDelete),
 }));
 const hasMenu = computed(() => Boolean(menuProps.value.actions?.length || menuProps.value.canEdit || menuProps.value.canDelete));
@@ -229,7 +232,7 @@ const confirmDelete = async (): Promise<void> => {
     :busy="confirming || deleting || undoPending || editorBusy || formBusy" :close-label="labels.close" @close="emit('close')">
     <slot v-if="editing" name="editor" />
     <RecordForm v-else-if="source && editingAll" embedded mode="edit" :config="allForm" :title="inPage ? labels.editAll : title" :initial-values="(row as TableRecord)" :submit="submitAll" :save-patch="saveFormPatch" :locale="locale" :translations="translations" @busy="formBusy = $event" @saved="editingAll = false" @cancel="editingAll = false" />
-    <article v-else ref="article" class="yayaw-detail yayaw-record-content" :data-in-page="inPage ? '' : undefined" :aria-label="title" :aria-busy="deleting || undoPending">
+    <article v-else ref="article" class="yayaw-detail yayaw-record-content" :data-in-page="inPage ? '' : undefined" :data-tabs="tabbed ? undefined : 'none'" :aria-label="title" :aria-busy="deleting || undoPending">
       <RecordSurfaceHeader v-if="!inPage" :title="title" :description="config.description?.(row)" :close-label="labels.close" :busy="confirming || deleting || undoPending" @close="emit('close')">
         <template #trailing>
           <RecordActionsMenu v-if="hasMenu" ref="menu" v-bind="menuProps" @edit="editAll" @remove="requestDelete" @run="runAction" />
@@ -249,7 +252,7 @@ const confirmDelete = async (): Promise<void> => {
       <div v-if="updated" class="yayaw-detail-meta"><Clock3 :size="14" aria-hidden="true" /><span>{{ labels.updated }} <time :datetime="updated instanceof Date ? updated.toISOString() : updated">{{ detailDate(updated, locale, true) }}</time><template v-if="updatedBy"> · {{ labels.by }} <strong>{{ updatedBy }}</strong></template></span></div>
       <TabsRoot default-value="details" :unmount-on-hide="false" class="yayaw-detail-tabs yayaw-record-content">
         <div class="yayaw-detail-bar">
-          <TabsList class="yayaw-detail-tablist" :aria-label="labels.record"><TabsTrigger value="details">{{ labels.details }}</TabsTrigger><TabsTrigger value="activity"><History :size="15" aria-hidden="true" />{{ labels.activity }}<span class="yayaw-detail-count">{{ activity.length }}</span></TabsTrigger></TabsList>
+          <TabsList v-if="tabbed" class="yayaw-detail-tablist" :aria-label="labels.record"><TabsTrigger value="details">{{ labels.details }}</TabsTrigger><TabsTrigger value="activity"><History :size="15" aria-hidden="true" />{{ labels.activity }}<span class="yayaw-detail-count">{{ activity.length }}</span></TabsTrigger></TabsList>
           <Teleport v-if="inPage && actionsTarget !== null" :to="actionsTarget" :disabled="!actionsTarget">
             <div class="yayaw-detail-actions">
               <button v-if="canEdit && !editInPlace" ref="editButton" type="button" class="yayaw-button yayaw-button-outline" :disabled="confirming || deleting || undoPending" @click="editAll"><Pencil :size="15" aria-hidden="true" />{{ labels.edit }}</button>
@@ -260,7 +263,7 @@ const confirmDelete = async (): Promise<void> => {
           </Teleport>
         </div>
         <p v-if="inPage && actionFailure?.row === row" class="yayaw-detail-action-error" role="alert">{{ actionFailure.message }}</p>
-        <TabsContent value="details" class="yayaw-detail-body yayaw-record-body">
+        <component :is="tabbed ? TabsContent : 'div'" :value="tabbed ? 'details' : undefined" class="yayaw-detail-body yayaw-record-body">
           <dl v-if="inPage && keyFields.length" class="yayaw-detail-strip">
             <RecordFieldRow v-for="field in keyFields" :key="field.id" v-bind="rowProps(field)" @edit="editingField = field.id" @done="finishField(field.id)">
               <template #default="{ value }"><slot :name="fieldSlot(field.id)" :row="row" :value="value" :field="field" /></template>
@@ -290,8 +293,8 @@ const confirmDelete = async (): Promise<void> => {
             </div>
           </div>
           <p v-if="!layout.length" class="yayaw-detail-empty">{{ labels.empty }}</p>
-        </TabsContent>
-        <TabsContent value="activity" class="yayaw-detail-body yayaw-record-body">
+        </component>
+        <TabsContent v-if="tabbed" value="activity" class="yayaw-detail-body yayaw-record-body">
           <RecordActivity :row="row" :activity="activity" :fields="fields" :labels="labels" :locale="locale" :disabled="confirming || deleting" :on-revert-activity="onRevertActivity" :can-revert="config.canRevert" @pending="undoPending = $event" @reverted="emit('reverted', $event)" />
         </TabsContent>
       </TabsRoot>

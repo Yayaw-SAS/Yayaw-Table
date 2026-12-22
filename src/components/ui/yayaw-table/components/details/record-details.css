@@ -797,7 +797,7 @@
     min-width: 0;
   }
   .yayaw-detail-column + .yayaw-detail-column {
-    flex: 0 0 380px;
+    flex: 0 0 400px;
     margin-top: 0;
   }
   /* A column whose only sections the host does not render leaves its room. */
@@ -805,7 +805,7 @@
     display: none;
   }
   .yayaw-detail-column + .yayaw-detail-column .yayaw-detail-field {
-    grid-template-columns: 120px minmax(0, 1fr);
+    grid-template-columns: 130px minmax(0, 1fr);
   }
 }
 /* `header: "page"`: the page around the record has the title and the outer spacing. */
@@ -830,6 +830,15 @@
 }
 .yayaw-detail[data-in-page] .yayaw-detail-body {
   padding: 20px 0 0;
+}
+/* Neither tabs nor actions of its own: no line above the values. */
+.yayaw-detail-bar:not(
+    :has(> .yayaw-detail-tablist, > .yayaw-detail-actions > *)
+  ) {
+  display: none;
+}
+.yayaw-detail[data-in-page][data-tabs="none"] .yayaw-detail-body {
+  padding-top: 0;
 }
 .yayaw-detail[data-in-page] .yayaw-detail-meta {
   margin: 0 0 12px;

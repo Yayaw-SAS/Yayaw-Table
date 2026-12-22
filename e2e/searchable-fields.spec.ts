@@ -39,12 +39,23 @@ test("a searchable field filters its options as you type", async ({ page }) => {
   await page.keyboard.press("Enter");
   await page.keyboard.press("Escape");
   await expect(dialog).toBeVisible();
-  await expect(markets).toContainText("2");
+  // The chips sit inside the field, over the button that opens the list.
+  const chips = dialog.locator(".yayaw-fx-picks .yayaw-fx-pick");
+  await expect(chips).toHaveText(["France", "Japan"]);
+  const field = await markets.boundingBox();
+  const chip = await chips.last().boundingBox();
+  expect(chip && field && chip.y >= field.y).toBe(true);
+  expect(chip && field && chip.y + chip.height <= field.y + field.height).toBe(
+    true
+  );
   await dialog.getByRole("button", { name: "Remove France" }).click();
   await expect(
     dialog.getByRole("button", { name: "Remove Japan" })
   ).toBeVisible();
-  await expect(markets).toContainText("1");
+  await expect(chips).toHaveText(["Japan"]);
+  // Between the chips, the field still opens its list.
+  await markets.click({ position: { x: (field?.width ?? 0) - 40, y: 18 } });
+  await expect(page.getByRole("option").first()).toBeVisible();
 });
 
 test("a letter typed on a searchable field reached with Tab starts its search", async ({

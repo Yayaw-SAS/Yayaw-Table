@@ -123,6 +123,8 @@ const details = {
   keyFields: ["status", "owner"],
   // "form" keeps the former Edit button and no in-place editing.
   editMode: "field",
+  // Leaves out "Edit all" and ⌘E when every value can change in place.
+  editAll: false,
 } satisfies RecordDetailsConfig;
 ```
 
@@ -176,6 +178,9 @@ const [actions, setActions] = useState<HTMLElement | null>(null);
 <RecordDetails :actions-target="actions"
   :config="{ ...details, presentation: 'inline', header: 'page' }" v-bind="props" />
 ```
+
+When the page also shows the history, `activityTab: false` leaves out the Activity
+tab, and with it the tabs.
 
 React hosts with their own control can still pass `fieldEditor(field, done)` (call
 `done(saved)` when it ends) and `canEditField(field)`.

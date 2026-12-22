@@ -285,7 +285,7 @@ export function FormSectionView({
 }) {
   const contentId = `${domId}-content`;
   const heading = title ? (
-    <h3 className="yayaw-fx-section-title">
+    <h3 className="yayaw-fx-section-title" id={`${domId}-title`}>
       {section.collapsible ? (
         <button
           aria-controls={contentId}
@@ -312,9 +312,13 @@ export function FormSectionView({
       hidden={hidden}
       id={domId}
     >
-      {heading ? <div id={`${domId}-title`}>{heading}</div> : null}
-      {description ? (
-        <p className="yayaw-fx-section-description">{description}</p>
+      {heading || description ? (
+        <header>
+          {heading}
+          {description ? (
+            <p className="yayaw-fx-section-description">{description}</p>
+          ) : null}
+        </header>
       ) : null}
       <div className="yayaw-fx-grid" hidden={!open} id={contentId}>
         {children}

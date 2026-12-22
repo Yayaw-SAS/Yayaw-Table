@@ -10,7 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Badge } from "@/src/components/ui/badge";
+import "../../../utils/form-experience.css";
 import { Button } from "@/src/components/ui/button";
 import {
   Command,
@@ -186,9 +186,62 @@ function FieldCreateRows({
   );
 }
 
+/** What the button says: the pick, nothing over several (they are chips), undefined without any. */
+const chosenText = (
+  selected: OptionValue[],
+  multiple: boolean | undefined,
+  labelOf: (value: OptionValue) => string
+): string | undefined => {
+  const [first] = selected;
+  if (first === undefined) {
+    return;
+  }
+  return multiple ? "" : labelOf(first);
+};
+
+/** The picks of a multiple field: removable chips over the button that opens the list. */
+function PickedOptions({
+  picked,
+  optionOf,
+  disabled,
+  locale,
+  onRemove,
+}: {
+  picked: OptionValue[];
+  optionOf: (value: OptionValue) => FormSelectOption | undefined;
+  disabled?: boolean;
+  locale: string;
+  onRemove: (value: OptionValue) => void;
+}) {
+  return (
+    <ul className="yayaw-fx-picks-list">
+      {picked.map((value) => {
+        const option = optionOf(value);
+        const label = option?.label ?? String(value);
+        return (
+          <li className="yayaw-fx-pick" key={optionControlKey(value)}>
+            <OptionIcon option={option} />
+            {label}
+            <button
+              aria-label={formLabel("removeOption", locale, undefined, {
+                label,
+              })}
+              disabled={disabled}
+              onClick={() => onRemove(value)}
+              type="button"
+            >
+              <X aria-hidden="true" className="size-3" />
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /**
  * A `searchable` select or multiSelect field: a button opening a list that
- * filters as you type. Several picks show as removable chips under it.
+ * filters as you type. Several picks show as removable chips in it.
  */
 export function OptionCombobox({
   id,
@@ -259,6 +312,8 @@ export function OptionCombobox({
   const optionOf = (value: OptionValue) =>
     known.find((item) => Object.is(item.value, value));
   const labelOf = (value: OptionValue) => optionOf(value)?.label ?? String(value);
+  // Several picks are chips drawn over the button: it has no text of its own then.
+  const picked = multiple ? selected : [];
   const pick = (option: OptionValue) => {
     // The next search starts empty, so several picks can be typed in a row.
     setSearch("");
@@ -274,6 +329,7 @@ export function OptionCombobox({
     );
   };
   const choose = placeholder ?? formLabel("choose", locale);
+  const triggerText = chosenText(selected, multiple, labelOf) ?? choose;
   // The label contains the search, ignoring case and accents, as in Vue (not cmdk's fuzzy match).
   // Only the first matches are drawn: a list of thousands stays instant.
   const available = matchingOptions(known, search, remote, remoteState.matched);
@@ -410,7 +466,11 @@ export function OptionCombobox({
   const loading = remoteState.loading || remoteState.searching || creating;
   return (
     <div className="space-y-2">
-      <div className="flex items-center gap-1">
+      <div
+        className={
+          picked.length > 0 ? "yayaw-fx-picks" : "flex items-center gap-1"
+        }
+      >
         <Popover
           onOpenChange={(next) => {
             if (!next && creating) {
@@ -443,13 +503,8 @@ export function OptionCombobox({
               >
                 <span className="truncate">
                   {!multiple && selected.length > 0 && <OptionIcon className="me-1.5" option={optionOf(selected[0])} />}
-                  {multiple || !selected.length ? choose : labelOf(selected[0])}
+                  {triggerText}
                 </span>
-                {multiple && selected.length > 0 && (
-                  <Badge className="ml-auto" variant="secondary">
-                    {selected.length}
-                  </Badge>
-                )}
                 <ChevronsUpDown aria-hidden="true" className="opacity-50" />
               </Button>
             }
@@ -591,34 +646,18 @@ export function OptionCombobox({
             <X aria-hidden="true" />
           </Button>
         )}
+        {picked.length > 0 && (
+          <PickedOptions
+            disabled={disabled}
+            locale={locale}
+            onRemove={(option) =>
+              onChange(selected.filter((item) => !Object.is(item, option)))
+            }
+            optionOf={optionOf}
+            picked={picked}
+          />
+        )}
       </div>
-      {multiple && selected.length > 0 && (
-        <ul className="flex flex-wrap gap-1">
-          {selected.map((option) => (
-            <li key={optionControlKey(option)}>
-              <Badge className="gap-1" variant="secondary">
-                <OptionIcon option={optionOf(option)} />
-                {labelOf(option)}
-                <button
-                  aria-label={formLabel("removeOption", locale, undefined, {
-                    label: labelOf(option),
-                  })}
-                  className="rounded-sm"
-                  disabled={disabled}
-                  onClick={() =>
-                    onChange(
-                      selected.filter((item) => !Object.is(item, option))
-                    )
-                  }
-                  type="button"
-                >
-                  <X aria-hidden="true" className="size-3" />
-                </button>
-              </Badge>
-            </li>
-          ))}
-        </ul>
-      )}
     </div>
   );
 }

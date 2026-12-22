@@ -41,6 +41,7 @@ import {
   detailKeyFields,
   detailLabels,
   detailLayout,
+  detailOffersEditAll,
   detailSections,
   detailSuggestion,
   detailTitle,
@@ -754,6 +755,52 @@ export function RecordDetails(props: RecordDetailsProps) {
   );
 }
 
+function DetailTabList({
+  count,
+  labels,
+}: {
+  count: number;
+  labels: DetailLabels;
+}) {
+  return (
+    <Tabs.List aria-label={labels.record} className="yayaw-detail-tablist">
+      <Tabs.Tab value="details">{labels.details}</Tabs.Tab>
+      <Tabs.Tab value="activity">
+        <History aria-hidden="true" size={15} />
+        {labels.activity}
+        <span className="yayaw-detail-count">{count}</span>
+      </Tabs.Tab>
+    </Tabs.List>
+  );
+}
+
+/** A tab's content; without tabs, the values alone. */
+function DetailPanel({
+  children,
+  tabbed,
+  value,
+}: {
+  children: ReactNode;
+  tabbed: boolean;
+  value: "activity" | "details";
+}) {
+  const className = "yayaw-detail-body yayaw-record-body";
+  if (tabbed) {
+    return (
+      <Tabs.Panel
+        className={className}
+        keepMounted={value === "activity"}
+        value={value}
+      >
+        {children}
+      </Tabs.Panel>
+    );
+  }
+  return value === "details" ? (
+    <div className={className}>{children}</div>
+  ) : null;
+}
+
 function RecordDetailsView({
   canEditField,
   fieldEditor,
@@ -766,7 +813,7 @@ function RecordDetailsView({
   locale = "en",
   onClose,
   onPlanning,
-  onEdit,
+  onEdit: openForm,
   onDelete,
   onDeleted,
   onRevertActivity,
@@ -793,6 +840,8 @@ function RecordDetailsView({
   const fullLayout = detailLayout(config, columns, row, labels.details);
   const { keyFields, layout } = detailKeyFields(config, fullLayout);
   const inPage = detailInPage(config);
+  const tabbed = config.activityTab !== false;
+  const onEdit = detailOffersEditAll(config) ? openForm : undefined;
   const { editInPlace, editingField, setEditingField, editable, editorFor } =
     useInPlaceEditing({
       actionsTarget,
@@ -898,6 +947,7 @@ function RecordDetailsView({
         aria-label={title}
         className="yayaw-detail yayaw-record-content"
         data-in-page={inPage ? "" : undefined}
+        data-tabs={tabbed ? undefined : "none"}
         ref={contentRef}
       >
         <Tabs.Root
@@ -928,24 +978,13 @@ function RecordDetailsView({
             onPlanning={onPlanning}
             row={row}
             tabs={
-              <Tabs.List
-                aria-label={labels.record}
-                className="yayaw-detail-tablist"
-              >
-                <Tabs.Tab value="details">{labels.details}</Tabs.Tab>
-                <Tabs.Tab value="activity">
-                  <History aria-hidden="true" size={15} />
-                  {labels.activity}
-                  <span className="yayaw-detail-count">{activity.length}</span>
-                </Tabs.Tab>
-              </Tabs.List>
+              tabbed ? (
+                <DetailTabList count={activity.length} labels={labels} />
+              ) : null
             }
             title={title}
           />
-          <Tabs.Panel
-            className="yayaw-detail-body yayaw-record-body"
-            value="details"
-          >
+          <DetailPanel tabbed={tabbed} value="details">
             {inPage ? keys : null}
             <DetailSuggestionBar config={config} row={row} />
             <DetailSections
@@ -960,13 +999,9 @@ function RecordDetailsView({
             {layout.length === 0 ? (
               <p className="yayaw-detail-empty">{labels.empty}</p>
             ) : null}
-          </Tabs.Panel>
+          </DetailPanel>
           {/* Kept mounted: a pending or completed undo survives switching tabs. */}
-          <Tabs.Panel
-            className="yayaw-detail-body yayaw-record-body"
-            keepMounted
-            value="activity"
-          >
+          <DetailPanel tabbed={tabbed} value="activity">
             <RecordActivity
               activity={activity}
               config={config}
@@ -979,7 +1014,7 @@ function RecordDetailsView({
               onReverted={onReverted}
               row={row}
             />
-          </Tabs.Panel>
+          </DetailPanel>
         </Tabs.Root>
       </article>
       <AlertDialog.Root

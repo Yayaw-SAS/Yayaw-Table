@@ -15,3 +15,6 @@ Records edit in place outside a table, and Vue catches up with React.
 - Vue: an inline record surface no longer mismatches the server's HTML when a server-rendered page hydrates.
 - Record sections accept `column: "aside"`: they form a second column when the record is wide enough, and follow the others otherwise.
 - `details.header: "page"` leaves the title and the close button of an inline record to the page around it: key fields lead the sections, and the actions sit beside the tabs or in the page's own element (`actionsTarget`).
+- `details.editAll: false` leaves out "Edit all" and its shortcut for records whose every value changes in place.
+- `details.activityTab: false` leaves the history to the page around the record, without tabs.
+- Form fields show their help under the control, several picks of a searchable field are chips inside it, and a foldable section reads on one line, its description beside its title.

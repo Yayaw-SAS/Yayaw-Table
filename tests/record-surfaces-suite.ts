@@ -172,6 +172,63 @@ export function recordSurfacesSuite(
       assert.equal(grid("More")?.hidden, false);
     });
 
+    test(`${surface} form: puts what a folded section holds beside its title`, async () => {
+      await open({
+        fields: [text("note", "Note")],
+        sections: [
+          {
+            id: "more",
+            title: "More",
+            description: "Notes and codes",
+            collapsible: true,
+            fields: ["note"],
+          },
+        ],
+      });
+      const header = section("More").querySelector(":scope > header");
+      assert.ok(header?.querySelector("h3 > button"));
+      assert.ok(header && shows(header, "Notes and codes"));
+    });
+
+    test(`${surface} form: draws several picks as chips inside the field`, async () => {
+      const { calls, save } = recorder();
+      const options = ["Red", "Blue", "Green"].map((label) => ({
+        label,
+        value: label.toLowerCase(),
+      }));
+      await adapter.openForm(surface, {
+        config: {
+          id: "people",
+          fields: [
+            {
+              name: "tags",
+              label: "Tags",
+              type: "multiSelect",
+              searchable: true,
+              options,
+            },
+          ],
+        },
+        record: { ...record, tags: ["red", "blue"] },
+        save,
+      });
+      const picks = find('[data-field-name="tags"] .yayaw-fx-picks');
+      assert.equal(
+        picks.querySelector('[role="combobox"]')?.textContent?.trim(),
+        ""
+      );
+      const chips = () =>
+        [...document.querySelectorAll(".yayaw-fx-picks .yayaw-fx-pick")].map(
+          (chip) => chip.textContent?.trim()
+        );
+      assert.deepEqual(chips(), ["Red", "Blue"]);
+      await click(find(".yayaw-fx-pick button"));
+      assert.deepEqual(chips(), ["Blue"]);
+      await click(find(".yayaw-fx-pick button"));
+      assert.equal(document.querySelector(".yayaw-fx-picks"), null);
+      assert.equal(calls.length, 0);
+    });
+
     test(`${surface} form: opens the folded section of a field in error`, async () => {
       const { calls, save } = recorder();
       await open(
@@ -397,6 +454,31 @@ export function recordSurfacesSuite(
     assert.ok(shows(find(".yayaw-detail"), "Grace"));
   });
 
+  test("standalone record: leaves out the whole form when values only change in place", async () => {
+    const { save } = recorder();
+    await adapter.openDetails({
+      details: { ...details, editAll: false },
+      form,
+      record: shown,
+      save,
+    });
+    const edit = find('[data-edit-field="name"]');
+    await act(() =>
+      edit.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "e",
+          ctrlKey: true,
+          bubbles: true,
+          cancelable: true,
+        })
+      )
+    );
+    assert.equal(document.querySelector("[data-record-form]"), null);
+    assert.equal(document.querySelector("[data-record-edit]"), null);
+    await click(edit);
+    assert.ok(find('[data-field-editor="name"]'));
+  });
+
   const columns = {
     ...details,
     keyFields: ["code"],
@@ -429,6 +511,19 @@ export function recordSurfacesSuite(
     assert.equal(document.querySelector(".yayaw-record-header"), null);
     assert.ok(shows(find('[role="tabpanel"] .yayaw-detail-strip'), "A1"));
     assert.ok(find(".yayaw-detail-bar [data-record-edit]"));
+  });
+
+  test("record in a page: leaves the history to the page, without tabs", async () => {
+    const { save } = recorder();
+    await adapter.openDetails({
+      details: { ...inPage, activityTab: false },
+      form,
+      record: shown,
+      save,
+    });
+    assert.equal(document.querySelector('[role="tab"]'), null);
+    assert.equal(document.querySelector('[role="tabpanel"]'), null);
+    assert.ok(shows(find(".yayaw-detail-body"), "Ada"));
   });
 
   test("record in a page: a drawer still shows its own title", async () => {
