@@ -6,7 +6,7 @@ import {
   DialogRoot,
   DialogTitle,
 } from "reka-ui";
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, type CSSProperties } from "vue";
+import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, type CSSProperties } from "vue";
 import { RECORD_MOBILE_QUERY, recordSurfaceWidth, resolveRecordPresentation, type RecordPresentationConfig } from "../../record-presentation";
 import { isTopLayer, provideLayerSurface } from "../../composables/use-layer";
 import RecordSurfaceHeader from "./RecordSurfaceHeader.vue";
@@ -30,6 +30,9 @@ const emit = defineEmits<{ close: []; openAutoFocus: [event: Event] }>();
 // A stable teleport target preserves field state when moving between inline and overlay hosts.
 const contentContainer = typeof document === "undefined" ? undefined : document.createElement("div");
 if (contentContainer) contentContainer.className = "yayaw-record-content";
+// The server has no container: over its HTML, the content waits for the mount rather than mismatch.
+const contentReady = ref(!getCurrentInstance()?.vnode.el);
+onMounted(() => { contentReady.value = true; });
 const mountContent = (element: unknown) => {
   // Appending it again on each render would detach the form and reset its scroll to the top.
   if (element instanceof HTMLElement && contentContainer && contentContainer.parentElement !== element) element.append(contentContainer);
@@ -105,7 +108,7 @@ const restoreFocus = (event: Event): void => {
     <slot />
   </template>
   <DialogRoot v-else :open="open && presentation !== 'inline'" @update:open="value => { if (!value && !busy && presentation !== 'inline') emit('close'); }">
-    <Teleport v-if="open && contentContainer" :to="contentContainer">
+    <Teleport v-if="open && contentReady && contentContainer" :to="contentContainer">
       <RecordSurfaceHeader v-if="!headerless" :title="title" :description="description" :busy="busy" :close-label="closeLabel ?? 'Close'" @close="emit('close')" />
       <slot />
     </Teleport>

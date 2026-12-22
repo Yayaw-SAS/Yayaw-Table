@@ -12,3 +12,4 @@ Records edit in place outside a table, and Vue catches up with React.
 - Vue table forms lay their fields out on the 6-column grid again, and opening an edit form no longer runs `afterChange`.
 - React: the error summary focuses a field placed by `blocks`.
 - A value edited in place saves with it what its own control set beside it (`form.setFieldValue`) and what its `afterChange` prefills, in tables too; the undo restores them all.
+- Vue: an inline record surface no longer mismatches the server's HTML when a server-rendered page hydrates.
