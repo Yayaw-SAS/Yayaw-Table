@@ -621,14 +621,18 @@
 }
 
 /* A foldable section reads on one line: its title, then what it holds. */
-.yayaw-fx-section > header:has(> .yayaw-fx-section-title > .yayaw-fx-section-toggle) {
+.yayaw-fx-section
+> header:has(> .yayaw-fx-section-title > .yayaw-fx-section-toggle) {
   position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0 0.5rem;
 }
-.yayaw-fx-section > header > .yayaw-fx-section-title > .yayaw-fx-section-toggle {
+.yayaw-fx-section
+  > header
+  > .yayaw-fx-section-title
+  > .yayaw-fx-section-toggle {
   width: auto;
 }
 /* The whole line folds and unfolds. */

@@ -723,7 +723,10 @@ export function detailColumns(
   const columnOf = (item: DetailLayoutSection): DetailSectionColumn =>
     item.section.column === "aside" ? "aside" : "main";
   return (["main", "aside"] as const)
-    .map((id) => ({ id, items: layout.filter((item) => columnOf(item) === id) }))
+    .map((id) => ({
+      id,
+      items: layout.filter((item) => columnOf(item) === id),
+    }))
     .filter((column) => column.items.length > 0);
 }
 
