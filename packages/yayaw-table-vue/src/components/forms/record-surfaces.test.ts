@@ -5,7 +5,8 @@ import { recordSurfacesSuite } from "../../../../../tests/record-surfaces-suite"
 import { defineTableConfig } from "../../config";
 import { type TableContextValue, tableContextKey } from "../../context";
 import type { RecordDetailsConfig } from "../../record-details";
-import type { FormConfig, TableRecord } from "../../types";
+import type { RecordDetailsForm } from "../../composables/record-field-form";
+import type { FormFieldContext, TableRecord } from "../../types";
 import RecordDetails from "../details/RecordDetails.vue";
 import CatalogueForm from "./CatalogueForm.vue";
 import RecordForm from "./RecordForm.vue";
@@ -29,7 +30,7 @@ recordSurfacesSuite(test, {
     await settle();
   },
   openForm: async (surface, { config, record, save }) => {
-    const form = config as unknown as FormConfig;
+    const form = config as unknown as RecordDetailsForm;
     if (surface === "standalone") {
       mounted.push(
         mount(RecordForm, {
@@ -55,7 +56,8 @@ recordSurfacesSuite(test, {
       }),
       tableType: "people",
       form: ref({ open: true, mode: "edit", row: record, formType: "people" }),
-      getFormConfig: () => form,
+      getFormConfig: (_type: string, context: FormFieldContext) =>
+        typeof form === "function" ? form(context) : form,
       actions: computed(() => ({
         update: async (_id: string, patch: TableRecord) => await save(patch),
       })),
@@ -82,7 +84,7 @@ recordSurfacesSuite(test, {
           {
             canEdit: true,
             config: details as unknown as RecordDetailsConfig,
-            form: form as unknown as FormConfig,
+            form: form as unknown as RecordDetailsForm,
             locale: "en",
             row: row.value,
             savePatch: (patch: TableRecord) => save(patch),

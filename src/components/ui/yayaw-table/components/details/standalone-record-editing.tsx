@@ -142,13 +142,15 @@ function StandaloneEditors({
   };
   const editor = editingAll ? (
     <RecordForm
-      config={followDetailSections(
-        fieldForm.config as FormConfig,
-        config,
-        columns,
-        row,
-        labels.details
-      )}
+      config={(context) =>
+        followDetailSections(
+          typeof form === "function" ? form(context) : form,
+          config,
+          columns,
+          row,
+          labels.details
+        )
+      }
       embedded
       initialValues={row as FieldValues}
       locale={locale}

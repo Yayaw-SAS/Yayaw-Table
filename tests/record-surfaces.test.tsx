@@ -11,7 +11,7 @@ import {
   type RecordDetailsProps,
 } from "../src/components/ui/yayaw-table/components/details/record-details";
 import { RecordForm } from "../src/components/ui/yayaw-table/components/forms/record-form";
-import type { FormConfig } from "../src/components/ui/yayaw-table/components/forms/types";
+import type { RecordDetailsForm } from "../src/components/ui/yayaw-table/components/details/standalone-record-editing";
 import { defineTableConfig } from "../src/components/ui/yayaw-table/config/helpers";
 import type { RecordDetailsConfig } from "../src/components/ui/yayaw-table/utils/record-details";
 import { recordSurfacesSuite } from "./record-surfaces-suite";
@@ -85,7 +85,7 @@ function EditableDetails({
 recordSurfacesSuite(test, {
   act: run,
   openForm: async (surface, { config, record, save }) => {
-    const form = config as unknown as FormConfig;
+    const form = config as unknown as RecordDetailsForm;
     if (surface === "standalone") {
       await render(
         <RecordForm
@@ -108,7 +108,8 @@ recordSurfacesSuite(test, {
           <DataTable
             details={{}}
             enableToolbar={false}
-            getFormConfig={() => form as never}
+            getFormConfig={((_type: string, context: never) =>
+              typeof form === "function" ? form(context) : form) as never}
             getTableActions={() => ({
               list: async () => ({
                 data: [record],
@@ -136,7 +137,7 @@ recordSurfacesSuite(test, {
     await render(
       <EditableDetails
         config={details as unknown as RecordDetailsConfig}
-        form={form as unknown as FormConfig}
+        form={form as unknown as RecordDetailsForm}
         locale="en"
         onSavePatch={(patch) => save(patch)}
         record={record}

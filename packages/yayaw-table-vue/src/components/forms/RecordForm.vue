@@ -51,7 +51,8 @@ export type RecordFormResult =
  * footer, discard guard, steps and saving modes as the table's form.
  */
 const props = defineProps<{
-  config: FormConfig;
+  /** The form, or a function building it from the values being edited, as in a table. */
+  config: FormConfig | ((context: FormFieldContext) => FormConfig);
   mode?: "create" | "edit";
   /** The record being edited, or the values a new record starts from. */
   initialValues?: TableRecord;
@@ -104,20 +105,12 @@ const errors = ref<Record<string, string>>({});
 const touched = ref<Record<string, boolean>>({});
 const root = ref<HTMLElement>();
 const summary = ref<{ focus: () => void }>();
-const fullConfig = computed(() => translateFormConfig(props.config));
-const shownConfig = computed<FormConfig>(() =>
-  showAll.value || !props.quickFields?.length
-    ? fullConfig.value
-    : {
-        ...fullConfig.value,
-        fields: fullConfig.value.fields.filter((field) => props.quickFields?.includes(field.name)),
-      }
-);
-const values = ref<TableRecord>({});
+const formId = computed(() => (typeof props.config === "function" ? "record" : props.config.id));
+const values = ref<TableRecord>(cloneFormValue(props.initialValues ?? {}));
 const baseContext = (): FormFieldContext => ({
-  formType: props.config.id,
-  tableId: props.config.id,
-  tableType: props.config.id,
+  formType: formId.value,
+  tableId: formId.value,
+  tableType: formId.value,
   mode: mode.value,
   row: mode.value === "edit" ? props.initialValues : undefined,
   initialData: props.initialValues,
@@ -130,6 +123,17 @@ const baseContext = (): FormFieldContext => ({
     validateTouched(name).catch(() => undefined);
   },
 });
+const fullConfig = computed(() =>
+  translateFormConfig(typeof props.config === "function" ? props.config(baseContext()) : props.config)
+);
+const shownConfig = computed<FormConfig>(() =>
+  showAll.value || !props.quickFields?.length
+    ? fullConfig.value
+    : {
+        ...fullConfig.value,
+        fields: fullConfig.value.fields.filter((field) => props.quickFields?.includes(field.name)),
+      }
+);
 values.value = initialFormValues(fullConfig.value, props.initialValues, baseContext());
 const initial = ref<TableRecord>(cloneFormValue(values.value));
 const formContext = computed<FormFieldContext>(() =>
@@ -188,7 +192,7 @@ const close = (): void => {
   emit("cancel");
 };
 const session = useFormSession({
-  options: () => props.config,
+  options: () => fullConfig.value,
   mode: () => mode.value,
   values,
   initial,
@@ -335,7 +339,7 @@ const disabled = computed(() => busy.value || session.uncertain.value !== undefi
     v-if="open"
     :open="true"
     :title="heading"
-    :description="description ?? config.description"
+    :description="description ?? fullConfig.description"
     :presentation="presentation"
     :embedded="embedded"
     :width="width"
@@ -347,7 +351,7 @@ const disabled = computed(() => busy.value || session.uncertain.value !== undefi
       ref="root"
       class="yayaw-form yayaw-record-content"
       novalidate
-      :data-record-form="config.id"
+      :data-record-form="fullConfig.id"
       @submit.prevent="save"
       @keydown="shortcut"
     >
@@ -400,8 +404,8 @@ const disabled = computed(() => busy.value || session.uncertain.value !== undefi
         :session="session"
         :mode="mode"
         :disabled="disabled"
-        :submit-label="config.submitLabel"
-        :cancel-label="config.cancelLabel"
+        :submit-label="fullConfig.submitLabel"
+        :cancel-label="fullConfig.cancelLabel"
         :allow-create-another="session.experience.value.createAnother"
         @submit="save"
       />

@@ -15,6 +15,9 @@ type Save = (patch: Values) => Promise<{
   fieldErrors?: Record<string, string>;
 }>;
 
+export type SurfaceForm =
+  | (Values & { id: string })
+  | ((context: { values?: Values }) => Values & { id: string });
 export type FormSurface = "table" | "standalone";
 
 export interface RecordSurfacesAdapter {
@@ -23,11 +26,16 @@ export interface RecordSurfacesAdapter {
   /** Opens the edit form of a record. */
   openForm: (
     surface: FormSurface,
-    input: { config: Values & { id: string }; record: Values; save: Save }
+    input: {
+      /** The form, or a function building it from the values being edited. */
+      config: SurfaceForm;
+      record: Values;
+      save: Save;
+    }
   ) => Promise<void>;
   /** Shows a record outside a table, editable through its own form; `owner` is drawn by the host as a link. */
   openDetails: (input: {
-    form: Values & { id: string };
+    form: SurfaceForm;
     details: Values;
     record: Values;
     save: Save;
@@ -218,6 +226,24 @@ export function recordSurfacesSuite(
       assert.equal(input("note").value, "Typed");
       assert.ok(shows(cell("city"), "Code"));
       assert.ok(!shows(cell("note"), "Code"));
+    });
+
+    test(`${surface} form: builds itself again from the values being edited`, async () => {
+      await adapter.openForm(surface, {
+        config: ({ values }) => ({
+          id: "people",
+          fields: [
+            text("name", "Name"),
+            text("city", values?.name === "Grace" ? "Harbour" : "City"),
+          ],
+        }),
+        record,
+        save: recorder().save,
+      });
+      assert.ok(shows(cell("city"), "City"));
+      await type(input("name"), "Grace");
+      assert.ok(shows(cell("city"), "Harbour"));
+      assert.equal(input("name").value, "Grace");
     });
 
     test(`${surface} form: shows one section at a time with tabs`, async () => {

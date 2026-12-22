@@ -3,7 +3,7 @@ import { type Component, computed, inject, nextTick, provide, onBeforeUnmount, o
 import { Clock3, Ellipsis, History, Pencil, Trash2 } from "lucide-vue-next";
 import { DropdownMenuContent, DropdownMenuItem, DropdownMenuPortal, DropdownMenuRoot, DropdownMenuTrigger, TabsContent, TabsList, TabsRoot, TabsTrigger } from "reka-ui";
 import { deleteConfirmationMatches, deleteConfirmationValue, detailActivity, detailDate, detailDisplay, detailEmptyAction, detailFieldName, detailKeyFields, detailLabels, detailSuggestion, detailLayout, detailSections, detailTitle, detailValue, type DetailField, type DetailRecord, type RecordDetailsConfig } from "../../record-details";
-import type { ColumnDefinition, FormConfig, TableRecord } from "../../types";
+import type { ColumnDefinition, FormConfig, FormFieldContext, TableRecord } from "../../types";
 import { formEditsField, standaloneEditSource, type RecordDetailsForm, type RecordSavePatch } from "../../composables/record-field-form";
 import { cloneFormValue } from "../../form-runtime";
 import { formUxLocaleKey } from "../../composables/use-form-ux";
@@ -104,10 +104,9 @@ const editAll = (): void => {
   else emit("edit", props.row);
 };
 // The whole form follows the details' sections when it declares none, as the table's does.
-const allForm = computed<FormConfig | undefined>(() => {
-  if (!(source.value && editingAll.value)) return undefined;
-  const form = source.value.form(source.value.formContext(props.row as TableRecord));
-  if (form.sections?.length || form.fields.some(field => field.section)) return form;
+const allForm = (context: FormFieldContext): FormConfig => {
+  const form = source.value!.form({ ...context, formType: context.formType ?? "record" });
+  if (form.sections?.length || form.blocks || form.fields.some(field => field.section)) return form;
   const names = new Set(form.fields.map(field => field.name));
   const sectionsOfForm = layout.value.flatMap(item => {
     if (item.kind !== "fields") return [];
@@ -115,7 +114,7 @@ const allForm = computed<FormConfig | undefined>(() => {
     return own.length ? [{ id: item.section.id, title: item.section.title, fields: own }] : [];
   });
   return sectionsOfForm.length ? { ...form, sections: names.size ? [...sectionsOfForm, { id: "__rest", fields: [...names] }] : sectionsOfForm } : form;
-});
+};
 const submitAll = async (values: TableRecord) => {
   const record = props.row as TableRecord;
   const sent = cloneFormValue(values);
@@ -208,7 +207,7 @@ const confirmDelete = async (): Promise<void> => {
   <FormDialog :open="true" :title="title" :presentation="config.presentation" :width="config.width" headerless
     :busy="confirming || deleting || undoPending || editorBusy || formBusy" :close-label="labels.close" @close="emit('close')">
     <slot v-if="editing" name="editor" />
-    <RecordForm v-else-if="allForm" embedded mode="edit" :config="allForm" :title="title" :initial-values="(row as TableRecord)" :submit="submitAll" :save-patch="saveFormPatch" :locale="locale" :translations="translations" @busy="formBusy = $event" @saved="editingAll = false" @cancel="editingAll = false" />
+    <RecordForm v-else-if="source && editingAll" embedded mode="edit" :config="allForm" :title="title" :initial-values="(row as TableRecord)" :submit="submitAll" :save-patch="saveFormPatch" :locale="locale" :translations="translations" @busy="formBusy = $event" @saved="editingAll = false" @cancel="editingAll = false" />
     <article v-else ref="article" class="yayaw-detail yayaw-record-content" :aria-label="title" :aria-busy="deleting || undoPending">
       <RecordSurfaceHeader :title="title" :description="config.description?.(row)" :close-label="labels.close" :busy="confirming || deleting || undoPending" @close="emit('close')">
         <template #trailing>

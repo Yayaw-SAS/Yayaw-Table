@@ -10,6 +10,7 @@ import { QueryClient, QueryClientContext } from "@tanstack/react-query";
  * a search (`field.create` with `mode: "form"`), stacked above its form.
  */
 
+import { useStore } from "@tanstack/react-form";
 import { ArrowLeft } from "lucide-react";
 import {
   type ReactNode,
@@ -69,7 +70,8 @@ export type RecordFormResult =
   | undefined;
 
 export interface RecordFormProps {
-  config: FormConfig;
+  /** The form, or a function building it from the values being edited, as in a table. */
+  config: FormConfig | ((context: FormConfigContext) => FormConfig);
   mode?: "create" | "edit";
   /** The record being edited, or the values a new record starts from. */
   initialValues?: FieldValues;
@@ -101,6 +103,9 @@ export interface RecordFormProps {
   queryClient?: QueryClient;
 }
 
+const recordFormId = (config: RecordFormProps["config"]) =>
+  typeof config === "function" ? "record" : config.id;
+
 /** The record form outside a table. */
 export function RecordForm(props: RecordFormProps) {
   const provided = useOptionalTranslations();
@@ -116,7 +121,7 @@ export function RecordForm(props: RecordFormProps) {
     <TableProvider
       locale={props.locale ?? "en"}
       queryClient={props.queryClient ?? ownClient}
-      tableId={`record-form-${props.config.id}`}
+      tableId={`record-form-${recordFormId(props.config)}`}
       translations={props.translations ?? defaultTranslations}
     >
       <RecordFormSurface {...props} />
@@ -152,7 +157,7 @@ function RecordFormSurface(props: RecordFormProps) {
 }
 
 function RecordFormBody({
-  config,
+  config: declared,
   mode = "create",
   initialValues,
   onSubmit,
@@ -171,11 +176,13 @@ function RecordFormBody({
   const contentRef = useRef<HTMLDivElement>(null);
   const [showAll, setShowAll] = useState(!quickFields?.length);
   const [busy, setBusy] = useState(false);
+  const formId = recordFormId(declared);
+  const [current, setCurrent] = useState<FieldValues>(initialValues ?? {});
   const context = useMemo<FormConfigContext>(
     () => ({
-      formType: config.id,
-      tableId: config.id,
-      tableType: config.id,
+      formType: formId,
+      tableId: formId,
+      tableType: formId,
       mode,
       row: mode === "edit" ? initialValues : undefined,
       initialData: initialValues,
@@ -183,7 +190,14 @@ function RecordFormBody({
       translations: provided?.translations,
       ...extraContext,
     }),
-    [config.id, mode, initialValues, extraContext, provided]
+    [formId, mode, initialValues, extraContext, provided]
+  );
+  const config = useMemo<FormConfig>(
+    () =>
+      typeof declared === "function"
+        ? declared({ ...context, values: current })
+        : declared,
+    [declared, context, current]
   );
   const shownConfig = useMemo<FormConfig>(
     () =>
@@ -251,6 +265,8 @@ function RecordFormBody({
       },
     },
   });
+  const edited = useStore(builder.form.store, (state) => state.values);
+  useEffect(() => setCurrent(edited), [edited]);
   const session = useFormSession({
     form: builder.form,
     fields: builder.fields,
