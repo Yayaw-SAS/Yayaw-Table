@@ -1,4 +1,5 @@
 import { expect, it } from "bun:test";
+import { readFile } from "node:fs/promises";
 import { reactProps, vueProps } from "./public-props";
 
 /**
@@ -132,7 +133,7 @@ it.each([
 /** The form components that draw fields: only the shared body may, so an option never works in one form alone. */
 it("draws the sections of every Vue form in one component", async () => {
   for (const form of ["CatalogueForm", "RecordForm"]) {
-    const source = await Bun.file(`${VUE}/forms/${form}.vue`).text();
+    const source = await readFile(`${VUE}/forms/${form}.vue`, "utf8");
     expect(source).toContain("<FormSections");
     expect(source).not.toContain("<FormFieldFrame");
   }

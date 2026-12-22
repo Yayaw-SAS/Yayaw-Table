@@ -10,8 +10,8 @@ import {
   RecordDetails,
   type RecordDetailsProps,
 } from "../src/components/ui/yayaw-table/components/details/record-details";
-import { RecordForm } from "../src/components/ui/yayaw-table/components/forms/record-form";
 import type { RecordDetailsForm } from "../src/components/ui/yayaw-table/components/details/standalone-record-editing";
+import { RecordForm } from "../src/components/ui/yayaw-table/components/forms/record-form";
 import { defineTableConfig } from "../src/components/ui/yayaw-table/config/helpers";
 import type { RecordDetailsConfig } from "../src/components/ui/yayaw-table/utils/record-details";
 import { recordSurfacesSuite } from "./record-surfaces-suite";
@@ -108,8 +108,10 @@ recordSurfacesSuite(test, {
           <DataTable
             details={{}}
             enableToolbar={false}
-            getFormConfig={((_type: string, context: never) =>
-              typeof form === "function" ? form(context) : form) as never}
+            getFormConfig={
+              ((_type: string, context: never) =>
+                typeof form === "function" ? form(context) : form) as never
+            }
             getTableActions={() => ({
               list: async () => ({
                 data: [record],
