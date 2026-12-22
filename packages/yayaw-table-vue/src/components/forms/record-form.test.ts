@@ -86,7 +86,7 @@ it("creates a record outside a table, with sections, a segmented choice and an e
   const submit = vi.fn(async (_values: TableRecord) => ({ success: true }));
   render({ submit });
   await settle();
-  const titles = [...document.querySelectorAll(".yayaw-fx-section h4")].map(
+  const titles = [...document.querySelectorAll(".yayaw-fx-section h3")].map(
     (title) => title.textContent?.trim()
   );
   expect(titles).toEqual(["Identity", "Contact"]);

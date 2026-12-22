@@ -54,7 +54,8 @@ export function RecordFieldEditor({
   tableType: string;
   labels: DetailLabels;
   done: DetailFieldEditorDone;
-  onSaved: () => unknown;
+  /** Runs after a saved patch, and after its undo. */
+  onSaved: (patch: FieldValues) => unknown;
 }) {
   const name = detailFieldName(field);
   const builder = useFormCatalogue<FieldValues>({
@@ -111,7 +112,7 @@ export function RecordFieldEditor({
           onClick: async () => {
             const undone = await builder.savePatch({ [name]: before });
             if (failed(undone) === undefined) {
-              await onSaved();
+              await onSaved({ [name]: before });
             } else {
               toast.error(labels.undoError);
             }
@@ -120,7 +121,7 @@ export function RecordFieldEditor({
         duration: 6000,
       });
       done(true);
-      await onSaved();
+      await onSaved({ [name]: value });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : labels.fieldSaveError);
     } finally {

@@ -897,6 +897,13 @@ const pinnedStyle = (column: Column<TableRecord>): CSSProperties => {
     background: "var(--yayaw-background)",
   };
 };
+/** The record shown elsewhere on the page (`activeRowId`): by row id, or by the record's own id. */
+const isActiveRow = (row: { id: string; original: TableRecord }): boolean => {
+  const active = context.activeRowId;
+  if (!active) return false;
+  const id = row.original?.id;
+  return row.id === active || ((typeof id === "number" || typeof id === "string") && String(id) === active);
+};
 </script>
 
 <template>
@@ -1004,7 +1011,7 @@ const pinnedStyle = (column: Column<TableRecord>): CSSProperties => {
                 </button>
               </td>
             </tr>
-            <tr v-else :class="{ selected: row.getIsSelected() }" :data-row-id="row.id" @click="rowClick(row.original, $event)">
+            <tr v-else :class="{ selected: row.getIsSelected() }" :data-active="isActiveRow(row) ? 'true' : undefined" :data-row-id="row.id" @click="rowClick(row.original, $event)">
               <td v-for="cell in row.getVisibleCells()" :key="cell.id" :style="pinnedStyle(cell.column)" :data-column-id="cell.column.id" :data-align="columnAlign(cell.column.id)" :data-inline-read-only="readOnlyCell(cell.column.id) ? '' : undefined" @dblclick="explainReadOnlyCell(cell.column.id)">
                 <span v-if="context.planning && cell.column.id === row.getVisibleCells().find(item => !['select', 'actions'].includes(item.column.id))?.column.id" :style="{display: 'inline-flex', alignItems: 'center', gap: '4px', paddingInlineStart: `${row.depth * 16}px`}">
                   <button v-if="row.subRows.length" type="button" :aria-expanded="row.getIsExpanded()" :aria-label="`${row.getIsExpanded() ? 'Collapse' : 'Expand'} ${row.id}`" @click.stop="row.toggleExpanded()">{{ row.getIsExpanded() ? '▾' : '▸' }}</button>

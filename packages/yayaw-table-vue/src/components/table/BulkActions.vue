@@ -37,6 +37,7 @@ import type {
   BulkAction,
   BulkActionContext,
   BulkActionHandlerResult,
+  BulkActionResult,
   TableRecord,
 } from "../../types";
 
@@ -301,6 +302,15 @@ const runCustom = (id: string): void => {
   }
   executeCustom(id).catch(reportError);
 };
+/** `closeOnError`: a failed delete clears the selection and closes the bar, unless its result says otherwise. */
+const closeAfterError = (
+  selectedIds: string[],
+  result?: Pick<BulkActionResult, "clearSelection" | "closeMenu">
+): void => {
+  if (!context.closeOnError) return;
+  if (result?.closeMenu !== false) dismissedSelectionKey.value = JSON.stringify([...selectedIds].sort());
+  if ((result?.clearSelection ?? result?.closeMenu) !== false) clearSelectedIds(selectedIds);
+};
 const executeBulkDelete = async (
   selectedIds: string[],
   selectedRows: TableRecord[]
@@ -313,14 +323,17 @@ const executeBulkDelete = async (
   try {
     if (context.onBulkDelete) {
       const result = await context.onBulkDelete(selectedRows);
-      shouldRefresh = result !== undefined;
-      applyResult(result, feedback.value.deleteError, selectedIds, {
-        clearSelection: Boolean(result),
-        closeMenu: Boolean(result),
-      });
+      const counted = countedBulkFeedback(feedback.value.deletedOne, feedback.value.deletedMany, selectedIds.length);
+      const done = Boolean(result) || context.showDefaultToastsForCustomHandlers === true;
+      shouldRefresh = result !== undefined || done;
+      const succeeded = applyResult(result, feedback.value.deleteError, selectedIds, {
+        clearSelection: done,
+        closeMenu: done,
+      }, context.showDefaultToastsForCustomHandlers ? counted : undefined);
+      if (!succeeded) closeAfterError(selectedIds, result || undefined);
     } else if (context.actions.value?.bulkDelete) {
       const result = await context.actions.value.bulkDelete(selectedIds);
-      applyResult(
+      const succeeded = applyResult(
         result,
         feedback.value.deleteError,
         selectedIds,
@@ -331,6 +344,7 @@ const executeBulkDelete = async (
           selectedIds.length
         )
       );
+      if (!succeeded) closeAfterError(selectedIds);
     } else if (context.actions.value?.delete) {
       const deleteRow = context.actions.value.delete;
       // Wait for every request before refreshing; a rejected request must not hide later successes.
@@ -364,6 +378,7 @@ const executeBulkDelete = async (
     }
   } catch (cause) {
     reportError(cause);
+    closeAfterError(selectedIds);
   } finally {
     // Bulk endpoints can also partially mutate data before reporting an error.
     try {

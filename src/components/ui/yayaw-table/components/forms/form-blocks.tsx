@@ -140,7 +140,8 @@ function FormBlockContent({
   const { t } = useTranslations();
   switch (block.type) {
     case "field":
-      return renderField(block.name);
+      // The error summary finds a field by its name, with or without sections.
+      return <div data-field-name={block.name}>{renderField(block.name)}</div>;
     case "section":
       return (
         <section className="space-y-4 rounded-md border p-4">

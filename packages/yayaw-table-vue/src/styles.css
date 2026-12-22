@@ -997,6 +997,16 @@
   background: color-mix(in srgb, var(--yayaw-muted) 70%, transparent);
 }
 /* Selected rows take the theme's selected surface (accent), softened. */
+.yayaw-data-grid tbody tr[data-active="true"] td {
+  background: color-mix(
+    in srgb,
+    var(--yayaw-primary) 5%,
+    var(--yayaw-background)
+  );
+}
+.yayaw-data-grid tbody tr[data-active="true"] td:first-child {
+  box-shadow: inset 2px 0 0 var(--yayaw-primary);
+}
 .yayaw-data-grid tbody tr.selected td {
   background: color-mix(
     in srgb,

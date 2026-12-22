@@ -1,0 +1,13 @@
+---
+"yayaw-table-workspace": minor
+---
+
+Records edit in place outside a table, and Vue catches up with React.
+
+- `RecordDetails` takes the record's `form` and a save callback (React `onSavePatch`, Vue `savePatch`): values edit in place and "Edit all" opens the whole form in the same surface, without a `DataTable`. `onSaved` (Vue `@saved`) gives the host the saved values, and those of an undo.
+- `RecordForm` can be `embedded` in a surface that is already there.
+- Vue `RecordForm` folds and describes sections, prefills after a choice (`afterChange`), shows rule hints, density and blocks, and validates the fields the person left, as the table's form does. Both forms now draw the same component.
+- Vue keeps the host's `#detail-<id>` and `#detail-field` rendering on values that edit in place.
+- Vue `DataTable` accepts `activeRowId`, `closeOnError` and `showDefaultToastsForCustomHandlers`, and the `#table-title` and `#table-description` slots.
+- Vue table forms lay their fields out on the 6-column grid again, and opening an edit form no longer runs `afterChange`.
+- React: the error summary focuses a field placed by `blocks`.

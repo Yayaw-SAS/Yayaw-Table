@@ -116,6 +116,12 @@ export interface TableContextValue<TData extends TableRecord = TableRecord> {
   /** The user's favorite view, known by the host. */
   initialFavoriteViewId?: string | null;
   locale: string;
+  /** The record shown elsewhere on the page: its row is marked (row id, or the record's `id`). */
+  activeRowId?: string;
+  /** After a failed bulk delete, clear the selection and close the bar anyway. */
+  closeOnError?: boolean;
+  /** `onBulkDelete` answering nothing counts as done: the usual message, a refresh and a cleared selection. */
+  showDefaultToastsForCustomHandlers?: boolean;
   onBulkDelete?: (rows: TData[]) => MaybePromise<BulkActionHandlerResult>;
   onBulkEdit?: (
     rows: TData[],

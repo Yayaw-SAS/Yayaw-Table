@@ -96,6 +96,8 @@ export interface RecordFormProps {
   context?: Partial<FormConfigContext>;
   /** Show these fields first, with "All fields" for the rest. */
   quickFields?: string[];
+  /** Drawn inside a surface that is already there (record details). */
+  embedded?: boolean;
   /** Content under the header (a back link). */
   header?: ReactNode;
   /** The app's query client, when the form is drawn outside a table. */
@@ -140,6 +142,7 @@ function RecordFormSurface(props: RecordFormProps) {
     props.title ?? ux(props.mode === "edit" ? "formUx.save" : "formUx.create");
   return (
     <RecordSurface
+      embedded={props.embedded}
       onClose={close}
       presentation={presentation}
       title={title}
@@ -164,6 +167,7 @@ function RecordFormBody({
   context: extraContext,
   quickFields,
   header,
+  embedded,
   onClose,
 }: RecordFormProps & { onClose: () => void; title: string }) {
   const ux = useFormUx();
@@ -311,6 +315,16 @@ function RecordFormBody({
     return () => element.removeEventListener("keydown", onKeyDown);
   }, [submit]);
   const disabled = busy || session.uncertain !== undefined;
+  // Inside a surface that was already open, the form takes the focus itself.
+  useEffect(() => {
+    if (embedded) {
+      contentRef.current
+        ?.querySelector<HTMLElement>(
+          '.yayaw-record-body input:not([type="hidden"]), .yayaw-record-body textarea, .yayaw-record-body [role="combobox"]'
+        )
+        ?.focus();
+    }
+  }, [embedded]);
   return (
     <div
       className="yayaw-record-content"
