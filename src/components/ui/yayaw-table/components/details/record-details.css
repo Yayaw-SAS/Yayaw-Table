@@ -840,8 +840,8 @@
 }
 /* `header: "page"`: the page around the record has the title and the outer spacing. */
 .yayaw-record-surface[data-presentation="inline"]:has(
-  .yayaw-detail[data-in-page]
-) {
+    .yayaw-detail[data-in-page]
+  ) {
   border: 0;
   border-radius: 0;
 }
