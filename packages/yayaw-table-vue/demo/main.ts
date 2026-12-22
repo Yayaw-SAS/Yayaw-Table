@@ -10,6 +10,7 @@ import LayersExample from "./LayersExample.vue";
 import ProductsExample from "./ProductsExample.vue";
 import RecordDetailsExample from "./RecordDetailsExample.vue";
 import RecordFormExample from "./RecordFormExample.vue";
+import RecordInPageExample from "./RecordInPageExample.vue";
 import RecordPageExample from "./RecordPageExample.vue";
 import ScreenExample from "./ScreenExample.vue";
 import ValueFormatsDashboardExample from "./ValueFormatsDashboardExample.vue";
@@ -36,6 +37,7 @@ const examples = {
   "record-details": RecordDetailsExample,
   "record-form": RecordFormExample,
   "record-page": RecordPageExample,
+  "record-page-header": RecordInPageExample,
   screen: ScreenExample,
   views: ViewsExample,
 };

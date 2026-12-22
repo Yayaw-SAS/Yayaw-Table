@@ -135,9 +135,10 @@ recordSurfacesSuite(test, {
       await settle(120);
     });
   },
-  openDetails: async ({ details, form, record, save }) => {
+  openDetails: async ({ actionsTarget, details, form, record, save }) => {
     await render(
       <EditableDetails
+        actionsTarget={actionsTarget}
         config={details as unknown as RecordDetailsConfig}
         form={form as unknown as RecordDetailsForm}
         locale="en"

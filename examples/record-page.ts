@@ -37,6 +37,16 @@ export const recordPageDetails: RecordDetailsConfig = {
   ],
 };
 
+/** The same record in a page that has its title and its ⋯ menu (`?example=record-page-header`), its sections in two columns. */
+export const recordInPageDetails: RecordDetailsConfig = {
+  ...recordPageDetails,
+  header: "page",
+  keyFields: ["company", "code"],
+  sections: recordPageDetails.sections?.map((section) =>
+    section.id === "place" ? { ...section, column: "aside" } : section
+  ),
+};
+
 const COUNTRIES: Record<string, string> = {
   London: "United Kingdom",
   Paris: "France",

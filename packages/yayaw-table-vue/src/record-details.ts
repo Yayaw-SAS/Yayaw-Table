@@ -73,12 +73,20 @@ export interface DetailField {
   hidden?: boolean | ((row: DetailRecord) => boolean);
 }
 
+/**
+ * Where a section sits: `"aside"` sections form a second, narrower column when
+ * the record is wide enough, and follow the others in one column otherwise.
+ */
+export type DetailSectionColumn = "main" | "aside";
+
 export interface DetailSection {
   /** Field sections are the default kind. */
   kind?: "fields";
   id: string;
   title: string;
   description?: string;
+  /** The section's column; default `"main"`. */
+  column?: DetailSectionColumn;
   fields: readonly DetailField[];
 }
 
@@ -98,6 +106,8 @@ export interface DetailRelatedSection {
   id: string;
   title: string;
   description?: string;
+  /** The section's column; default `"main"`. */
+  column?: DetailSectionColumn;
   /** The related source or table id, handed to `loadRelated`. */
   source: string;
   /** The related records' field holding the link (a value or a list of values). */
@@ -128,6 +138,8 @@ export interface DetailCustomSection {
   id: string;
   title: string;
   description?: string;
+  /** The section's column; default `"main"`. */
+  column?: DetailSectionColumn;
   /** Serializable settings handed to the host renderer. */
   data?: Record<string, unknown>;
   hidden?: boolean | ((row: DetailRecord) => boolean);
@@ -279,6 +291,12 @@ export interface RecordDetailsConfig<TNode = unknown> {
   /** Standalone presentation; the table-wide presentation takes precedence. */
   presentation?: RecordPresentationConfig;
   width?: string;
+  /**
+   * `"page"`: the page around an inline record already shows its title. The
+   * record then has no title nor close button, its key fields lead the details
+   * and its actions sit on the line of its tabs, or in `actionsTarget`.
+   */
+  header?: "record" | "page";
   headerActions?: readonly DetailHeaderAction<TNode>[];
   title?: (row: DetailRecord) => string;
   description?: (row: DetailRecord) => string;
@@ -664,6 +682,32 @@ function otherSections(
     }
   }
   return layout;
+}
+
+/** The sections by column, without the empty ones. */
+export function detailColumns(
+  layout: readonly DetailLayoutSection[]
+): { id: DetailSectionColumn; items: DetailLayoutSection[] }[] {
+  const columnOf = (item: DetailLayoutSection): DetailSectionColumn =>
+    item.section.column === "aside" ? "aside" : "main";
+  return (["main", "aside"] as const)
+    .map((id) => ({
+      id,
+      items: layout.filter((item) => columnOf(item) === id),
+    }))
+    .filter((column) => column.items.length > 0);
+}
+
+/** Whether the page shows the record's title: a drawer or a modal always shows its own. */
+export function detailInPage(
+  config: Pick<RecordDetailsConfig, "header" | "presentation">
+): boolean {
+  const { header, presentation } = config;
+  const modes =
+    typeof presentation === "object"
+      ? [presentation.desktop, presentation.mobile ?? presentation.desktop]
+      : [presentation];
+  return header === "page" && modes.every((mode) => mode === "inline");
 }
 
 /** This record's link value for a related section. */

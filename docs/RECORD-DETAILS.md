@@ -63,6 +63,20 @@ the standalone `renderField` prop; return `undefined` to use the standard
 renderer (see host-defined fields below). Pass `locale` and optional
 `details.labels` to localize the surface; English and French labels are included.
 
+### Two columns
+
+Give a section `column: "aside"` to put it in a second, narrower column. Fields,
+related and custom sections all accept it. The columns show side by side when the
+record itself is at least 896px wide, whatever the window; in a narrower page or
+drawer, the aside sections follow the others in one column.
+
+```ts
+sections: [
+  { id: "overview", title: "Overview", fields: overview },
+  { id: "media", title: "Media", column: "aside", fields: media },
+]
+```
+
 ## Actions and presentation
 
 ```tsx
@@ -139,6 +153,29 @@ whole form in the same surface. `onSaved` (`@saved` in Vue) receives the saved v
 then the former ones after an undo: give the record its new `row` there. A value the
 host renders keeps its rendering, and its links stay clickable. To open the record
 read only, leave out `onSavePatch` in React, or `can-edit` in Vue.
+
+### In a page that already has a title
+
+With an inline presentation, `header: "page"` leaves the title, the description and
+the close button to the page. The key fields sit side by side above the sections, and
+the ⋯ menu on the line of the tabs. Pass `actionsTarget` to draw the actions in an
+element of the page instead, such as its header (`null` until that element exists).
+⌘E / Ctrl+E then also works from that element or when nothing has the focus. A drawer
+or a modal always shows its own title.
+
+```tsx
+const [actions, setActions] = useState<HTMLElement | null>(null);
+
+<header><h1>{row.name}</h1><div ref={setActions} /></header>
+<RecordDetails actionsTarget={actions}
+  config={{ ...details, presentation: "inline", header: "page" }} {...props} />
+```
+
+```vue
+<header><h1>{{ row.name }}</h1><div ref="actions" /></header>
+<RecordDetails :actions-target="actions"
+  :config="{ ...details, presentation: 'inline', header: 'page' }" v-bind="props" />
+```
 
 React hosts with their own control can still pass `fieldEditor(field, done)` (call
 `done(saved)` when it ends) and `canEditField(field)`.

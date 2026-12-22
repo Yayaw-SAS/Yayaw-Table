@@ -13,6 +13,7 @@ import {
   type DetailField,
   type DetailRecord,
   detailFieldName,
+  detailInPage,
   detailLabels,
   detailLayout,
   detailTitle,
@@ -159,7 +160,11 @@ function StandaloneEditors({
       onSaved={() => setEditingAll(false)}
       onSavePatch={save}
       onSubmit={save}
-      title={detailTitle(config, row, labels.record)}
+      title={
+        detailInPage(config)
+          ? labels.editAll
+          : detailTitle(config, row, labels.record)
+      }
     />
   ) : undefined;
   return children({

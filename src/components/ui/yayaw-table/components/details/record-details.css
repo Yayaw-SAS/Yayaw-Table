@@ -781,3 +781,85 @@
   font: inherit;
   font-size: 12px;
 }
+
+/* Sections in two columns once the record is wide enough; the aside follows in one column otherwise. */
+.yayaw-detail-column + .yayaw-detail-column {
+  margin-top: 32px;
+}
+@container (min-width: 896px) {
+  .yayaw-detail-columns {
+    display: flex;
+    gap: 56px;
+    align-items: flex-start;
+  }
+  .yayaw-detail-column {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .yayaw-detail-column + .yayaw-detail-column {
+    flex: 0 0 380px;
+    margin-top: 0;
+  }
+  /* A column whose only sections the host does not render leaves its room. */
+  .yayaw-detail-column:empty {
+    display: none;
+  }
+  .yayaw-detail-column + .yayaw-detail-column .yayaw-detail-field {
+    grid-template-columns: 120px minmax(0, 1fr);
+  }
+}
+/* `header: "page"`: the page around the record has the title and the outer spacing. */
+.yayaw-record-surface[data-presentation="inline"]:has(
+  .yayaw-detail[data-in-page]
+) {
+  border: 0;
+  border-radius: 0;
+}
+.yayaw-detail-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--detail-border);
+}
+.yayaw-detail .yayaw-detail-bar > .yayaw-detail-tablist {
+  flex: 1;
+  margin-bottom: -1px;
+  padding-inline: 0;
+  border-bottom: 0;
+}
+.yayaw-detail[data-in-page] .yayaw-detail-body {
+  padding: 20px 0 0;
+}
+.yayaw-detail[data-in-page] .yayaw-detail-meta {
+  margin: 0 0 12px;
+}
+/* Key fields side by side above the sections. */
+.yayaw-detail-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: 0 0 24px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--detail-border);
+}
+.yayaw-detail-strip .yayaw-detail-field {
+  display: block;
+  flex: 1 1 120px;
+  min-width: 0;
+  padding: 8px 0;
+  border-bottom: 0;
+}
+.yayaw-detail-strip .yayaw-detail-field[data-editing] {
+  flex-basis: 320px;
+}
+.yayaw-detail-strip dt {
+  font-size: 12px;
+}
+.yayaw-detail-strip dd {
+  margin-top: 4px;
+  font-weight: 500;
+}
+.yayaw-detail-strip .yayaw-detail-field[data-editable]:not([data-editing]) dd {
+  margin: -2px -8px -6px;
+}

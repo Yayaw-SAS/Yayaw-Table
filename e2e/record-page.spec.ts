@@ -69,3 +69,31 @@ test("edits every value in the same surface, with a folded section and a prefill
   await expect(value(page, "City")).toContainText("Paris");
   await expect(value(page, "Country")).toContainText("France");
 });
+
+test("sits in a page that has its title and its actions, in two columns when there is room", async ({
+  page,
+}) => {
+  await page.goto("/?example=record-page-header");
+  await expect(page.getByRole("heading", { name: "Ada Lovelace" })).toHaveCount(
+    1
+  );
+  await expect(page.locator(".yayaw-record-header")).toHaveCount(0);
+  const main = page.locator('[data-column="main"]');
+  const aside = page.locator('[data-column="aside"]');
+  const top = async (column: typeof main) => (await column.boundingBox())?.y;
+  await page.setViewportSize({ width: 1280, height: 900 });
+  expect(await top(aside)).toBe(await top(main));
+  await page.setViewportSize({ width: 820, height: 900 });
+  expect((await top(aside)) ?? 0).toBeGreaterThan((await top(main)) ?? 0);
+
+  // From nowhere in the page, the shortcut opens every value; the page keeps the title.
+  await page.keyboard.press("ControlOrMeta+e");
+  await expect(page.locator("[data-record-form]")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Edit all" })).toBeVisible();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  const menu = page.locator("[data-page-actions] [data-record-edit]");
+  await expect(menu).toBeFocused();
+  await menu.click();
+  await page.locator("[data-record-edit-all]").click();
+  await expect(page.locator("[data-record-form]")).toBeVisible();
+});

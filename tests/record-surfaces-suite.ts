@@ -39,6 +39,8 @@ export interface RecordSurfacesAdapter {
     details: Values;
     record: Values;
     save: Save;
+    /** The page's element for the record's actions. */
+    actionsTarget?: HTMLElement | null;
   }) => Promise<void>;
 }
 
@@ -393,5 +395,92 @@ export function recordSurfacesSuite(
     assert.equal(calls[0]?.name, "Grace");
     assert.equal(document.querySelector("[data-record-form]"), null);
     assert.ok(shows(find(".yayaw-detail"), "Grace"));
+  });
+
+  const columns = {
+    ...details,
+    keyFields: ["code"],
+    sections: [
+      { ...details.sections[0], column: "aside" },
+      { id: "more", title: "More", fields: [{ id: "city", label: "City" }] },
+    ],
+  };
+  const inPage = { ...columns, header: "page" };
+
+  test("record: puts its aside sections in a second column", async () => {
+    const { save } = recorder();
+    await adapter.openDetails({ details: columns, form, record: shown, save });
+    const titles = [...document.querySelectorAll("[data-column]")].map(
+      (item) => [
+        item.getAttribute("data-column"),
+        item.querySelector("h3")?.textContent,
+      ]
+    );
+    assert.deepEqual(titles, [
+      ["main", "More"],
+      ["aside", "Main"],
+    ]);
+    assert.ok(find(".yayaw-record-header .yayaw-detail-keys"));
+  });
+
+  test("record in a page: leaves the title to the page and leads with its key fields", async () => {
+    const { save } = recorder();
+    await adapter.openDetails({ details: inPage, form, record: shown, save });
+    assert.equal(document.querySelector(".yayaw-record-header"), null);
+    assert.ok(shows(find('[role="tabpanel"] .yayaw-detail-strip'), "A1"));
+    assert.ok(find(".yayaw-detail-bar [data-record-edit]"));
+  });
+
+  test("record in a page: a drawer still shows its own title", async () => {
+    const { save } = recorder();
+    await adapter.openDetails({
+      details: { ...inPage, presentation: "drawer" },
+      form,
+      record: shown,
+      save,
+    });
+    assert.ok(find(".yayaw-record-header"));
+    assert.equal(document.querySelector(".yayaw-detail-strip"), null);
+  });
+
+  test("record in a page: draws its actions in the page's element and edits from there", async () => {
+    const { save } = recorder();
+    const actionsTarget = document.createElement("div");
+    document.body.append(actionsTarget);
+    await adapter.openDetails({
+      actionsTarget,
+      details: inPage,
+      form,
+      record: shown,
+      save,
+    });
+    assert.equal(document.querySelectorAll("[data-record-edit]").length, 1);
+    const trigger = actionsTarget.querySelector("[data-record-edit]");
+    assert.ok(trigger, "Missing the menu in the page");
+    await act(() =>
+      trigger.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "e",
+          ctrlKey: true,
+          bubbles: true,
+          cancelable: true,
+        })
+      )
+    );
+    assert.ok(section("Main"));
+    assert.equal(actionsTarget.querySelector("[data-record-edit]"), null);
+    assert.equal(find("h2").textContent, "Edit all");
+  });
+
+  test("record in a page: waits for the page's element", async () => {
+    const { save } = recorder();
+    await adapter.openDetails({
+      actionsTarget: null,
+      details: inPage,
+      form,
+      record: shown,
+      save,
+    });
+    assert.equal(document.querySelector("[data-record-edit]"), null);
   });
 }

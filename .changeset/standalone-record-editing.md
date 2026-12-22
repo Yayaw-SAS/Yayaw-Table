@@ -13,3 +13,5 @@ Records edit in place outside a table, and Vue catches up with React.
 - React: the error summary focuses a field placed by `blocks`.
 - A value edited in place saves with it what its own control set beside it (`form.setFieldValue`) and what its `afterChange` prefills, in tables too; the undo restores them all.
 - Vue: an inline record surface no longer mismatches the server's HTML when a server-rendered page hydrates.
+- Record sections accept `column: "aside"`: they form a second column when the record is wide enough, and follow the others otherwise.
+- `details.header: "page"` leaves the title and the close button of an inline record to the page around it: key fields lead the sections, and the actions sit beside the tabs or in the page's own element (`actionsTarget`).
