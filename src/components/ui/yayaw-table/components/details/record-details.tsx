@@ -3,7 +3,7 @@
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { Tabs } from "@base-ui/react/tabs";
 import type { QueryClient } from "@tanstack/react-query";
-import { Clock3, Ellipsis, History, Pencil, Trash2 } from "lucide-react";
+import { Clock3, Ellipsis, History, Pencil, Plus, Trash2 } from "lucide-react";
 import {
   isValidElement,
   type ReactNode,
@@ -12,6 +12,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -28,15 +29,20 @@ import {
   type DetailLabels,
   type DetailRecord,
   type DetailRevertHandler,
+  type DetailSection,
   deleteConfirmationMatches,
   deleteConfirmationValue,
   detailActivity,
+  detailColumns,
   detailDate,
   detailDisplay,
   detailEmptyAction,
+  detailInPage,
   detailKeyFields,
   detailLabels,
   detailLayout,
+  detailOffersEditAll,
+  type DetailLayoutSection,
   detailSections,
   detailSuggestion,
   detailTitle,
@@ -87,6 +93,11 @@ export interface RecordDetailsProps {
   config: RecordDetailsConfig;
   columns?: ColumnDefinition[];
   locale?: string;
+  /**
+   * With `config.header: "page"`: the element of the page that holds the
+   * record's actions, instead of the line of its tabs (`null` until it exists).
+   */
+  actionsTarget?: HTMLElement | null;
   onClose: () => void;
   onPlanning?: (row: DetailRecord) => void;
   onEdit?: (row: DetailRecord) => void;
@@ -209,6 +220,104 @@ function DetailHeaderMenu({
   );
 }
 
+/** Found data to apply, above the fields; answered once, it hides until the record offers another. */
+function DetailSuggestionBar({
+  config,
+  row,
+}: {
+  config: RecordDetailsConfig;
+  row: DetailRecord;
+}) {
+  const [answeredSuggestion, setAnsweredSuggestion] = useState<string>();
+  const [suggestionPending, setSuggestionPending] = useState(false);
+  const offered = detailSuggestion(config, row);
+  const suggestion =
+    offered && answeredSuggestion !== (offered.id ?? offered.title)
+      ? offered
+      : undefined;
+  const answerSuggestion = async (action: "apply" | "dismiss") => {
+    if (!suggestion || suggestionPending) {
+      return;
+    }
+    setSuggestionPending(true);
+    try {
+      await config.onSuggestion?.({ action, row, suggestion });
+      setAnsweredSuggestion(suggestion.id ?? suggestion.title);
+    } finally {
+      setSuggestionPending(false);
+    }
+  };
+  return suggestion ? (
+  <div
+    className="yayaw-detail-suggestion"
+    data-detail-suggestion=""
+  >
+    <span className="yayaw-detail-suggestion-text">
+      <strong>{suggestion.title}</strong>
+      {suggestion.description ? (
+        <span>{suggestion.description}</span>
+      ) : null}
+    </span>
+    <span className="yayaw-detail-suggestion-actions">
+      <Button
+        disabled={suggestionPending}
+        onClick={() => answerSuggestion("apply")}
+        size="sm"
+        type="button"
+      >
+        {suggestion.applyLabel}
+      </Button>
+      {suggestion.dismissLabel ? (
+        <Button
+          disabled={suggestionPending}
+          onClick={() => answerSuggestion("dismiss")}
+          size="sm"
+          type="button"
+          variant="ghost"
+        >
+          {suggestion.dismissLabel}
+        </Button>
+      ) : null}
+    </span>
+  </div>
+) : null;
+}
+
+/** When the record changed, and by whom. */
+function DetailMeta({
+  config,
+  labels,
+  locale,
+  row,
+}: {
+  config: RecordDetailsConfig;
+  labels: DetailLabels;
+  locale: string;
+  row: DetailRecord;
+}) {
+  const updated = config.updatedAt?.(row);
+  const updatedBy = config.updatedBy?.(row);
+  return updated ? (
+    <div className="yayaw-detail-meta">
+      <Clock3 aria-hidden="true" size={14} />
+      <span>
+        {labels.updated}{" "}
+        <time
+          dateTime={updated instanceof Date ? updated.toISOString() : updated}
+        >
+          {detailDate(updated, locale, true)}
+        </time>
+        {updatedBy ? (
+          <>
+            {" "}
+            · {labels.by} <strong>{updatedBy}</strong>
+          </>
+        ) : null}
+      </span>
+    </div>
+  ) : null;
+}
+
 function DetailHeader({
   row,
   title,
@@ -223,6 +332,9 @@ function DetailHeader({
   deleteButton,
   editInMenu,
   keyFields,
+  inPage,
+  actionsTarget,
+  tabs,
 }: {
   row: DetailRecord;
   title: string;
@@ -238,10 +350,12 @@ function DetailHeader({
   /** Values edit in place: "Edit all" and "Delete" sit in the actions menu. */
   editInMenu: boolean;
   keyFields?: ReactNode;
+  /** The page shows the title: only the actions are drawn, beside the tabs. */
+  inPage: boolean;
+  actionsTarget?: HTMLElement | null;
+  tabs: ReactNode;
 }) {
   const hostActions = config.headerActions ?? [];
-  const updated = config.updatedAt?.(row);
-  const updatedBy = config.updatedBy?.(row);
   const [actionPending, setActionPending] = useState(false);
   const [actionFailure, setActionFailure] = useState<{
     row: DetailRecord;
@@ -262,6 +376,76 @@ function DetailHeader({
       setActionPending(false);
     }
   };
+  const menu = (
+    <DetailHeaderMenu
+      actionPending={actionPending}
+      busy={busy}
+      deleteButton={deleteButton}
+      hostActions={hostActions}
+      labels={labels}
+      onDelete={editInMenu ? onDelete : undefined}
+      onEdit={editInMenu && onEdit ? () => onEdit(row) : undefined}
+      runAction={runAction}
+    />
+  );
+  const actions = (
+    <div className="yayaw-detail-actions">
+      {onPlanning && (
+        <Button
+          disabled={busy}
+          onClick={() => onPlanning(row)}
+          type="button"
+          variant="outline"
+        >
+          {locale.startsWith("fr") ? "Planification" : "Planning"}
+        </Button>
+      )}
+      {onEdit && !editInMenu ? (
+        <Button
+          data-record-edit=""
+          disabled={busy}
+          onClick={() => onEdit(row)}
+          variant="outline"
+        >
+          <Pencil aria-hidden="true" size={15} />
+          {labels.edit}
+        </Button>
+      ) : null}
+      {onDelete && !editInMenu ? (
+        <Button
+          className="yayaw-detail-delete"
+          disabled={busy}
+          onClick={onDelete}
+          ref={deleteButton}
+          variant="outline"
+        >
+          <Trash2 aria-hidden="true" size={15} />
+          {labels.delete}
+        </Button>
+      ) : null}
+      {inPage ? menu : null}
+    </div>
+  );
+  const failure =
+    actionFailure?.row === row ? (
+      <p className="yayaw-detail-action-error" role="alert">
+        {actionFailure.message}
+      </p>
+    ) : null;
+  const meta = <DetailMeta config={config} labels={labels} locale={locale} row={row} />;
+  if (inPage) {
+    return (
+      <>
+        {meta}
+        <div className="yayaw-detail-bar">
+          {tabs}
+          {actionsTarget === undefined ? actions : null}
+        </div>
+        {actionsTarget ? createPortal(actions, actionsTarget) : null}
+        {failure}
+      </>
+    );
+  }
   return (
     <>
       <RecordSurfaceHeader
@@ -270,91 +454,31 @@ function DetailHeader({
         description={config.description?.(row)}
         onClose={onClose}
         title={title}
-        trailing={
-          <DetailHeaderMenu
-            actionPending={actionPending}
-            busy={busy}
-            deleteButton={deleteButton}
-            hostActions={hostActions}
-            labels={labels}
-            onDelete={editInMenu ? onDelete : undefined}
-            onEdit={editInMenu && onEdit ? () => onEdit(row) : undefined}
-            runAction={runAction}
-          />
-        }
+        trailing={menu}
       >
-        <div className="yayaw-detail-actions">
-          {onPlanning && (
-            <Button
-              disabled={busy}
-              onClick={() => onPlanning(row)}
-              type="button"
-              variant="outline"
-            >
-              {locale.startsWith("fr") ? "Planification" : "Planning"}
-            </Button>
-          )}
-          {onEdit && !editInMenu ? (
-            <Button
-              data-record-edit=""
-              disabled={busy}
-              onClick={() => onEdit(row)}
-              variant="outline"
-            >
-              <Pencil aria-hidden="true" size={15} />
-              {labels.edit}
-            </Button>
-          ) : null}
-          {onDelete && !editInMenu ? (
-            <Button
-              className="yayaw-detail-delete"
-              disabled={busy}
-              onClick={onDelete}
-              ref={deleteButton}
-              variant="outline"
-            >
-              <Trash2 aria-hidden="true" size={15} />
-              {labels.delete}
-            </Button>
-          ) : null}
-        </div>
-        {actionFailure?.row === row ? (
-          <p className="yayaw-detail-action-error" role="alert">
-            {actionFailure.message}
-          </p>
-        ) : null}
+        {actions}
+        {failure}
         {keyFields}
       </RecordSurfaceHeader>
-      {updated ? (
-        <div className="yayaw-detail-meta">
-          <Clock3 aria-hidden="true" size={14} />
-          <span>
-            {labels.updated}{" "}
-            <time
-              dateTime={
-                updated instanceof Date ? updated.toISOString() : updated
-              }
-            >
-              {detailDate(updated, locale, true)}
-            </time>
-            {updatedBy ? (
-              <>
-                {" "}
-                · {labels.by} <strong>{updatedBy}</strong>
-              </>
-            ) : null}
-          </span>
-        </div>
-      ) : null}
+      {meta}
+      {tabs}
     </>
   );
 }
 
 /** Mount with a stable record key; the content works in a drawer, modal, or any page container. */
-/** The record's key fields, in its header (none: nothing). */
-function DetailKeys({ children }: { children: ReactNode[] }) {
+/** The record's key fields, in its header, or side by side above its sections in a page (none: nothing). */
+function DetailKeys({
+  children,
+  inPage,
+}: {
+  children: ReactNode[];
+  inPage: boolean;
+}) {
   return children.length ? (
-    <dl className="yayaw-detail-keys">{children}</dl>
+    <dl className={inPage ? "yayaw-detail-strip" : "yayaw-detail-keys"}>
+      {children}
+    </dl>
   ) : null;
 }
 
@@ -412,6 +536,7 @@ function DetailFieldRow({
       className="yayaw-detail-field"
       data-editable={editable ? "" : undefined}
       data-editing={editing ? "" : undefined}
+      data-label-hidden={field.hideLabel ? "" : undefined}
     >
       <dt id={labelId}>{field.label}</dt>
       <dd>{value}</dd>
@@ -421,19 +546,23 @@ function DetailFieldRow({
 
 /** Values edited one at a time where they are shown, and ⌘E / Ctrl+E for "Edit all". */
 function useInPlaceEditing({
+  actionsTarget,
   canEditField,
   contentRef,
   editMode,
   editor,
   fieldEditor,
+  inPage,
   onEdit,
   row,
 }: {
+  actionsTarget?: HTMLElement | null;
   canEditField?: (field: DetailField) => boolean;
   contentRef: RefObject<HTMLElement | null>;
   editMode?: "field" | "form";
   editor?: ReactNode;
   fieldEditor?: (field: DetailField, done: DetailFieldEditorDone) => ReactNode;
+  inPage: boolean;
   onEdit?: (row: DetailRecord) => void;
   row: DetailRecord;
 }) {
@@ -465,15 +594,20 @@ function useInPlaceEditing({
           setEditingField(undefined);
           onEdit(row);
         }
-      : undefined
+      : undefined,
+    inPage ? (actionsTarget ?? null) : undefined
   );
   return { editInPlace, editingField, setEditingField, editable, editorFor };
 }
 
-/** ⌘E / Ctrl+E while the focus is in the record's surface (the dialog around it, once mounted). */
+/**
+ * ⌘E / Ctrl+E while the focus is in the record's surface (the dialog around it,
+ * once mounted). In a page (`page` defined), also from its actions or from nowhere.
+ */
 function useEditAllShortcut(
   contentRef: RefObject<HTMLElement | null>,
-  editAll: (() => void) | undefined
+  editAll: (() => void) | undefined,
+  page?: HTMLElement | null
 ) {
   const latest = useRef(editAll);
   latest.current = editAll;
@@ -485,8 +619,13 @@ function useEditAllShortcut(
     const onKey = (event: KeyboardEvent) => {
       const content = contentRef.current;
       const root = content?.closest<HTMLElement>('[role="dialog"]') ?? content;
+      const { target } = event;
       const inside =
-        root && event.target instanceof Node && root.contains(event.target);
+        root &&
+        target instanceof Node &&
+        (root.contains(target) ||
+          page?.contains(target) ||
+          (page !== undefined && target === document.body));
       const shortcut =
         (event.metaKey || event.ctrlKey) &&
         !event.altKey &&
@@ -498,7 +637,133 @@ function useEditAllShortcut(
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [contentRef, enabled]);
+  }, [contentRef, enabled, page]);
+}
+
+/** Leaving "Edit all" gives the focus back to the button that opens it. */
+function useFocusAfterEditing(
+  contentRef: RefObject<HTMLElement | null>,
+  actionsTarget: HTMLElement | null | undefined,
+  editor: ReactNode
+) {
+  const wasEditing = useRef(false);
+  useEffect(() => {
+    if (wasEditing.current && !editor) {
+      const trigger = "[data-record-edit]";
+      const button =
+        contentRef.current?.querySelector<HTMLElement>(trigger) ??
+        actionsTarget?.querySelector<HTMLElement>(trigger);
+      button?.focus();
+    }
+    wasEditing.current = Boolean(editor);
+  }, [actionsTarget, contentRef, editor]);
+}
+
+/** The host's button under a section ("Add an address"). */
+function SectionAction({
+  config,
+  row,
+  section,
+}: {
+  config: RecordDetailsConfig;
+  row: DetailRecord;
+  section: DetailSection | DetailCustomSection;
+}) {
+  const { action } = section;
+  const { onSectionAction } = config;
+  return action && onSectionAction ? (
+    <button
+      className="yayaw-detail-related-button yayaw-detail-section-action"
+      data-section-action={action.action}
+      onClick={() => onSectionAction({ action: action.action, row, section })}
+      type="button"
+    >
+      <Plus aria-hidden="true" size={14} />
+      {action.label}
+    </button>
+  ) : null;
+}
+
+/** The record's sections, in one or two columns. */
+function DetailSections({
+  config,
+  fieldRow,
+  labels,
+  layout,
+  locale,
+  renderSection,
+  row,
+}: {
+  config: RecordDetailsConfig;
+  fieldRow: (field: DetailField) => ReactNode;
+  labels: DetailLabels;
+  layout: readonly DetailLayoutSection[];
+  locale: string;
+  renderSection: RecordDetailsProps["renderSection"];
+  row: DetailRecord;
+}) {
+  const sectionOf = (item: DetailLayoutSection) => {
+              if (item.kind === "related") {
+                return (
+                  <RelatedRecords
+                    key={item.section.id}
+                    labels={labels}
+                    loadRelated={config.loadRelated}
+                    locale={locale}
+                    onRelatedAction={config.onRelatedAction}
+                    row={row}
+                    section={item.section}
+                  />
+                );
+              }
+              if (item.kind === "custom") {
+                const custom =
+                  renderSection?.(item.section, row) ??
+                  asReactNode(config.renderSection?.(item.section, row));
+                return custom == null ? null : (
+                  <section
+                    className="yayaw-detail-section"
+                    data-custom-section={item.section.id}
+                    key={item.section.id}
+                  >
+                    <h3>{item.section.title}</h3>
+                    {item.section.description ? (
+                      <p className="yayaw-detail-description">
+                        {item.section.description}
+                      </p>
+                    ) : null}
+                    {custom}
+                    <SectionAction config={config} row={row} section={item.section} />
+                  </section>
+                );
+              }
+              const section = item.section;
+              return (
+                <section className="yayaw-detail-section" key={section.id}>
+                  <h3>{section.title}</h3>
+                  {section.description ? (
+                    <p className="yayaw-detail-description">
+                      {section.description}
+                    </p>
+                  ) : null}
+                  <dl>{section.fields.map(fieldRow)}</dl>
+                  <SectionAction config={config} row={row} section={section} />
+                </section>
+              );
+  };
+  return (
+    <div className="yayaw-detail-columns">
+      {detailColumns(layout).map((column) => (
+        <div
+          className="yayaw-detail-column"
+          data-column={column.id}
+          key={column.id}
+        >
+          {column.items.map(sectionOf)}
+        </div>
+      ))}
+    </div>
+  );
 }
 
 export function RecordDetails(props: RecordDetailsProps) {
@@ -530,9 +795,56 @@ export function RecordDetails(props: RecordDetailsProps) {
   );
 }
 
+function DetailTabList({
+  count,
+  labels,
+}: {
+  count: number;
+  labels: DetailLabels;
+}) {
+  return (
+    <Tabs.List aria-label={labels.record} className="yayaw-detail-tablist">
+      <Tabs.Tab value="details">{labels.details}</Tabs.Tab>
+      <Tabs.Tab value="activity">
+        <History aria-hidden="true" size={15} />
+        {labels.activity}
+        <span className="yayaw-detail-count">{count}</span>
+      </Tabs.Tab>
+    </Tabs.List>
+  );
+}
+
+/** A tab's content; without tabs, the values alone. */
+function DetailPanel({
+  children,
+  tabbed,
+  value,
+}: {
+  children: ReactNode;
+  tabbed: boolean;
+  value: "activity" | "details";
+}) {
+  const className = "yayaw-detail-body yayaw-record-body";
+  if (tabbed) {
+    return (
+      <Tabs.Panel
+        className={className}
+        keepMounted={value === "activity"}
+        value={value}
+      >
+        {children}
+      </Tabs.Panel>
+    );
+  }
+  return value === "details" ? (
+    <div className={className}>{children}</div>
+  ) : null;
+}
+
 function RecordDetailsView({
   canEditField,
   fieldEditor,
+  actionsTarget,
   editor,
   editorBusy,
   row,
@@ -541,7 +853,7 @@ function RecordDetailsView({
   locale = "en",
   onClose,
   onPlanning,
-  onEdit,
+  onEdit: openForm,
   onDelete,
   onDeleted,
   onRevertActivity,
@@ -553,15 +865,7 @@ function RecordDetailsView({
   "form" | "onSavePatch" | "onSaved" | "queryClient" | "translations"
 >) {
   const contentRef = useRef<HTMLElement>(null);
-  const wasEditing = useRef(false);
-  useEffect(() => {
-    if (wasEditing.current && !editor) {
-      contentRef.current
-        ?.querySelector<HTMLElement>("[data-record-edit]")
-        ?.focus();
-    }
-    wasEditing.current = Boolean(editor);
-  }, [editor]);
+  useFocusAfterEditing(contentRef, actionsTarget, editor);
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const deletionPending = useRef(false);
@@ -575,13 +879,18 @@ function RecordDetailsView({
   const sections = detailSections(config, columns, row, labels.details);
   const fullLayout = detailLayout(config, columns, row, labels.details);
   const { keyFields, layout } = detailKeyFields(config, fullLayout);
+  const inPage = detailInPage(config);
+  const tabbed = config.activityTab !== false;
+  const onEdit = detailOffersEditAll(config) ? openForm : undefined;
   const { editInPlace, editingField, setEditingField, editable, editorFor } =
     useInPlaceEditing({
+      actionsTarget,
       canEditField,
       contentRef,
       editMode: config.editMode,
       editor,
       fieldEditor,
+      inPage,
       onEdit,
       row,
     });
@@ -596,26 +905,6 @@ function RecordDetailsView({
     typed,
     config.deleteConfirmation
   );
-  // A suggestion above the fields; answered once, it hides until the record offers another.
-  const [answeredSuggestion, setAnsweredSuggestion] = useState<string>();
-  const [suggestionPending, setSuggestionPending] = useState(false);
-  const offered = detailSuggestion(config, row);
-  const suggestion =
-    offered && answeredSuggestion !== (offered.id ?? offered.title)
-      ? offered
-      : undefined;
-  const answerSuggestion = async (action: "apply" | "dismiss") => {
-    if (!suggestion || suggestionPending) {
-      return;
-    }
-    setSuggestionPending(true);
-    try {
-      await config.onSuggestion?.({ action, row, suggestion });
-      setAnsweredSuggestion(suggestion.id ?? suggestion.title);
-    } finally {
-      setSuggestionPending(false);
-    }
-  };
   const fieldContent = (field: DetailField) => {
     const value = detailValue(row, field);
     const emptyAction = detailEmptyAction(config, field, value);
@@ -662,6 +951,9 @@ function RecordDetailsView({
       onEdit={() => setEditingField(field.id)}
     />
   );
+  const keys = (
+    <DetailKeys inPage={inPage}>{keyFields.map(fieldRow)}</DetailKeys>
+  );
   const activity = detailActivity(config, row);
   const [undoPending, setUndoPending] = useState(false);
   const confirmDelete = async () => {
@@ -694,141 +986,62 @@ function RecordDetailsView({
         aria-busy={deleting || undoPending}
         aria-label={title}
         className="yayaw-detail yayaw-record-content"
+        data-in-page={inPage ? "" : undefined}
+        data-tabs={tabbed ? undefined : "none"}
         ref={contentRef}
       >
-        <DetailHeader
-          busy={confirming || deleting || undoPending}
-          config={config}
-          deleteButton={deleteButton}
-          editInMenu={editInPlace}
-          keyFields={<DetailKeys>{keyFields.map(fieldRow)}</DetailKeys>}
-          labels={labels}
-          locale={locale}
-          onClose={onClose}
-          onDelete={
-            onDelete
-              ? () => {
-                  setError("");
-                  setTyped("");
-                  setConfirming(true);
-                }
-              : undefined
-          }
-          onEdit={onEdit}
-          onPlanning={onPlanning}
-          row={row}
-          title={title}
-        />
         <Tabs.Root
           className="yayaw-detail-tabs yayaw-record-content"
           defaultValue="details"
         >
-          <Tabs.List
-            aria-label={labels.record}
-            className="yayaw-detail-tablist"
-          >
-            <Tabs.Tab value="details">{labels.details}</Tabs.Tab>
-            <Tabs.Tab value="activity">
-              <History aria-hidden="true" size={15} />
-              {labels.activity}
-              <span className="yayaw-detail-count">{activity.length}</span>
-            </Tabs.Tab>
-          </Tabs.List>
-          <Tabs.Panel
-            className="yayaw-detail-body yayaw-record-body"
-            value="details"
-          >
-            {suggestion ? (
-              <div
-                className="yayaw-detail-suggestion"
-                data-detail-suggestion=""
-              >
-                <span className="yayaw-detail-suggestion-text">
-                  <strong>{suggestion.title}</strong>
-                  {suggestion.description ? (
-                    <span>{suggestion.description}</span>
-                  ) : null}
-                </span>
-                <span className="yayaw-detail-suggestion-actions">
-                  <Button
-                    disabled={suggestionPending}
-                    onClick={() => answerSuggestion("apply")}
-                    size="sm"
-                    type="button"
-                  >
-                    {suggestion.applyLabel}
-                  </Button>
-                  {suggestion.dismissLabel ? (
-                    <Button
-                      disabled={suggestionPending}
-                      onClick={() => answerSuggestion("dismiss")}
-                      size="sm"
-                      type="button"
-                      variant="ghost"
-                    >
-                      {suggestion.dismissLabel}
-                    </Button>
-                  ) : null}
-                </span>
-              </div>
-            ) : null}
-            {layout.map((item) => {
-              if (item.kind === "related") {
-                return (
-                  <RelatedRecords
-                    key={item.section.id}
-                    labels={labels}
-                    loadRelated={config.loadRelated}
-                    locale={locale}
-                    onRelatedAction={config.onRelatedAction}
-                    row={row}
-                    section={item.section}
-                  />
-                );
-              }
-              if (item.kind === "custom") {
-                const custom =
-                  renderSection?.(item.section, row) ??
-                  asReactNode(config.renderSection?.(item.section, row));
-                return custom == null ? null : (
-                  <section
-                    className="yayaw-detail-section"
-                    data-custom-section={item.section.id}
-                    key={item.section.id}
-                  >
-                    <h3>{item.section.title}</h3>
-                    {item.section.description ? (
-                      <p className="yayaw-detail-description">
-                        {item.section.description}
-                      </p>
-                    ) : null}
-                    {custom}
-                  </section>
-                );
-              }
-              const section = item.section;
-              return (
-                <section className="yayaw-detail-section" key={section.id}>
-                  <h3>{section.title}</h3>
-                  {section.description ? (
-                    <p className="yayaw-detail-description">
-                      {section.description}
-                    </p>
-                  ) : null}
-                  <dl>{section.fields.map(fieldRow)}</dl>
-                </section>
-              );
-            })}
+          <DetailHeader
+            actionsTarget={actionsTarget}
+            busy={confirming || deleting || undoPending}
+            config={config}
+            deleteButton={deleteButton}
+            editInMenu={editInPlace}
+            inPage={inPage}
+            keyFields={keys}
+            labels={labels}
+            locale={locale}
+            onClose={onClose}
+            onDelete={
+              onDelete
+                ? () => {
+                    setError("");
+                    setTyped("");
+                    setConfirming(true);
+                  }
+                : undefined
+            }
+            onEdit={onEdit}
+            onPlanning={onPlanning}
+            row={row}
+            tabs={
+              tabbed ? (
+                <DetailTabList count={activity.length} labels={labels} />
+              ) : null
+            }
+            title={title}
+          />
+          <DetailPanel tabbed={tabbed} value="details">
+            {inPage ? keys : null}
+            <DetailSuggestionBar config={config} row={row} />
+            <DetailSections
+              config={config}
+              fieldRow={fieldRow}
+              labels={labels}
+              layout={layout}
+              locale={locale}
+              renderSection={renderSection}
+              row={row}
+            />
             {layout.length === 0 ? (
               <p className="yayaw-detail-empty">{labels.empty}</p>
             ) : null}
-          </Tabs.Panel>
+          </DetailPanel>
           {/* Kept mounted: a pending or completed undo survives switching tabs. */}
-          <Tabs.Panel
-            className="yayaw-detail-body yayaw-record-body"
-            keepMounted
-            value="activity"
-          >
+          <DetailPanel tabbed={tabbed} value="activity">
             <RecordActivity
               activity={activity}
               config={config}
@@ -841,7 +1054,7 @@ function RecordDetailsView({
               onReverted={onReverted}
               row={row}
             />
-          </Tabs.Panel>
+          </DetailPanel>
         </Tabs.Root>
       </article>
       <AlertDialog.Root

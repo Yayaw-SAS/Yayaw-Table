@@ -1275,6 +1275,7 @@ export type FormChoiceControl =
   | "combobox"
   | "segmented"
   | "cards"
+  | "pills"
   | "radio";
 
 /** Up to 7 options a list; more, a search; up to 4 a segmented control on request. */
@@ -1285,7 +1286,8 @@ export const SEGMENTED_MAX_OPTIONS = 4;
  * The control of a choice field. `multiSelect` is always a search with
  * chips. A select shows a list up to 7 options and a search above, or as
  * soon as options are searched remotely or can be created. `segmented`
- * falls back to a list beyond 4 options.
+ * falls back to a list beyond 4 options; `pills` wrap over several lines, so
+ * they take any short list.
  */
 export function resolveChoiceControl(input: {
   type: string;
@@ -1308,7 +1310,7 @@ export function resolveChoiceControl(input: {
       ? "segmented"
       : "select";
   }
-  if (control === "cards" || control === "radio") {
+  if (control === "cards" || control === "pills" || control === "radio") {
     return searched ? "combobox" : control;
   }
   if (control === "select" && !searched) {
@@ -1784,6 +1786,8 @@ export interface FormFieldExperience<TContext, TField> {
   optionsPreset?: FormOptionsPreset;
   /** Control of a choice field (`auto`: list ≤ 7 options, search above). */
   control?: FormChoiceControl;
+  /** Keep the label for assistive technology only (`segmented`, `cards` and `pills`). */
+  hideLabel?: boolean;
   /** Shown, never edited, and not sent. */
   readOnly?: boolean;
   /** A value computed from the others, read only. */

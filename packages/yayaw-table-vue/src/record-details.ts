@@ -69,9 +69,17 @@ export interface DetailField {
   format?: ColumnValueFormat;
   /** Options of a field type (money, ranges, files…). */
   typeOptions?: FieldTypeOptions;
+  /** The value takes the whole row (an image, a list); its label stays for assistive technology. */
+  hideLabel?: boolean;
   /** Explicitly omit sensitive or irrelevant fields from both details and activity. */
   hidden?: boolean | ((row: DetailRecord) => boolean);
 }
+
+/**
+ * Where a section sits: `"aside"` sections form a second, narrower column when
+ * the record is wide enough, and follow the others in one column otherwise.
+ */
+export type DetailSectionColumn = "main" | "aside";
 
 export interface DetailSection {
   /** Field sections are the default kind. */
@@ -79,7 +87,17 @@ export interface DetailSection {
   id: string;
   title: string;
   description?: string;
+  /** The section's column; default `"main"`. */
+  column?: DetailSectionColumn;
   fields: readonly DetailField[];
+  /** A button under the section handled by the host (`onSectionAction`). */
+  action?: DetailSectionAction;
+}
+
+/** `action` names the button in `onSectionAction`. */
+export interface DetailSectionAction {
+  action: string;
+  label: string;
 }
 
 /** A host-handled action of a related list: `action` names it in `onRelatedAction`. */
@@ -98,6 +116,8 @@ export interface DetailRelatedSection {
   id: string;
   title: string;
   description?: string;
+  /** The section's column; default `"main"`. */
+  column?: DetailSectionColumn;
   /** The related source or table id, handed to `loadRelated`. */
   source: string;
   /** The related records' field holding the link (a value or a list of values). */
@@ -128,6 +148,10 @@ export interface DetailCustomSection {
   id: string;
   title: string;
   description?: string;
+  /** The section's column; default `"main"`. */
+  column?: DetailSectionColumn;
+  /** A button under the section handled by the host (`onSectionAction`). */
+  action?: DetailSectionAction;
   /** Serializable settings handed to the host renderer. */
   data?: Record<string, unknown>;
   hidden?: boolean | ((row: DetailRecord) => boolean);
@@ -150,6 +174,14 @@ export type DetailRelatedLoader = (
   row: DetailRecord,
   query: DetailRelatedQuery
 ) => readonly DetailRecord[] | Promise<readonly DetailRecord[]>;
+
+export interface DetailSectionActionEvent {
+  /** The configured action name. */
+  action: string;
+  section: DetailSection | DetailCustomSection;
+  /** The record whose details are shown. */
+  row: DetailRecord;
+}
 
 export interface DetailRelatedActionEvent {
   /** The configured action name. */
@@ -279,6 +311,12 @@ export interface RecordDetailsConfig<TNode = unknown> {
   /** Standalone presentation; the table-wide presentation takes precedence. */
   presentation?: RecordPresentationConfig;
   width?: string;
+  /**
+   * `"page"`: the page around an inline record already shows its title. The
+   * record then has no title nor close button, its key fields lead the details
+   * and its actions sit on the line of its tabs, or in `actionsTarget`.
+   */
+  header?: "record" | "page";
   headerActions?: readonly DetailHeaderAction<TNode>[];
   title?: (row: DetailRecord) => string;
   description?: (row: DetailRecord) => string;
@@ -289,6 +327,11 @@ export interface RecordDetailsConfig<TNode = unknown> {
   sections?: readonly DetailSectionConfig[];
   updatedAt?: (row: DetailRecord) => string | Date | undefined;
   updatedBy?: (row: DetailRecord) => string | undefined;
+  /**
+   * `false` when the host shows the history elsewhere: the record has no
+   * Activity tab, and no tabs at all. Default `true`.
+   */
+  activityTab?: boolean;
   /** The host application owns fetching and storing the audit log. */
   activity?: (row: DetailRecord) => readonly DetailActivity[];
   /** Table-wide activity, including removed records, used by Ctrl/Cmd+Z and record details. */
@@ -301,6 +344,8 @@ export interface RecordDetailsConfig<TNode = unknown> {
   loadRelated?: DetailRelatedLoader;
   /** Handles the related sections' "open" and "add" actions. */
   onRelatedAction?: (event: DetailRelatedActionEvent) => void;
+  /** Handles the button under a section (`action`); without it, the button is not shown. */
+  onSectionAction?: (event: DetailSectionActionEvent) => void;
   /** Found data to offer above the fields (a registry match): one per record. */
   suggestion?: (row: DetailRecord) => DetailSuggestion | undefined;
   /** Applies or dismisses the suggestion; the host owns the change. */
@@ -318,6 +363,11 @@ export interface RecordDetailsConfig<TNode = unknown> {
    * (`"form"`, for records nothing may change field by field).
    */
   editMode?: "field" | "form";
+  /**
+   * `false` leaves out "Edit all" and its shortcut: every value then changes in
+   * place. Default `true`; `editMode: "form"` always keeps its button.
+   */
+  editAll?: boolean;
   /** Renders a field; return `undefined` for the standard renderer. */
   renderField?: (
     field: DetailField,
@@ -664,6 +714,39 @@ function otherSections(
     }
   }
   return layout;
+}
+
+/** The sections by column, without the empty ones. */
+export function detailColumns(
+  layout: readonly DetailLayoutSection[]
+): { id: DetailSectionColumn; items: DetailLayoutSection[] }[] {
+  const columnOf = (item: DetailLayoutSection): DetailSectionColumn =>
+    item.section.column === "aside" ? "aside" : "main";
+  return (["main", "aside"] as const)
+    .map((id) => ({
+      id,
+      items: layout.filter((item) => columnOf(item) === id),
+    }))
+    .filter((column) => column.items.length > 0);
+}
+
+/** Whether the record offers its whole form at once. */
+export function detailOffersEditAll(
+  config: Pick<RecordDetailsConfig, "editAll" | "editMode">
+): boolean {
+  return config.editAll !== false || config.editMode === "form";
+}
+
+/** Whether the page shows the record's title: a drawer or a modal always shows its own. */
+export function detailInPage(
+  config: Pick<RecordDetailsConfig, "header" | "presentation">
+): boolean {
+  const { header, presentation } = config;
+  const modes =
+    typeof presentation === "object"
+      ? [presentation.desktop, presentation.mobile ?? presentation.desktop]
+      : [presentation];
+  return header === "page" && modes.every((mode) => mode === "inline");
 }
 
 /** This record's link value for a related section. */

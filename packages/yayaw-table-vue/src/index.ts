@@ -431,6 +431,8 @@ export type {
   DetailRelatedSection,
   DetailRevertHandler,
   DetailSection,
+  DetailSectionAction,
+  DetailSectionActionEvent,
   DetailSectionConfig,
   RecordDetailsConfig,
 } from "./record-details";

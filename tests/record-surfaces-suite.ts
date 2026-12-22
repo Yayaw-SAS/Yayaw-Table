@@ -39,6 +39,8 @@ export interface RecordSurfacesAdapter {
     details: Values;
     record: Values;
     save: Save;
+    /** The page's element for the record's actions. */
+    actionsTarget?: HTMLElement | null;
   }) => Promise<void>;
 }
 
@@ -168,6 +170,63 @@ export function recordSurfacesSuite(
       await click(toggle);
       assert.equal(toggle.getAttribute("aria-expanded"), "true");
       assert.equal(grid("More")?.hidden, false);
+    });
+
+    test(`${surface} form: puts what a folded section holds beside its title`, async () => {
+      await open({
+        fields: [text("note", "Note")],
+        sections: [
+          {
+            id: "more",
+            title: "More",
+            description: "Notes and codes",
+            collapsible: true,
+            fields: ["note"],
+          },
+        ],
+      });
+      const header = section("More").querySelector(":scope > header");
+      assert.ok(header?.querySelector("h3 > button"));
+      assert.ok(header && shows(header, "Notes and codes"));
+    });
+
+    test(`${surface} form: draws several picks as chips inside the field`, async () => {
+      const { calls, save } = recorder();
+      const options = ["Red", "Blue", "Green"].map((label) => ({
+        label,
+        value: label.toLowerCase(),
+      }));
+      await adapter.openForm(surface, {
+        config: {
+          id: "people",
+          fields: [
+            {
+              name: "tags",
+              label: "Tags",
+              type: "multiSelect",
+              searchable: true,
+              options,
+            },
+          ],
+        },
+        record: { ...record, tags: ["red", "blue"] },
+        save,
+      });
+      const picks = find('[data-field-name="tags"] .yayaw-fx-picks');
+      assert.equal(
+        picks.querySelector('[role="combobox"]')?.textContent?.trim(),
+        ""
+      );
+      const chips = () =>
+        [...document.querySelectorAll(".yayaw-fx-picks .yayaw-fx-pick")].map(
+          (chip) => chip.textContent?.trim()
+        );
+      assert.deepEqual(chips(), ["Red", "Blue"]);
+      await click(find(".yayaw-fx-pick button"));
+      assert.deepEqual(chips(), ["Blue"]);
+      await click(find(".yayaw-fx-pick button"));
+      assert.equal(document.querySelector(".yayaw-fx-picks"), null);
+      assert.equal(calls.length, 0);
     });
 
     test(`${surface} form: opens the folded section of a field in error`, async () => {
@@ -394,4 +453,230 @@ export function recordSurfacesSuite(
     assert.equal(document.querySelector("[data-record-form]"), null);
     assert.ok(shows(find(".yayaw-detail"), "Grace"));
   });
+
+  test("standalone record: leaves out the whole form when values only change in place", async () => {
+    const { save } = recorder();
+    await adapter.openDetails({
+      details: { ...details, editAll: false },
+      form,
+      record: shown,
+      save,
+    });
+    const edit = find('[data-edit-field="name"]');
+    await act(() =>
+      edit.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "e",
+          ctrlKey: true,
+          bubbles: true,
+          cancelable: true,
+        })
+      )
+    );
+    assert.equal(document.querySelector("[data-record-form]"), null);
+    assert.equal(document.querySelector("[data-record-edit]"), null);
+    await click(edit);
+    assert.ok(find('[data-field-editor="name"]'));
+  });
+
+  const columns = {
+    ...details,
+    keyFields: ["code"],
+    sections: [
+      { ...details.sections[0], column: "aside" },
+      { id: "more", title: "More", fields: [{ id: "city", label: "City" }] },
+    ],
+  };
+  const inPage = { ...columns, header: "page" };
+
+  test("record: puts its aside sections in a second column", async () => {
+    const { save } = recorder();
+    await adapter.openDetails({ details: columns, form, record: shown, save });
+    const titles = [...document.querySelectorAll("[data-column]")].map(
+      (item) => [
+        item.getAttribute("data-column"),
+        item.querySelector("h3")?.textContent,
+      ]
+    );
+    assert.deepEqual(titles, [
+      ["main", "More"],
+      ["aside", "Main"],
+    ]);
+    assert.ok(find(".yayaw-record-header .yayaw-detail-keys"));
+  });
+
+  test("record in a page: leaves the title to the page and leads with its key fields", async () => {
+    const { save } = recorder();
+    await adapter.openDetails({ details: inPage, form, record: shown, save });
+    assert.equal(document.querySelector(".yayaw-record-header"), null);
+    assert.ok(shows(find('[role="tabpanel"] .yayaw-detail-strip'), "A1"));
+    assert.ok(find(".yayaw-detail-bar [data-record-edit]"));
+  });
+
+  test("record in a page: leaves the history to the page, without tabs", async () => {
+    const { save } = recorder();
+    await adapter.openDetails({
+      details: { ...inPage, activityTab: false },
+      form,
+      record: shown,
+      save,
+    });
+    assert.equal(document.querySelector('[role="tab"]'), null);
+    assert.equal(document.querySelector('[role="tabpanel"]'), null);
+    assert.ok(shows(find(".yayaw-detail-body"), "Ada"));
+  });
+
+  test("record in a page: a drawer still shows its own title", async () => {
+    const { save } = recorder();
+    await adapter.openDetails({
+      details: { ...inPage, presentation: "drawer" },
+      form,
+      record: shown,
+      save,
+    });
+    assert.ok(find(".yayaw-record-header"));
+    assert.equal(document.querySelector(".yayaw-detail-strip"), null);
+  });
+
+  test("record in a page: draws its actions in the page's element and edits from there", async () => {
+    const { save } = recorder();
+    const actionsTarget = document.createElement("div");
+    document.body.append(actionsTarget);
+    await adapter.openDetails({
+      actionsTarget,
+      details: inPage,
+      form,
+      record: shown,
+      save,
+    });
+    assert.equal(document.querySelectorAll("[data-record-edit]").length, 1);
+    const trigger = actionsTarget.querySelector("[data-record-edit]");
+    assert.ok(trigger, "Missing the menu in the page");
+    await act(() =>
+      trigger.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "e",
+          ctrlKey: true,
+          bubbles: true,
+          cancelable: true,
+        })
+      )
+    );
+    assert.ok(section("Main"));
+    assert.equal(actionsTarget.querySelector("[data-record-edit]"), null);
+    assert.equal(find("h2").textContent, "Edit all");
+  });
+
+  test("record in a page: waits for the page's element", async () => {
+    const { save } = recorder();
+    await adapter.openDetails({
+      actionsTarget: null,
+      details: inPage,
+      form,
+      record: shown,
+      save,
+    });
+    assert.equal(document.querySelector("[data-record-edit]"), null);
+  });
+
+  test("record: a value without its label keeps it for assistive technology", async () => {
+    const { save } = recorder();
+    await adapter.openDetails({
+      details: {
+        ...details,
+        sections: [
+          {
+            ...details.sections[0],
+            fields: details.sections[0]?.fields.map((field) =>
+              field.id === "name" ? { ...field, hideLabel: true } : field
+            ),
+          },
+        ],
+      },
+      form,
+      record: shown,
+      save,
+    });
+    const hidden = [...document.querySelectorAll("[data-label-hidden]")];
+    assert.equal(hidden.length, 1);
+    assert.equal(hidden[0]?.querySelector("dt")?.textContent, "Name");
+    await click(find('[data-edit-field="name"]'));
+    assert.ok(find('[data-field-editor="name"]'));
+  });
+
+  test("record: a section offers the host's action under its values", async () => {
+    const { save } = recorder();
+    const events: Values[] = [];
+    const action = { action: "add-address", label: "Add an address" };
+    const sections = [{ ...details.sections[0], action }];
+    await adapter.openDetails({
+      details: {
+        ...details,
+        sections,
+        onSectionAction: (event: Values) => events.push(event),
+      },
+      form,
+      record: shown,
+      save,
+    });
+    await click(named("Add an address"));
+    assert.equal(events.length, 1);
+    assert.equal(events[0]?.action, "add-address");
+    assert.equal((events[0]?.section as Values).id, details.sections[0]?.id);
+    assert.equal((events[0]?.row as Values).name, shown.name);
+  });
+
+  test("record: a section's action needs a host handler", async () => {
+    const { save } = recorder();
+    const action = { action: "add-address", label: "Add an address" };
+    await adapter.openDetails({
+      details: { ...details, sections: [{ ...details.sections[0], action }] },
+      form,
+      record: shown,
+      save,
+    });
+    assert.equal(document.querySelector("[data-section-action]"), null);
+  });
+
+  for (const surface of ["table", "standalone"] as const) {
+    test(`${surface} form: a short list as pills, with icons and any number of options`, async () => {
+      const { calls, save } = recorder();
+      const kinds = ["web", "print", "tv", "radio", "blog", "other"];
+      await adapter.openForm(surface, {
+        config: {
+          id: "pills",
+          fields: [
+            {
+              name: "name",
+              label: "Kind",
+              type: "select",
+              control: "pills",
+              hideLabel: true,
+              options: kinds.map((value) => ({
+                value,
+                label: value,
+                ...(value === "other" ? {} : { iconUrl: `/${value}.svg` }),
+              })),
+            },
+          ],
+        },
+        record: { ...shown, name: "web" },
+        save,
+      });
+      const group = find("[data-pills-field]");
+      assert.equal(group.querySelectorAll('input[type="radio"]').length, 6);
+      assert.equal(
+        group.querySelectorAll("[data-yayaw-option-icon]").length,
+        5
+      );
+      const legend = group.querySelector("legend");
+      assert.equal(legend?.textContent, "Kind");
+      assert.ok(legend?.classList.contains("yayaw-fx-hidden-label"));
+      const radios = group.querySelectorAll<HTMLInputElement>("input");
+      assert.equal(radios[0]?.checked, true);
+      await click(radios[1] as Element);
+      await click(named("Save"));
+      assert.equal(calls[0]?.name, "print");
+    });
+  }
 }

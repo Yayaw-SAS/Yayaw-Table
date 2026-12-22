@@ -348,7 +348,7 @@ Actions receive current values, `setFieldValue`, `validate`, `submit`, `disabled
 
 Equivalent regression tests exercise saved density, legacy defaults, block field deduplication, translation, validation, async retry/duplicate locking, and unmount cancellation. The Vue product demo and `examples/form-layout-react.tsx` share `examples/form-layout.ts` and demonstrate a live preview and a name-normalization action.
 
-`searchable: true` on a `select` or `multiSelect` field replaces the dropdown or checkbox list with a button opening a list that filters as you type, for long option lists (countries, organisations). The search takes the focus when the list opens; it keeps options whose label contains the text, ignoring case and accents (React passes its own filter to cmdk instead of the fuzzy match). One pick shows on the button with a Remove button; several show as removable chips with their count on the button, and the search empties after each pick so several can be typed in a row. Values stay typed (`optionControlKey`), and a stored value missing from the options still shows. Labels come from `form-view` (`searchOptions`, `noMatchingOption`, `removeOption`, in English and French). React renders `fields/option-combobox.tsx` (Popover and Command), Vue `FieldCombobox.vue` (Reka Combobox). Tag fields keep the tag picker, and `searchOptions` keeps its own search input for now. The records example (`examples/record-presentation.ts`) declares Origin and Markets; `e2e/searchable-fields.spec.ts` runs the same steps in both editions, with unit coverage in `multi-select-field.test.tsx` and `form-components.test.ts`.
+`searchable: true` on a `select` or `multiSelect` field replaces the dropdown or checkbox list with a button opening a list that filters as you type, for long option lists (countries, organisations). The search takes the focus when the list opens; it keeps options whose label contains the text, ignoring case and accents (React passes its own filter to cmdk instead of the fuzzy match). One pick shows on the button with a Remove button; several show as removable chips inside the field, over the button, and the search empties after each pick so several can be typed in a row. Values stay typed (`optionControlKey`), and a stored value missing from the options still shows. Labels come from `form-view` (`searchOptions`, `noMatchingOption`, `removeOption`, in English and French). React renders `fields/option-combobox.tsx` (Popover and Command), Vue `FieldCombobox.vue` (Reka Combobox). Tag fields keep the tag picker, and `searchOptions` keeps its own search input for now. The records example (`examples/record-presentation.ts`) declares Origin and Markets; `e2e/searchable-fields.spec.ts` runs the same steps in both editions, with unit coverage in `multi-select-field.test.tsx` and `form-components.test.ts`.
 
 In both editions, a select option can declare `iconUrl` for a monochrome image,
 such as an SVG logo. Inline select lists and chips, form selects and comboboxes,
@@ -4330,7 +4330,9 @@ and rule hints, an error summary that focuses fields, changed fields with
 Revert, a status line with the Ctrl/⌘+Enter shortcut, a discard confirmation,
 session drafts, "Create another", steps, automatic or immediate saving, locked
 uncertain saves and separate saves. Fields share the choice control rule
-(`control`, a list up to 7 options, a search above, segmented on request),
+(`control`, a list up to 7 options, a search above, segmented, cards or pills
+on request, pills with the options' `iconUrl`, `hideLabel` keeping the label for
+assistive technology),
 date shortcuts, follow-ups, computed and read-only values (shown, not sent),
 prefill after a choice, linked records and inline collection tables (totals,
 uniqueness, a primary item, templates). `field.create` proposes similar

@@ -6479,17 +6479,6 @@
 .yayaw-field-combobox .yayaw-form-select {
   width: 100%;
 }
-.yayaw-field-combobox-count {
-  margin-left: auto;
-  padding: 0 6px;
-}
-.yayaw-field-combobox-chips {
-  flex-wrap: wrap;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  overflow: visible;
-}
 .yayaw-field-combobox-search {
   box-sizing: border-box;
   width: 100%;

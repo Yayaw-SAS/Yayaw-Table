@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import "../../form-experience.css";
 import OptionIcon from "../OptionIcon.vue";
 import { Check, ChevronDown, X } from "lucide-vue-next";
 import {
@@ -29,7 +30,7 @@ const layerTarget = useLayerTarget();
 
 /**
  * A `searchable` select or multiSelect field: a button opening a list that
- * filters as you type. Several picks show as removable chips under it.
+ * filters as you type. Several picks show as removable chips in it.
  */
 const props = defineProps<{
   id: string;
@@ -159,6 +160,11 @@ const moreText = computed(() =>
 );
 const optionOf = (value: unknown) => items.value.find((option) => Object.is(option.value, value));
 const labelOf = (value: unknown) => optionOf(value)?.label ?? String(value);
+/** Several picks are chips drawn over the button: it has no text of its own then. */
+const triggerText = computed(() => {
+  if (!selected.value.length) return props.placeholder;
+  return props.multiple ? "" : labelOf(selected.value[0]);
+});
 const keys = computed(() => selected.value.map(optionControlKey));
 const text = (key: "noMatchingOption" | "searchOptions") => formLabel(key, props.locale);
 const removeLabel = (value: unknown) =>
@@ -273,7 +279,7 @@ const onSearchSubmit = (event: KeyboardEvent): void => {
 
 <template>
   <div ref="anchor" class="yayaw-field-select yayaw-field-combobox">
-    <div class="yayaw-field-combobox-row">
+    <div :class="multiple && selected.length ? 'yayaw-fx-picks' : 'yayaw-field-combobox-row'">
       <ComboboxRoot
         :open="opened"
         :model-value="multiple ? keys : keys[0]"
@@ -296,11 +302,10 @@ const onSearchSubmit = (event: KeyboardEvent): void => {
             :aria-required="required || undefined"
             @keydown="typeToSearch"
           >
-            <span class="yayaw-form-select-value" :data-placeholder="multiple || !selected.length ? '' : undefined">
+            <span class="yayaw-form-select-value" :data-placeholder="selected.length ? undefined : ''">
               <OptionIcon v-if="!multiple && selected.length" class="yayaw-option-icon-spaced" :option="optionOf(selected[0])" />
-              {{ multiple || !selected.length ? placeholder : labelOf(selected[0]) }}
+              {{ triggerText }}
             </span>
-            <span v-if="multiple && selected.length" class="yayaw-inline-chip yayaw-field-combobox-count">{{ selected.length }}</span>
             <ChevronDown :size="16" aria-hidden="true" />
           </ComboboxTrigger>
         </ComboboxAnchor>
@@ -389,6 +394,15 @@ const onSearchSubmit = (event: KeyboardEvent): void => {
       >
         <X :size="16" aria-hidden="true" />
       </button>
+      <ul v-if="multiple && selected.length" class="yayaw-fx-picks-list">
+        <li v-for="value in selected" :key="optionControlKey(value)" class="yayaw-fx-pick">
+          <OptionIcon :option="optionOf(value)" />
+          {{ labelOf(value) }}
+          <button type="button" :aria-label="removeLabel(value)" :disabled="disabled" @click="remove(value)">
+            <X :size="12" aria-hidden="true" />
+          </button>
+        </li>
+      </ul>
     </div>
     <p v-if="createFailure" class="yayaw-field-error" role="alert">{{ createFailure }}</p>
     <p v-if="lastCreated" class="yayaw-fx-hint" data-created-option="">
@@ -397,14 +411,5 @@ const onSearchSubmit = (event: KeyboardEvent): void => {
         {{ ux("formUx.undo") }}
       </button>
     </p>
-    <ul v-if="multiple && selected.length" class="yayaw-inline-chips yayaw-field-combobox-chips">
-      <li v-for="value in selected" :key="optionControlKey(value)" class="yayaw-inline-chip">
-        <OptionIcon :option="optionOf(value)" />
-        {{ labelOf(value) }}
-        <button type="button" :aria-label="removeLabel(value)" :disabled="disabled" @click="remove(value)">
-          <X :size="12" aria-hidden="true" />
-        </button>
-      </li>
-    </ul>
   </div>
 </template>

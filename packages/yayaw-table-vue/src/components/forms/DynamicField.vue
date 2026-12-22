@@ -344,7 +344,7 @@ const readOnlyText = computed(() => {
 // Select: segmented up to 4 options, a list up to 7, a search beyond (or remote, or creatable).
 const choiceControl = computed(() => {
   if (props.field.type === "radio") {
-    return props.field.control === "segmented" || props.field.control === "cards"
+    return props.field.control === "segmented" || props.field.control === "pills" || props.field.control === "cards"
       ? props.field.control
       : "radio";
   }
@@ -576,9 +576,10 @@ watch(valueType, (next, previous) => {
       </div>
     </div>
     <ChoiceControl
-      v-else-if="choiceControl === 'segmented' || choiceControl === 'cards'"
+      v-else-if="choiceControl === 'segmented' || choiceControl === 'pills' || choiceControl === 'cards'"
       :control="choiceControl"
       :label="field.label"
+      :hide-label="field.hideLabel"
       :options="allOptions"
       :model-value="modelValue"
       :disabled="disabled"

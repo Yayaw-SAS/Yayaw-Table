@@ -75,13 +75,14 @@ recordSurfacesSuite(test, {
     );
     await settle();
   },
-  openDetails: async ({ details, form, record, save }) => {
+  openDetails: async ({ actionsTarget, details, form, record, save }) => {
     const Host = defineComponent(() => {
       const row = ref<TableRecord>(record);
       return () =>
         h(
           RecordDetails,
           {
+            actionsTarget,
             canEdit: true,
             config: details as unknown as RecordDetailsConfig,
             form: form as unknown as RecordDetailsForm,

@@ -295,14 +295,14 @@ function FormBuilderField<TFieldValues extends FieldValues>(props: {
   );
 }
 
-/** Segmented, cards or radio buttons for a short list of options. */
+/** Segmented, pills, cards or radio buttons for a short list of options. */
 function renderChoiceControl(
-  control: "segmented" | "cards" | "radio",
+  control: "segmented" | "pills" | "cards" | "radio",
   field: AnyFieldDefinition<FieldValues>,
   api: FormFieldApi<unknown>
 ) {
-  if (control === "segmented") {
-    return <SegmentedField field={field} fieldApi={api} />;
+  if (control === "segmented" || control === "pills") {
+    return <SegmentedField control={control} field={field} fieldApi={api} />;
   }
   if (control === "cards") {
     return <ChoiceCardsField field={field} fieldApi={api} />;
@@ -568,12 +568,17 @@ function FormBuilderFieldControl<TFieldValues extends FieldValues>({
         </form.Field>
       );
     case "radio":
-      if (field.control === "segmented" || field.control === "cards") {
+      if (
+        field.control === "segmented" ||
+        field.control === "pills" ||
+        field.control === "cards"
+      ) {
+        const { control } = field;
         return (
           <form.Field key={field.name} name={field.name as Path<TFieldValues>}>
             {(f) =>
               renderChoiceControl(
-                field.control === "cards" ? "cards" : "segmented",
+                control,
                 field,
                 normalizeFieldApi(f, visibility) as unknown as FormFieldApi<unknown>
               )
@@ -604,7 +609,7 @@ function FormBuilderFieldControl<TFieldValues extends FieldValues>({
         creatable: Boolean(field.create || field.createOption),
         searchable: field.searchable,
       });
-      if (control === "segmented" || control === "cards" || control === "radio") {
+      if (control !== "select" && control !== "combobox") {
         return (
           <form.Field key={field.name} name={field.name as Path<TFieldValues>}>
             {(f) =>

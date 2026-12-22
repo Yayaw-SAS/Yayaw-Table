@@ -975,7 +975,8 @@ describe("searchable option fields", () => {
 
   it("shows several picks as removable chips", async () => {
     const wrapper = mountSearchable("multiSelect", [1, 3]);
-    expect(wrapper.get("[data-searchable-field]").text()).toContain("2");
+    expect(wrapper.get("[data-searchable-field]").text()).toBe("");
+    expect(wrapper.findAll(".yayaw-fx-picks .yayaw-fx-pick")).toHaveLength(2);
     await wrapper.get('button[aria-label="Remove France"]').trigger("click");
     expect(wrapper.emitted("update:modelValue")?.at(-1)).toEqual([[3]]);
   });
