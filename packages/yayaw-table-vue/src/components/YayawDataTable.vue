@@ -191,6 +191,12 @@ const props = withDefaults(
     queryClient?: QueryClient;
     loadingOverlay?: Component;
     onRowClick?: (url: string, row: TableRecord, event: MouseEvent) => void;
+    /** The record shown elsewhere on the page: its row is marked (row id, or the record's `id`). */
+    activeRowId?: string;
+    /** After a failed bulk delete, clear the selection and close the bar anyway (default false). */
+    closeOnError?: boolean;
+    /** `onBulkDelete` answering nothing counts as done: the usual message, a refresh and a cleared selection (default false). */
+    showDefaultToastsForCustomHandlers?: boolean;
     onBulkDelete?: (
       rows: TableRecord[]
     ) => MaybePromise<BulkActionHandlerResult>;
@@ -875,6 +881,9 @@ const tableContext = {
   initialViewsLoaded: props.initialViewsLoaded,
   initialFavoriteViewId: props.initialFavoriteViewId,
   locale: props.locale,
+  get activeRowId() { return props.activeRowId; },
+  get closeOnError() { return props.closeOnError; },
+  get showDefaultToastsForCustomHandlers() { return props.showDefaultToastsForCustomHandlers; },
   onBulkDelete: props.onBulkDelete,
   get onBulkEdit() { return props.onBulkEdit; },
   onBulkCopy: props.onBulkCopy,
@@ -919,6 +928,8 @@ watch(
     );
   }
 );
+const headerTitle = computed(() => String(props.title ?? config.translations.keys.title ?? defaultHeading("table.default_title")));
+const headerDescription = computed(() => String(props.description ?? config.translations.keys.description ?? defaultHeading("table.default_description")));
 defineExpose({ refresh, getViewConfig: () => viewConfig.value });
 </script>
 
@@ -926,10 +937,9 @@ defineExpose({ refresh, getViewConfig: () => viewConfig.value });
   <section ref="selectionRoot" data-yayaw-table-selection-scope="" class="yayaw-table" :class="className" :data-density="state.density.value" :style="densityStyle" tabindex="-1">
     <header v-if="config.table.showToolbarHeader" class="yayaw-header">
       <div>
-        <h2 class="yayaw-title">{{ title ?? config.translations.keys.title ?? defaultHeading("table.default_title") }}</h2>
-        <p class="yayaw-description">
-          {{ description ?? config.translations.keys.description ?? defaultHeading("table.default_description") }}
-        </p>
+        <!-- React: `TitleComponent` and `DescriptionComponent`. -->
+        <slot name="table-title" :title="headerTitle"><h2 class="yayaw-title">{{ headerTitle }}</h2></slot>
+        <slot name="table-description" :description="headerDescription"><p class="yayaw-description">{{ headerDescription }}</p></slot>
       </div>
     </header>
 

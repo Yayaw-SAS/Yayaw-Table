@@ -1,63 +1,70 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from "vue";
+import { computed, inject, nextTick, onMounted, ref } from "vue";
 import { toast } from "vue-sonner";
-import { useTableContext } from "../../context";
+import { tableContextKey } from "../../context";
+import { inPlacePatch } from "../../form-experience";
 import { cloneFormValue, validateForm, withFormRules } from "../../form-runtime";
 import { detailFieldName, type DetailField, type DetailLabels, type DetailRecord } from "../../record-details";
-import { recordEditForm, recordFormContext } from "../../composables/record-field-form";
+import { tableEditSource, type RecordEditSource } from "../../composables/record-field-form";
 import type { FormConfig, FormFieldContext, TableRecord } from "../../types";
 import DynamicField from "../forms/DynamicField.vue";
 
 /**
  * One value of a record edited where it is shown: the field's own form
- * control, saved alone (a patch of that field), with a toast to undo.
+ * control, saved alone (with what its control or its choice set beside it),
+ * with a toast to undo.
+ * Inside a table it reads the table's form; `source` replaces it elsewhere.
  */
-const props = defineProps<{ field: DetailField; row: DetailRecord; labels: DetailLabels }>();
+const props = defineProps<{ field: DetailField; row: DetailRecord; labels: DetailLabels; source?: RecordEditSource }>();
 const emit = defineEmits<{ done: [saved: boolean] }>();
-const context = useTableContext();
+const table = inject(tableContextKey, undefined);
+const source = props.source ?? (table && tableEditSource(table));
+if (!source) throw new Error("RecordFieldEditor needs a table or a `source`.");
 const name = computed(() => detailFieldName(props.field));
-const before = cloneFormValue((props.row as TableRecord)[name.value]);
-const values = ref<TableRecord>(cloneFormValue({ ...(props.row as TableRecord) }));
+const start: TableRecord = cloneFormValue({ ...(props.row as TableRecord) });
+const values = ref<TableRecord>(cloneFormValue(start));
 const error = ref<string>();
 const saving = ref(false);
 const root = ref<HTMLElement>();
 const formContext = computed<FormFieldContext & { formType: string }>(() => ({
-  ...recordFormContext(context, props.row as TableRecord, values.value),
+  ...source.formContext(props.row as TableRecord, values.value),
   setFieldValue: (key, value) => { values.value = { ...values.value, [key]: value }; },
 }));
-const config = computed<FormConfig>(() => recordEditForm(context, formContext.value.formType, formContext.value));
+const config = computed<FormConfig>(() => source.form(formContext.value));
 const ruled = computed(() => withFormRules(config.value, formContext.value));
 const formField = computed(() => config.value.fields.find(item => item.name === name.value));
-const same = (left: unknown, right: unknown) => JSON.stringify(left ?? null) === JSON.stringify(right ?? null);
 const refusal = (answer: unknown): string | undefined =>
   answer && typeof answer === "object" && (answer as { success?: boolean }).success === false ? ((answer as { error?: string }).error ?? "") : undefined;
-const patch = (value: unknown) => context.actions.value?.update?.(context.getRowId(props.row as TableRecord), { [name.value]: value }, { row: { ...(props.row as TableRecord) } });
+// The record as it was opened: an undo still targets it after the host replaced the row.
+const record = props.row as TableRecord;
+const patch = (changes: TableRecord) => source.patch(record, changes);
+const saved = (changes: TableRecord) => source.saved(record, changes);
 
 async function save(): Promise<void> {
   if (saving.value || !formField.value) return;
-  const value = values.value[name.value];
-  if (same(value, before)) { emit("done", false); return; }
   saving.value = true;
   error.value = undefined;
   try {
-    const { errors } = await validateForm(config.value, cloneFormValue(values.value), ruled.value);
-    const own = Object.entries(errors).find(([path]) => path.split(".")[0] === name.value);
+    const changes = await inPlacePatch({ field: formField.value, name: name.value, start, values: values.value, context: ruled.value });
+    if (!Object.keys(changes).length) { emit("done", false); return; }
+    const { errors } = await validateForm(config.value, cloneFormValue({ ...values.value, ...changes }), ruled.value);
+    const own = Object.entries(errors).find(([path]) => (path.split(".")[0] ?? path) in changes);
     if (own) { error.value = own[1]; return; }
-    const answer = await patch(value);
-    const refused = refusal(answer);
+    const refused = refusal(await patch(changes));
     if (refused !== undefined) { error.value = refused || props.labels.fieldSaveError; return; }
+    const before = Object.fromEntries(Object.keys(changes).map(key => [key, start[key] ?? null]));
     toast.success(props.labels.fieldSaved.replaceAll("{field}", props.field.label), {
       duration: 6000,
       action: {
         label: props.labels.cancel,
         onClick: async () => {
-          if (refusal(await patch(before)) === undefined) await context.refresh();
+          if (refusal(await patch(before)) === undefined) await saved(before);
           else toast.error(props.labels.undoError);
         },
       },
     });
     emit("done", true);
-    await context.refresh();
+    await saved(changes);
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : props.labels.fieldSaveError;
   } finally {

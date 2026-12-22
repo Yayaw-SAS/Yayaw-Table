@@ -172,7 +172,7 @@ export function OpenTableRecordDetails({
                 field={field}
                 formType={editFormType}
                 labels={labels}
-                onSaved={onRefresh}
+                onSaved={() => onRefresh()}
                 row={current}
                 tableId={tableId}
                 tableType={tableType}

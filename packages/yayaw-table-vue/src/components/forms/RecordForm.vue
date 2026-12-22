@@ -1,45 +1,36 @@
 <script setup lang="ts">
-import { computed, inject, nextTick, provide, ref, useId } from "vue";
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from "vue";
 import { tableContextKey } from "../../context";
 import { useStackedCreate } from "../../composables/use-field-create";
+import { useFormPrefill } from "../../composables/use-form-prefill";
+import { useFormSections } from "../../composables/use-form-sections";
 import { useFormSession } from "../../composables/use-form-session";
 import { formUxLocaleKey, useFormUx } from "../../composables/use-form-ux";
 import {
-  applyComputedValues,
   classifySaveOutcome,
-  fieldCellSelector,
-  fieldGridSpan,
-  fieldValueChanged,
-  firstErrorField,
-  layoutFormSections,
-  prepareExperienceFields,
-  requiredMarkers,
-  resolveFormSteps,
-  resolveSectionNav,
-  sectionErrorCount,
 } from "../../form-experience";
 import {
   cloneFormValue,
-  fieldIsRequired,
   formSubmissionValues,
   initialFormValues,
   translateFormConfig,
   validateForm,
   withFormRules,
 } from "../../form-runtime";
+import { resolveFormBlocks } from "../../form-layout";
 import type { RecordPresentationConfig } from "../../record-presentation";
 import type {
+  FormBlockContext,
   FormConfig,
   FormFieldContext,
-  FormFieldDefinition,
   SelectOption,
   TableRecord,
 } from "../../types";
 import DynamicField from "./DynamicField.vue";
+import FormBlocks from "./FormBlocks.vue";
 import FormDialog from "./FormDialog.vue";
 import FormErrorSummary from "./FormErrorSummary.vue";
-import FormFieldFrame from "./FormFieldFrame.vue";
-import FormSectionNav from "./FormSectionNav.vue";
+import FormSections from "./FormSections.vue";
 import FormSessionBanners from "./FormSessionBanners.vue";
 import FormSessionFooter from "./FormSessionFooter.vue";
 import "../../form-experience.css";
@@ -60,7 +51,8 @@ export type RecordFormResult =
  * footer, discard guard, steps and saving modes as the table's form.
  */
 const props = defineProps<{
-  config: FormConfig;
+  /** The form, or a function building it from the values being edited, as in a table. */
+  config: FormConfig | ((context: FormFieldContext) => FormConfig);
   mode?: "create" | "edit";
   /** The record being edited, or the values a new record starts from. */
   initialValues?: TableRecord;
@@ -82,12 +74,15 @@ const props = defineProps<{
   context?: Partial<FormFieldContext>;
   /** Show these fields first, with "All fields" for the rest. */
   quickFields?: string[];
+  /** Drawn inside a surface that is already there (record details). */
+  embedded?: boolean;
   /** A named way back (the stacked create panel). */
   backLabel?: string;
 }>();
 const emit = defineEmits<{
   saved: [data: unknown, values: TableRecord];
   cancel: [];
+  busy: [busy: boolean];
   back: [];
 }>();
 const table = inject(tableContextKey, undefined);
@@ -97,30 +92,25 @@ const language = {
 };
 provide(formUxLocaleKey, language);
 const { ux, locale } = useFormUx(language);
-const formId = useId();
 const mode = computed(() => props.mode ?? "create");
 const open = ref(true);
 const busy = ref(false);
+watch(busy, (next) => emit("busy", next));
+onBeforeUnmount(() => {
+  emit("busy", false);
+});
 const submitted = ref(false);
 const showAll = ref(!props.quickFields?.length);
 const errors = ref<Record<string, string>>({});
 const touched = ref<Record<string, boolean>>({});
 const root = ref<HTMLElement>();
 const summary = ref<{ focus: () => void }>();
-const fullConfig = computed(() => translateFormConfig(props.config));
-const shownConfig = computed<FormConfig>(() =>
-  showAll.value || !props.quickFields?.length
-    ? fullConfig.value
-    : {
-        ...fullConfig.value,
-        fields: fullConfig.value.fields.filter((field) => props.quickFields?.includes(field.name)),
-      }
-);
-const values = ref<TableRecord>({});
+const formId = computed(() => (typeof props.config === "function" ? "record" : props.config.id));
+const values = ref<TableRecord>(cloneFormValue(props.initialValues ?? {}));
 const baseContext = (): FormFieldContext => ({
-  formType: props.config.id,
-  tableId: props.config.id,
-  tableType: props.config.id,
+  formType: formId.value,
+  tableId: formId.value,
+  tableType: formId.value,
   mode: mode.value,
   row: mode.value === "edit" ? props.initialValues : undefined,
   initialData: props.initialValues,
@@ -130,9 +120,20 @@ const baseContext = (): FormFieldContext => ({
   values: values.value,
   setFieldValue: (name, value) => setFieldValue(name, value),
   touchField: (name) => {
-    touched.value[name] = true;
+    validateTouched(name).catch(() => undefined);
   },
 });
+const fullConfig = computed(() =>
+  translateFormConfig(typeof props.config === "function" ? props.config(baseContext()) : props.config)
+);
+const shownConfig = computed<FormConfig>(() =>
+  showAll.value || !props.quickFields?.length
+    ? fullConfig.value
+    : {
+        ...fullConfig.value,
+        fields: fullConfig.value.fields.filter((field) => props.quickFields?.includes(field.name)),
+      }
+);
 values.value = initialFormValues(fullConfig.value, props.initialValues, baseContext());
 const initial = ref<TableRecord>(cloneFormValue(values.value));
 const formContext = computed<FormFieldContext>(() =>
@@ -140,31 +141,49 @@ const formContext = computed<FormFieldContext>(() =>
 );
 const setFieldValue = (name: string, value: unknown): void => {
   if (busy.value) return;
+  prefill.markEdited(name);
   values.value = { ...values.value, [name]: value };
+  // After a failed save, an error leaves as the person types, before a click elsewhere moves the page.
+  if (touched.value[name] || submitted.value) validateTouched(name).catch(() => undefined);
 };
-const shownFields = computed(
-  () =>
-    prepareExperienceFields(shownConfig.value.fields, values.value, locale.value) as FormFieldDefinition[]
-);
-const fieldFor = (name: string): FormFieldDefinition =>
-  shownFields.value.find((field) => field.name === name) as FormFieldDefinition;
-const sections = computed(() =>
-  layoutFormSections(
-    shownFields.value.map((field) => ({
-      name: field.name,
-      section: field.section,
-      followUpOf: (field as { followUpOf?: string }).followUpOf,
-    })),
-    shownConfig.value.sections,
-    ux.value("formUx.other")
-  )
-);
-const steps = computed(() =>
-  resolveFormSteps(
-    shownConfig.value.steps,
-    shownConfig.value.fields.map((field) => field.name),
-    sections.value
-  )
+/** An empty form, for the next record. */
+const restart = (): void => {
+  values.value = initialFormValues(fullConfig.value, props.initialValues, baseContext());
+  submitted.value = false;
+  errors.value = {};
+  touched.value = {};
+  prefill.reset();
+};
+const prefill = useFormPrefill({
+  config: () => shownConfig.value,
+  values,
+  touched,
+  context: () => formContext.value,
+});
+// The same body as the table's form.
+const layout = useFormSections({
+  config: () => shownConfig.value,
+  values,
+  initial,
+  errors,
+  touched,
+  submitted,
+  prefilled: prefill.prefilled,
+  context: () => formContext.value,
+  locale: () => locale.value,
+  ux,
+  editing: () => mode.value === "edit",
+  session: () => session,
+  setFieldValue: (name, value) => setFieldValue(name, value),
+});
+const { shownFields, visibleErrors, focusField } = layout;
+const blocks = computed(() =>
+  shownConfig.value.blocks
+    ? resolveFormBlocks(
+        shownConfig.value.blocks,
+        shownConfig.value.fields.map((field) => field.name)
+      )
+    : undefined
 );
 const validate = async (current: TableRecord) =>
   (await validateForm(shownConfig.value, cloneFormValue(current), formContext.value)).errors;
@@ -173,7 +192,7 @@ const close = (): void => {
   emit("cancel");
 };
 const session = useFormSession({
-  options: () => props.config,
+  options: () => fullConfig.value,
   mode: () => mode.value,
   values,
   initial,
@@ -184,7 +203,7 @@ const session = useFormSession({
   close,
   savePatch: () => (mode.value === "edit" ? props.savePatch : undefined),
   validate,
-  steps: () => steps.value,
+  steps: () => layout.steps.value,
   showErrors: (next) => {
     errors.value = { ...errors.value, ...next };
   },
@@ -193,65 +212,21 @@ const session = useFormSession({
   },
 });
 session.start();
-const shownSections = computed(() => {
-  const step = steps.value[Math.min(session.step.value, steps.value.length - 1)];
-  const allowed = step ? new Set(step.fields) : undefined;
-  return sections.value
-    .map((section) => ({
-      ...section,
-      domId: `${formId}-section-${section.id}`,
-      fields: allowed ? section.fields.filter((name) => allowed.has(name)) : section.fields,
-    }))
-    .filter((section) => section.fields.length > 0);
-});
-/** Anchors from three sections, or tabs on request: as in the table's form. */
-const navMode = computed(() =>
-  resolveSectionNav(session.experience.value.sectionNav, shownSections.value.length)
-);
-const activeSection = ref<string>();
-const shownSection = computed(() =>
-  navMode.value === "tabs" ? (activeSection.value ?? shownSections.value[0]?.id) : undefined
-);
-const selectSection = async (id: string): Promise<void> => {
-  activeSection.value = id;
-  if (navMode.value === "tabs") return;
-  await nextTick();
-  const domId = shownSections.value.find((section) => section.id === id)?.domId;
-  document.getElementById(domId ?? "")?.scrollIntoView?.({ block: "start" });
-};
-const markers = computed(() =>
-  requiredMarkers(
-    shownFields.value.map((field) => field.name),
-    new Set(
-      shownFields.value
-        .filter((field) => fieldIsRequired(field, formContext.value))
-        .map((field) => field.name)
-    ),
-    session.experience.value.requiredMarker
-  )
-);
-const computedValues = computed(() =>
-  applyComputedValues(shownFields.value, values.value, formContext.value)
-);
-const visibleErrors = computed(() => (submitted.value ? errors.value : {}));
-const changed = (field: FormFieldDefinition): boolean =>
-  mode.value === "edit" &&
-  !session.autoMode.value &&
-  !field.readOnly &&
-  !field.compute &&
-  fieldValueChanged(values.value[field.name], initial.value[field.name]);
-const focusField = async (name: string): Promise<void> => {
-  const owner = shownSections.value.find((section) => section.fields.includes(name));
-  if (owner && navMode.value === "tabs") activeSection.value = owner.id;
-  await nextTick();
-  root.value
-    ?.querySelector<HTMLElement>(fieldCellSelector(name))
-    ?.querySelector<HTMLElement>('input:not([type="hidden"]), textarea, select, [role="combobox"], button')
-    ?.focus();
+let validation = 0;
+/** Errors of the fields the person left, as in the table's form. */
+const validateTouched = async (name: string): Promise<void> => {
+  touched.value[name] = true;
+  validation += 1;
+  const version = validation;
+  const found = await validate(values.value);
+  if (version !== validation || busy.value) return;
+  errors.value = Object.fromEntries(
+    Object.entries(found).filter(([path]) => submitted.value || touched.value[path.split(".")[0] ?? path])
+  );
 };
 const reveal = async (): Promise<void> => {
   submitted.value = true;
-  const first = firstErrorField(errors.value, shownFields.value.map((field) => field.name));
+  const first = layout.firstError();
   if (first) await focusField(first);
   else {
     await nextTick();
@@ -274,9 +249,7 @@ const applyOutcome = async (
   session.clearDraft();
   emit("saved", outcome.data, saved);
   if (mode.value === "create" && session.createAnother.value) {
-    values.value = initialFormValues(fullConfig.value, props.initialValues, baseContext());
-    submitted.value = false;
-    errors.value = {};
+    restart();
     return;
   }
   if (mode.value === "create") {
@@ -300,6 +273,7 @@ const save = async (): Promise<void> => {
     return;
   }
   busy.value = true;
+  validation += 1;
   let outcome: ReturnType<typeof classifySaveOutcome>;
   try {
     const prepared = formSubmissionValues(
@@ -320,6 +294,20 @@ const save = async (): Promise<void> => {
   }
   await applyOutcome(outcome, current);
 };
+const validateAll = async (): Promise<boolean> => {
+  errors.value = await validate(values.value);
+  submitted.value = true;
+  return Object.keys(errors.value).length === 0;
+};
+const blockContext = computed<FormBlockContext>(() => ({
+  ...formContext.value,
+  disabled: disabled.value,
+  isSubmitting: busy.value,
+  isValidating: false,
+  setFieldValue,
+  validate: validateAll,
+  submit: save,
+}));
 /** Cmd+Enter on macOS, Ctrl+Enter elsewhere: saves from any field. */
 const shortcut = (event: KeyboardEvent): void => {
   if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
@@ -327,6 +315,12 @@ const shortcut = (event: KeyboardEvent): void => {
   event.preventDefault();
   if (!event.repeat) save().catch(() => undefined);
 };
+// Inside a surface that was already open, the form takes the focus itself.
+onMounted(async () => {
+  if (!props.embedded) return;
+  await nextTick();
+  root.value?.querySelector<HTMLElement>('input:not([type="hidden"]), textarea, [role="combobox"]')?.focus();
+});
 // A field's "+ Create" in `form` mode stacks another record form.
 const stacked = useStackedCreate({
   context: () => formContext.value,
@@ -345,8 +339,9 @@ const disabled = computed(() => busy.value || session.uncertain.value !== undefi
     v-if="open"
     :open="true"
     :title="heading"
-    :description="description ?? config.description"
+    :description="description ?? fullConfig.description"
     :presentation="presentation"
+    :embedded="embedded"
     :width="width"
     :busy="busy"
     :close-label="ux('formUx.close')"
@@ -356,7 +351,7 @@ const disabled = computed(() => busy.value || session.uncertain.value !== undefi
       ref="root"
       class="yayaw-form yayaw-record-content"
       novalidate
-      :data-record-form="config.id"
+      :data-record-form="fullConfig.id"
       @submit.prevent="save"
       @keydown="shortcut"
     >
@@ -379,49 +374,20 @@ const disabled = computed(() => busy.value || session.uncertain.value !== undefi
           @select="focusField"
         />
         <fieldset class="yayaw-form-fields" :disabled="disabled">
-          <div class="yayaw-fx-form">
-            <FormSectionNav
-              v-if="navMode !== 'none'"
-              :mode="navMode"
-              :sections="shownSections"
-              :errors="Object.fromEntries(shownSections.map((section) => [section.id, sectionErrorCount(section, visibleErrors)]))"
-              :active="activeSection ?? shownSection"
-              @select="selectSection"
-            />
-            <section
-              v-for="section in shownSections"
-              :id="section.domId"
-              :key="section.id"
-              class="yayaw-fx-section"
-              :hidden="navMode === 'tabs' && section.id !== shownSection"
-            >
-              <h4 v-if="section.title" class="yayaw-fx-section-title">{{ section.title }}</h4>
-              <div class="yayaw-fx-grid">
-                <FormFieldFrame
-                  v-for="name in section.fields"
-                  :key="name"
-                  :name="name"
-                  :label="fieldFor(name).label"
-                  :span="fieldGridSpan(fieldFor(name), section.columns)"
-                  :marker="markers[name]"
-                  :changed="changed(fieldFor(name))"
-                  :hint-id="`${formId}-${name}-hint`"
-                  @revert="setFieldValue(name, cloneFormValue(initial[name]))"
-                >
-                  <DynamicField
-                    :field="fieldFor(name)"
-                    :model-value="values[name]"
-                    :context="formContext"
-                    :error="errors[name]"
-                    :errors="errors"
-                    :touched="touched[name] || submitted"
-                    :computed-value="computedValues[name]"
-                    @update:model-value="setFieldValue(name, $event)"
-                  />
-                </FormFieldFrame>
-              </div>
-            </section>
-          </div>
+          <FormBlocks v-if="blocks" :blocks="blocks" :context="blockContext" :custom-slots="$slots">
+            <template #field="{ fieldName }">
+              <DynamicField
+                :field="layout.fieldFor(fieldName)"
+                :model-value="values[fieldName]"
+                :context="formContext"
+                :error="errors[fieldName]"
+                :errors="errors"
+                :touched="touched[fieldName] || submitted"
+                @update:model-value="setFieldValue(fieldName, $event)"
+              />
+            </template>
+          </FormBlocks>
+          <FormSections v-else :layout="layout" />
         </fieldset>
         <button
           v-if="quickFields?.length"
@@ -438,8 +404,8 @@ const disabled = computed(() => busy.value || session.uncertain.value !== undefi
         :session="session"
         :mode="mode"
         :disabled="disabled"
-        :submit-label="config.submitLabel"
-        :cancel-label="config.cancelLabel"
+        :submit-label="fullConfig.submitLabel"
+        :cancel-label="fullConfig.cancelLabel"
         :allow-create-another="session.experience.value.createAnother"
         @submit="save"
       />

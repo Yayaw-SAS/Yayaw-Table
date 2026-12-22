@@ -1638,6 +1638,9 @@ export interface YayawTableProps<TData extends TableRecord = TableRecord> {
   onRowActivate?: (row: TData, event: MouseEvent) => void;
   onRowClick?: (url: string, row: TData, event: MouseEvent) => void;
   onRowSelectionChange?: (selection: Record<string, boolean>) => void;
+  activeRowId?: string;
+  closeOnError?: boolean;
+  showDefaultToastsForCustomHandlers?: boolean;
   onBulkDelete?: (rows: TData[]) => MaybePromise<BulkActionHandlerResult>;
   onBulkEdit?: (
     rows: TData[],

@@ -95,7 +95,7 @@ successful mutation. List refresh failures must not repeat an acknowledged delet
 In a table, record details are also the edit surface. Each value the record's edit
 form edits (present, not read only, computed, disabled or hidden) shows a pencil on
 hover; a click opens that field's own form control where the value was. Enter saves
-the field alone (a one-field patch through `actions.update`), Escape cancels without
+the field alone (a patch through `actions.update`, with what its control or `afterChange` set beside it), Escape cancels without
 closing the record, and a toast "{field} saved" offers Undo. Empty values read
 "Add…". Other values stay read only.
 
@@ -112,10 +112,36 @@ const details = {
 } satisfies RecordDetailsConfig;
 ```
 
-Standalone React hosts opt in with `fieldEditor(field, done)` (render a control,
-call `done(saved)` when it ends) and `canEditField(field)`. Standalone Vue hosts
-pass `field-editable`; the in-place editor reads the table context, so it runs
-inside `DataTable`.
+### Outside a table
+
+A record page or a card edits the same way with the record's own form: give
+`RecordDetails` a `form` (a `FormConfig`, or a function of the form context) and a
+callback that saves some of its values. It answers as table actions do, so
+`{ success: false, error }` keeps the editor open with its message.
+
+```tsx
+<RecordDetails row={row} config={details} onClose={close}
+  form={contactForm} onSavePatch={(patch, row) => updateContact(row.id, patch)}
+  onSaved={(patch) => setRow((current) => ({ ...current, ...patch }))} />
+```
+
+```vue
+<RecordDetails :row="row" :config="details" can-edit @close="close"
+  :form="contactForm" :save-patch="(patch, row) => updateContact(row.id, patch)"
+  @saved="(patch) => (row = { ...row, ...patch })">
+  <template #detail-company="{ row }"><a :href="row.companyUrl">{{ row.company }}</a></template>
+</RecordDetails>
+```
+
+The values the form edits show the pencil. One saves alone, with the values its own
+control set beside it and those its `afterChange` prefills, and "Edit all" opens the
+whole form in the same surface. `onSaved` (`@saved` in Vue) receives the saved values,
+then the former ones after an undo: give the record its new `row` there. A value the
+host renders keeps its rendering, and its links stay clickable. To open the record
+read only, leave out `onSavePatch` in React, or `can-edit` in Vue.
+
+React hosts with their own control can still pass `fieldEditor(field, done)` (call
+`done(saved)` when it ends) and `canEditField(field)`.
 
 ## Typed delete confirmation
 

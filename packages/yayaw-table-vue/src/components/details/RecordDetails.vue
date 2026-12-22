@@ -1,9 +1,14 @@
 <script setup lang="ts">
-import { type Component, computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useSlots, watch } from "vue";
+import { type Component, computed, inject, nextTick, provide, onBeforeUnmount, onMounted, ref, shallowRef, useSlots, watch } from "vue";
 import { Clock3, Ellipsis, History, Pencil, Trash2 } from "lucide-vue-next";
 import { DropdownMenuContent, DropdownMenuItem, DropdownMenuPortal, DropdownMenuRoot, DropdownMenuTrigger, TabsContent, TabsList, TabsRoot, TabsTrigger } from "reka-ui";
-import { deleteConfirmationMatches, deleteConfirmationValue, detailActivity, detailDate, detailDisplay, detailEmptyAction, detailKeyFields, detailLabels, detailSuggestion, detailLayout, detailSections, detailTitle, detailValue, type DetailField, type DetailRecord, type RecordDetailsConfig } from "../../record-details";
-import type { ColumnDefinition } from "../../types";
+import { deleteConfirmationMatches, deleteConfirmationValue, detailActivity, detailDate, detailDisplay, detailEmptyAction, detailFieldName, detailKeyFields, detailLabels, detailSuggestion, detailLayout, detailSections, detailTitle, detailValue, type DetailField, type DetailRecord, type RecordDetailsConfig } from "../../record-details";
+import type { ColumnDefinition, FormConfig, FormFieldContext, TableRecord } from "../../types";
+import { formEditsField, standaloneEditSource, type RecordDetailsForm, type RecordSavePatch } from "../../composables/record-field-form";
+import { cloneFormValue } from "../../form-runtime";
+import { formUxLocaleKey } from "../../composables/use-form-ux";
+import { tableContextKey } from "../../context";
+import RecordForm from "../forms/RecordForm.vue";
 import FormDialog from "../forms/FormDialog.vue";
 import RecordSurfaceHeader from "../forms/RecordSurfaceHeader.vue";
 import DetailValue from "./DetailValue.vue";
@@ -31,10 +36,32 @@ const props = withDefaults(defineProps<{
   onRevertActivity?: DetailRevertHandler;
   /** Whether a value is edited in place (the table's form edits that field). */
   fieldEditable?: (field: DetailField) => boolean;
+  /** Outside a table, with `can-edit`: the form that edits this record, its values in place and all of them ("Edit all"). */
+  form?: RecordDetailsForm;
+  /** Saves the values edited with `form`; answers as table actions do. Give the record its new `row` on `saved`. */
+  savePatch?: RecordSavePatch;
+  /** The form's labels outside a table. */
+  translations?: Record<string, unknown>;
 }>(), { columns: () => [], locale: "en", canEdit: false, canDelete: false });
-const emit = defineEmits<{ close: []; edit: [row: DetailRecord]; deleted: [row: DetailRecord]; reverted: [entry: DetailActivity] }>();
+const emit = defineEmits<{ close: []; edit: [row: DetailRecord]; deleted: [row: DetailRecord]; reverted: [entry: DetailActivity]; saved: [patch: TableRecord, row: TableRecord] }>();
 const editButton = ref<HTMLButtonElement>();
-watch(() => props.editing, async (editing, previous) => { if (previous && !editing) { await nextTick(); (editButton.value ?? menuTrigger.value)?.focus(); } });
+const table = inject(tableContextKey, undefined);
+provide(formUxLocaleKey, {
+  locale: computed(() => props.locale),
+  translations: computed(() => props.translations ?? table?.translations.value),
+});
+// Outside a table, `form` and `savePatch` make the record its own editor.
+const source = computed(() => props.form && props.savePatch ? standaloneEditSource({
+  form: props.form,
+  savePatch: props.savePatch,
+  saved: (patch, row) => emit("saved", patch, row),
+  locale: props.locale,
+  translations: props.translations ?? table?.translations.value,
+}) : undefined);
+const formBusy = ref(false);
+const editingAll = ref(false);
+const showsForm = computed(() => Boolean(props.editing) || editingAll.value);
+watch(showsForm, async (editing, previous) => { if (previous && !editing) { await nextTick(); (editButton.value ?? menuTrigger.value)?.focus(); } });
 const menuTrigger = ref<HTMLButtonElement>();
 const labels = computed(() => detailLabels(props.locale, props.config.labels));
 const actionPending = ref(false);
@@ -60,9 +87,10 @@ const split = computed(() => detailKeyFields(props.config, detailLayout(props.co
 const layout = computed(() => split.value.layout);
 const keyFields = computed(() => split.value.keyFields);
 // Values edit one at a time where they are shown; "Edit all" and Delete move to the ⋯ menu.
-const editInPlace = computed(() => props.canEdit && Boolean(props.fieldEditable) && props.config.editMode !== "form");
+const sourceFields = computed(() => source.value?.form(source.value.formContext(props.row as TableRecord)).fields);
+const editInPlace = computed(() => props.canEdit && Boolean(props.fieldEditable || source.value) && props.config.editMode !== "form");
 const editingField = ref<string>();
-const editable = (field: DetailField): boolean => editInPlace.value && (props.fieldEditable?.(field) ?? false);
+const editable = (field: DetailField): boolean => editInPlace.value && (!sourceFields.value || formEditsField(sourceFields.value, field)) && (props.fieldEditable?.(field) ?? Boolean(sourceFields.value));
 const isEmpty = (field: DetailField): boolean => detailDisplay(field, detailValue(props.row, field), props.row, props.locale, labels.value).kind === "empty";
 const article = ref<HTMLElement>();
 const finishField = async (id: string): Promise<void> => {
@@ -70,7 +98,31 @@ const finishField = async (id: string): Promise<void> => {
   await nextTick();
   [...(article.value?.querySelectorAll<HTMLElement>("[data-edit-field]") ?? [])].find(item => item.dataset.editField === id)?.focus();
 };
-const editAll = (): void => { editingField.value = undefined; emit("edit", props.row); };
+const editAll = (): void => {
+  editingField.value = undefined;
+  if (source.value) editingAll.value = true;
+  else emit("edit", props.row);
+};
+// The whole form follows the details' sections when it declares none, as the table's does.
+const allForm = (context: FormFieldContext): FormConfig => {
+  const form = source.value!.form({ ...context, formType: context.formType ?? "record" });
+  if (form.sections?.length || form.blocks || form.fields.some(field => field.section)) return form;
+  const names = new Set(form.fields.map(field => field.name));
+  const sectionsOfForm = layout.value.flatMap(item => {
+    if (item.kind !== "fields") return [];
+    const own = item.section.fields.map(detailFieldName).filter(name => names.delete(name));
+    return own.length ? [{ id: item.section.id, title: item.section.title, fields: own }] : [];
+  });
+  return sectionsOfForm.length ? { ...form, sections: names.size ? [...sectionsOfForm, { id: "__rest", fields: [...names] }] : sectionsOfForm } : form;
+};
+const submitAll = async (values: TableRecord) => {
+  const record = props.row as TableRecord;
+  const sent = cloneFormValue(values);
+  const result = await source.value?.patch(record, values) as Awaited<ReturnType<RecordSavePatch>>;
+  if (!result || (result.success && !result.uncertain)) await source.value?.saved(record, sent);
+  return result;
+};
+const saveFormPatch = async (patch: TableRecord) => submitAll(patch);
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 // Cmd+E (Ctrl+E elsewhere) opens "Edit all" from anywhere in the record surface.
 const editShortcut = (event: KeyboardEvent): void => {
@@ -153,8 +205,9 @@ const confirmDelete = async (): Promise<void> => {
 
 <template>
   <FormDialog :open="true" :title="title" :presentation="config.presentation" :width="config.width" headerless
-    :busy="confirming || deleting || undoPending || editorBusy" :close-label="labels.close" @close="emit('close')">
+    :busy="confirming || deleting || undoPending || editorBusy || formBusy" :close-label="labels.close" @close="emit('close')">
     <slot v-if="editing" name="editor" />
+    <RecordForm v-else-if="source && editingAll" embedded mode="edit" :config="allForm" :title="title" :initial-values="(row as TableRecord)" :submit="submitAll" :save-patch="saveFormPatch" :locale="locale" :translations="translations" @busy="formBusy = $event" @saved="editingAll = false" @cancel="editingAll = false" />
     <article v-else ref="article" class="yayaw-detail yayaw-record-content" :aria-label="title" :aria-busy="deleting || undoPending">
       <RecordSurfaceHeader :title="title" :description="config.description?.(row)" :close-label="labels.close" :busy="confirming || deleting || undoPending" @close="emit('close')">
         <template #trailing>
@@ -182,12 +235,12 @@ const confirmDelete = async (): Promise<void> => {
           </DropdownMenuRoot>
         </template>
         <div class="yayaw-detail-actions">
-          <button v-if="canEdit && !editInPlace" ref="editButton" type="button" class="yayaw-button yayaw-button-outline" :disabled="confirming || deleting || undoPending" @click="emit('edit', row)"><Pencil :size="15" aria-hidden="true" />{{ labels.edit }}</button>
+          <button v-if="canEdit && !editInPlace" ref="editButton" type="button" class="yayaw-button yayaw-button-outline" :disabled="confirming || deleting || undoPending" @click="editAll"><Pencil :size="15" aria-hidden="true" />{{ labels.edit }}</button>
           <button v-if="onPlanning" type="button" class="yayaw-button" @click="onPlanning(row)">{{ locale?.startsWith('fr') ? 'Planification' : 'Planning' }}</button>
           <button v-if="canDelete && onDelete && !editInPlace" ref="deletionTrigger" type="button" class="yayaw-button yayaw-detail-delete" :disabled="confirming || deleting || undoPending" @click="requestDelete"><Trash2 :size="15" aria-hidden="true" />{{ labels.delete }}</button>
         </div>
         <p v-if="actionFailure?.row === row" class="yayaw-detail-action-error" role="alert">{{ actionFailure.message }}</p>
-        <dl v-if="keyFields.length" class="yayaw-detail-keys"><div v-for="field in keyFields" :key="field.id" class="yayaw-detail-field" :data-editable="editable(field) ? '' : undefined" :data-editing="editable(field) && editingField === field.id ? '' : undefined"><dt :id="`yayaw-detail-label-${field.id}`">{{ field.label }}</dt><dd><RecordFieldEditor v-if="editable(field) && editingField === field.id" :field="field" :row="row" :labels="labels" @done="finishField(field.id)" /><template v-else-if="editable(field)"><span class="yayaw-detail-value"><span v-if="isEmpty(field)" class="yayaw-detail-add">{{ labels.addValue }}</span><DetailValue v-else :field="field" :value="detailValue(row, field)" :row="row" :locale="locale" :labels="labels" /></span><button type="button" class="yayaw-detail-edit-trigger" :data-edit-field="field.id" :aria-label="labels.editField.replaceAll('{field}', field.label)" :aria-describedby="`yayaw-detail-label-${field.id}`" :disabled="Boolean(editingField) || confirming || deleting" @click="editingField = field.id"><Pencil :size="14" aria-hidden="true" /></button></template><template v-else><slot :name="fieldSlot(field.id)" :row="row" :value="detailValue(row, field)" :field="field"><button v-if="detailEmptyAction(config, field, detailValue(row, field))" type="button" class="yayaw-detail-empty-action" :aria-label="`${config.emptyAction!.label} : ${field.label}`" @click="config.emptyAction!.onClick({ field, row })">{{ config.emptyAction!.label }}</button><DetailValue v-else :field="field" :value="detailValue(row, field)" :row="row" :locale="locale" :labels="labels" /></slot></template></dd></div></dl>
+        <dl v-if="keyFields.length" class="yayaw-detail-keys"><div v-for="field in keyFields" :key="field.id" class="yayaw-detail-field" :data-editable="editable(field) ? '' : undefined" :data-editing="editable(field) && editingField === field.id ? '' : undefined"><dt :id="`yayaw-detail-label-${field.id}`">{{ field.label }}</dt><dd><RecordFieldEditor v-if="editable(field) && editingField === field.id" :field="field" :row="row" :labels="labels" :source="source" @done="finishField(field.id)" /><template v-else-if="editable(field)"><span class="yayaw-detail-value"><span v-if="isEmpty(field)" class="yayaw-detail-add">{{ labels.addValue }}</span><slot v-else :name="fieldSlot(field.id)" :row="row" :value="detailValue(row, field)" :field="field"><DetailValue :field="field" :value="detailValue(row, field)" :row="row" :locale="locale" :labels="labels" /></slot></span><button type="button" class="yayaw-detail-edit-trigger" :data-edit-field="field.id" :aria-label="labels.editField.replaceAll('{field}', field.label)" :aria-describedby="`yayaw-detail-label-${field.id}`" :disabled="Boolean(editingField) || confirming || deleting" @click="editingField = field.id"><Pencil :size="14" aria-hidden="true" /></button></template><template v-else><slot :name="fieldSlot(field.id)" :row="row" :value="detailValue(row, field)" :field="field"><button v-if="detailEmptyAction(config, field, detailValue(row, field))" type="button" class="yayaw-detail-empty-action" :aria-label="`${config.emptyAction!.label} : ${field.label}`" @click="config.emptyAction!.onClick({ field, row })">{{ config.emptyAction!.label }}</button><DetailValue v-else :field="field" :value="detailValue(row, field)" :row="row" :locale="locale" :labels="labels" /></slot></template></dd></div></dl>
       </RecordSurfaceHeader>
       <div v-if="updated" class="yayaw-detail-meta"><Clock3 :size="14" aria-hidden="true" /><span>{{ labels.updated }} <time :datetime="updated instanceof Date ? updated.toISOString() : updated">{{ detailDate(updated, locale, true) }}</time><template v-if="updatedBy"> · {{ labels.by }} <strong>{{ updatedBy }}</strong></template></span></div>
       <TabsRoot default-value="details" :unmount-on-hide="false" class="yayaw-detail-tabs yayaw-record-content">
@@ -206,7 +259,7 @@ const confirmDelete = async (): Promise<void> => {
               <h3>{{ item.section.title }}</h3><p v-if="item.section.description" class="yayaw-detail-description">{{ item.section.description }}</p>
               <slot :name="customSlot(item.section.id) ?? 'record-section'" :row="row" :section="item.section" />
             </section>
-            <section v-else-if="item.kind === 'fields'" class="yayaw-detail-section"><h3>{{ item.section.title }}</h3><p v-if="item.section.description" class="yayaw-detail-description">{{ item.section.description }}</p><dl><div v-for="field in item.section.fields" :key="field.id" class="yayaw-detail-field" :data-editable="editable(field) ? '' : undefined" :data-editing="editable(field) && editingField === field.id ? '' : undefined"><dt :id="`yayaw-detail-label-${field.id}`">{{ field.label }}</dt><dd><RecordFieldEditor v-if="editable(field) && editingField === field.id" :field="field" :row="row" :labels="labels" @done="finishField(field.id)" /><template v-else-if="editable(field)"><span class="yayaw-detail-value"><span v-if="isEmpty(field)" class="yayaw-detail-add">{{ labels.addValue }}</span><DetailValue v-else :field="field" :value="detailValue(row, field)" :row="row" :locale="locale" :labels="labels" /></span><button type="button" class="yayaw-detail-edit-trigger" :data-edit-field="field.id" :aria-label="labels.editField.replaceAll('{field}', field.label)" :aria-describedby="`yayaw-detail-label-${field.id}`" :disabled="Boolean(editingField) || confirming || deleting" @click="editingField = field.id"><Pencil :size="14" aria-hidden="true" /></button></template><template v-else><slot :name="fieldSlot(field.id)" :row="row" :value="detailValue(row, field)" :field="field"><button v-if="detailEmptyAction(config, field, detailValue(row, field))" type="button" class="yayaw-detail-empty-action" :aria-label="`${config.emptyAction!.label} : ${field.label}`" @click="config.emptyAction!.onClick({ field, row })">{{ config.emptyAction!.label }}</button><DetailValue v-else :field="field" :value="detailValue(row, field)" :row="row" :locale="locale" :labels="labels" /></slot></template></dd></div></dl></section>
+            <section v-else-if="item.kind === 'fields'" class="yayaw-detail-section"><h3>{{ item.section.title }}</h3><p v-if="item.section.description" class="yayaw-detail-description">{{ item.section.description }}</p><dl><div v-for="field in item.section.fields" :key="field.id" class="yayaw-detail-field" :data-editable="editable(field) ? '' : undefined" :data-editing="editable(field) && editingField === field.id ? '' : undefined"><dt :id="`yayaw-detail-label-${field.id}`">{{ field.label }}</dt><dd><RecordFieldEditor v-if="editable(field) && editingField === field.id" :field="field" :row="row" :labels="labels" :source="source" @done="finishField(field.id)" /><template v-else-if="editable(field)"><span class="yayaw-detail-value"><span v-if="isEmpty(field)" class="yayaw-detail-add">{{ labels.addValue }}</span><slot v-else :name="fieldSlot(field.id)" :row="row" :value="detailValue(row, field)" :field="field"><DetailValue :field="field" :value="detailValue(row, field)" :row="row" :locale="locale" :labels="labels" /></slot></span><button type="button" class="yayaw-detail-edit-trigger" :data-edit-field="field.id" :aria-label="labels.editField.replaceAll('{field}', field.label)" :aria-describedby="`yayaw-detail-label-${field.id}`" :disabled="Boolean(editingField) || confirming || deleting" @click="editingField = field.id"><Pencil :size="14" aria-hidden="true" /></button></template><template v-else><slot :name="fieldSlot(field.id)" :row="row" :value="detailValue(row, field)" :field="field"><button v-if="detailEmptyAction(config, field, detailValue(row, field))" type="button" class="yayaw-detail-empty-action" :aria-label="`${config.emptyAction!.label} : ${field.label}`" @click="config.emptyAction!.onClick({ field, row })">{{ config.emptyAction!.label }}</button><DetailValue v-else :field="field" :value="detailValue(row, field)" :row="row" :locale="locale" :labels="labels" /></slot></template></dd></div></dl></section>
           </template>
           <p v-if="!layout.length" class="yayaw-detail-empty">{{ labels.empty }}</p>
         </TabsContent>

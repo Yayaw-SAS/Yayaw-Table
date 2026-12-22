@@ -1,5 +1,23 @@
 # React and Vue parity
 
+## How a gap is caught
+
+Three checks fail when an option works in one edition only:
+
+- `tests/public-props-parity.test.ts` reads the props, events and slots of
+  `DataTable`, `RecordDetails` and `RecordForm` in both editions, and the
+  options of `FormConfig` and `FormSectionDefinition`. A framework-native
+  difference names its equivalent there; no gap is accepted.
+- `tests/record-surfaces-suite.ts` runs the same scenarios on the table's form,
+  the standalone `RecordForm` and the standalone `RecordDetails`, in React
+  (`tests/record-surfaces.test.tsx`) and Vue
+  (`components/forms/record-surfaces.test.ts`): sections, folding, density,
+  tabs, blocks, prefill, Revert, a value edited in place, a refused save and
+  "Edit all". A new form option adds its scenario here.
+- Vue's two forms draw their fields through `FormSections.vue` only, so an
+  option cannot work in the table's form and not in `RecordForm`.
+
+
 ## Gallery, Feed, List, Map and File tree limits
 
 New saved Gallery and List views start with 5 properties on desktop and 3 on

@@ -20,8 +20,12 @@ const config = defineTableConfig({
   },
   translations: { namespace: "bulk", keys: {} },
 });
-const mountTable = (props: Partial<YayawTableProps> = {}) =>
+const mountTable = (
+  props: Partial<YayawTableProps> = {},
+  slots: Record<string, (scope: never) => unknown> = {}
+) =>
   mount(YayawDataTable, {
+    slots: slots as never,
     props: { tableType: "bulk", config, data: rows, syncUrl: false, ...props },
   });
 type TableWrapper = ReturnType<typeof mountTable>;
@@ -258,6 +262,56 @@ describe("bulk action execution", () => {
     expect(list).not.toHaveBeenCalled();
     expect(selectedCount(wrapper)).toBe(2);
     expect(wrapper.find(".yayaw-bulk-bar").exists()).toBe(true);
+  });
+
+  it("counts a void delete callback as done with showDefaultToastsForCustomHandlers", async () => {
+    const list = vi.fn(async () => ({
+      data: rows,
+      meta: { totalCount: rows.length },
+    }));
+    const wrapper = mountTable({
+      onBulkDelete: vi.fn(),
+      showDefaultToastsForCustomHandlers: true,
+      getTableActions: () => ({ list }),
+    });
+    await selectRows(wrapper);
+    list.mockClear();
+    await clickAction(wrapper, "Delete");
+    expect(list).toHaveBeenCalled();
+    expect(selectedCount(wrapper)).toBe(0);
+    expect(toast.getHistory().at(-1)).toMatchObject({ type: "success" });
+  });
+
+  it.each([
+    [undefined, 2],
+    [true, 0],
+  ] as const)("after a failed delete, closeOnError=%s keeps %s rows selected", async (closeOnError, count) => {
+    const wrapper = mountTable({
+      closeOnError,
+      onBulkDelete: async () => ({ success: false, error: "Refused" }),
+    });
+    await selectRows(wrapper);
+    await clickAction(wrapper, "Delete");
+    expect(selectedCount(wrapper)).toBe(count);
+    expect(toast.getHistory().at(-1)).toMatchObject({ type: "error" });
+  });
+
+  it("marks the row of the active record and lets the host draw the header", async () => {
+    const wrapper = mountTable(
+      { activeRowId: "2", title: "People" },
+      { "table-title": ({ title }: { title: string }) => `Custom ${title}` }
+    );
+    await flushPromises();
+    expect(
+      wrapper
+        .findAll('tr[data-active="true"]')
+        .map((row) => row.attributes("data-row-id"))
+    ).toEqual(["2"]);
+    expect(wrapper.text()).toContain("Custom People");
+    await wrapper.setProps({ activeRowId: "1" });
+    expect(
+      wrapper.get('tr[data-active="true"]').attributes("data-row-id")
+    ).toBe("1");
   });
 
   it.each([

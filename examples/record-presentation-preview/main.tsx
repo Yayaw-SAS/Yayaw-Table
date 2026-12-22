@@ -13,6 +13,7 @@ import { FormExample } from "../form-react";
 import { LayersExample } from "../layers-react";
 import { ProductsExample } from "../products-react";
 import { RecordFormExample } from "../record-form-react";
+import { RecordPageExample } from "../record-page-react";
 import { RecordPresentationExample } from "../record-presentation-react";
 import { ScreenExample } from "../screen-react";
 import { ServerKanbanExample } from "../server-kanban-react";
@@ -63,6 +64,9 @@ const renderExample = () => {
   }
   if (example === "record-form") {
     return <RecordFormExample />;
+  }
+  if (example === "record-page") {
+    return <RecordPageExample />;
   }
   if (example === "data-types") {
     return <DataTypesExample />;

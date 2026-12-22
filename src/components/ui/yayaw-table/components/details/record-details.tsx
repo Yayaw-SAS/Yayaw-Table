@@ -2,6 +2,7 @@
 
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { Tabs } from "@base-ui/react/tabs";
+import type { QueryClient } from "@tanstack/react-query";
 import { Clock3, Ellipsis, History, Pencil, Trash2 } from "lucide-react";
 import {
   isValidElement,
@@ -18,6 +19,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { ColumnDefinition } from "../../config/helpers";
+import type { DataTableTranslations } from "../../types/translations";
 import {
   type DetailActivity,
   type DetailCustomSection,
@@ -48,11 +50,29 @@ import { RelatedRecords } from "./related-records";
 import { TypedConfirmation } from "./typed-confirmation";
 import "./record-details.css";
 import { DropdownMenuContent } from "../layers/layered-content";
+import {
+  type RecordDetailsForm,
+  type RecordSavePatch,
+  StandaloneRecordEditing,
+} from "./standalone-record-editing";
 
 /** Ends a value edited in place; `saved` tells whether it was saved. */
 export type DetailFieldEditorDone = (saved: boolean) => void;
 
 export interface RecordDetailsProps {
+  /**
+   * Outside a table: the form that edits this record, its values in place and
+   * all of them ("Edit all"). Needs `onSavePatch`; leave both out to only read.
+   */
+  form?: RecordDetailsForm;
+  /** Saves the values edited with `form`; answers as table actions do. */
+  onSavePatch?: RecordSavePatch;
+  /** After a save with `form` (or its undo): give the record its new `row`. */
+  onSaved?: (patch: Record<string, unknown>, row: DetailRecord) => unknown;
+  /** The form's labels outside a table. */
+  translations?: DataTableTranslations;
+  /** The app's query client, for the form's lookups outside a table. */
+  queryClient?: QueryClient;
   /**
    * Edits one value in place (a click on it, or Enter on its button); the
    * table connects it to its form and saves the field alone.
@@ -481,7 +501,36 @@ function useEditAllShortcut(
   }, [contentRef, enabled]);
 }
 
-export function RecordDetails({
+export function RecordDetails(props: RecordDetailsProps) {
+  const {
+    form,
+    onSavePatch,
+    onSaved,
+    translations,
+    queryClient,
+    ...details
+  } = props;
+  if (!(form && onSavePatch)) {
+    return <RecordDetailsView {...details} />;
+  }
+  return (
+    <StandaloneRecordEditing
+      columns={details.columns ?? []}
+      config={details.config}
+      form={form}
+      locale={details.locale ?? "en"}
+      onSaved={onSaved}
+      onSavePatch={onSavePatch}
+      queryClient={queryClient}
+      row={details.row}
+      translations={translations}
+    >
+      {(editing) => <RecordDetailsView {...details} {...editing} />}
+    </StandaloneRecordEditing>
+  );
+}
+
+function RecordDetailsView({
   canEditField,
   fieldEditor,
   editor,
@@ -499,7 +548,10 @@ export function RecordDetails({
   onReverted,
   renderField,
   renderSection,
-}: RecordDetailsProps) {
+}: Omit<
+  RecordDetailsProps,
+  "form" | "onSavePatch" | "onSaved" | "queryClient" | "translations"
+>) {
   const contentRef = useRef<HTMLElement>(null);
   const wasEditing = useRef(false);
   useEffect(() => {

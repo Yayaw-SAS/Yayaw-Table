@@ -435,6 +435,11 @@
           "target": "components/ui/yayaw-table/components/details/related-records.tsx"
         },
         {
+          "path": "registry/default/ui/yayaw-table/components/details/standalone-record-editing.tsx",
+          "type": "registry:component",
+          "target": "components/ui/yayaw-table/components/details/standalone-record-editing.tsx"
+        },
+        {
           "path": "registry/default/ui/yayaw-table/components/details/table-record-details.tsx",
           "type": "registry:component",
           "target": "components/ui/yayaw-table/components/details/table-record-details.tsx"
