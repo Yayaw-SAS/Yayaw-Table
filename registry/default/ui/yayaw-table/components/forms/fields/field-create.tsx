@@ -118,6 +118,7 @@ export function useFieldCreate({
   text,
   known,
   open,
+  searching,
   busy,
   begin,
   finish,
@@ -127,6 +128,8 @@ export function useFieldCreate({
   text: string;
   known: readonly FormSelectOption[];
   open: boolean;
+  /** The server is still searching: creation waits, so Enter picks a result rather than a new record. */
+  searching?: boolean;
   busy: boolean;
   /** Starts a request (busy state, cleared error). */
   begin: () => AbortController;
@@ -141,7 +144,7 @@ export function useFieldCreate({
   const permission = binding
     ? createPermission(binding.create, binding.context)
     : "none";
-  const offered = text.length > 0 && !hasExactOption(text, known);
+  const offered = text.length > 0 && !searching && !hasExactOption(text, known);
   const allowed = permission === "allowed" && offered;
   const lookedUp = useSimilarLookup(binding, text, open);
   const similar = lookedUp ?? similarOptions(text, known);
