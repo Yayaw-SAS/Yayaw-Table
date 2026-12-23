@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.58.1
+
+### Patch Changes
+
+- 406ef2f: "+ Create" (`field.create`) waits for the server's answer in a field with `searchOptions`: the first result comes first, so typing a name then Enter picks it instead of creating a duplicate.
+
 ## 3.58.0
 
 ### Minor Changes
