@@ -51,6 +51,8 @@ export function useFieldCreate(options: {
   text: () => string;
   known: () => readonly SelectOption[];
   open: () => boolean;
+  /** The server is still searching: creation waits, so Enter picks a result rather than a new record. */
+  searching?: () => boolean;
 }) {
   const permission = computed(() => {
     const binding = options.binding();
@@ -59,6 +61,7 @@ export function useFieldCreate(options: {
   const offered = computed(
     () =>
       options.text().length > 0 &&
+      !options.searching?.() &&
       !hasExactOption(options.text(), options.known())
   );
   const allowed = computed(

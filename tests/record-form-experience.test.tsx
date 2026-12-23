@@ -206,3 +206,57 @@ it("creates an option from a field's search and selects it", async () => {
     company: "acme",
   });
 });
+
+const pendingSearch = (onCreate: () => { value: string; label: string }) => {
+  let answer: (options: { value: string; label: string }[]) => void = () =>
+    undefined;
+  const form: FormConfig = {
+    id: "deals",
+    fields: [
+      {
+        name: "company",
+        label: "Company",
+        type: "select",
+        searchMinLength: 1,
+        searchDebounceMs: 0,
+        searchOptions: () =>
+          new Promise((resolve) => {
+            answer = resolve;
+          }),
+        create: { onCreate },
+      },
+    ],
+  };
+  return {
+    form,
+    answer: (options: Parameters<typeof answer>[0]) => answer(options),
+  };
+};
+it("offers creation once the search has answered, so Enter picks a result", async () => {
+  const onCreate = mock(() => ({ value: "new", label: "New" }));
+  const { form, answer } = pendingSearch(onCreate);
+  await render(
+    <RecordForm
+      config={form}
+      locale="en"
+      onSubmit={async () => ({ success: true })}
+    />
+  );
+  await click(document.querySelector("[data-searchable-field]") as Element);
+  await type(
+    document.querySelector<HTMLInputElement>(
+      "[cmdk-input]"
+    ) as HTMLInputElement,
+    "Glo"
+  );
+  expect(document.querySelector("[data-create-option]")).toBeNull();
+  await act(async () => {
+    answer([{ value: "globex", label: "Globex" }]);
+    await settle();
+  });
+  expect(document.querySelector("[data-create-option]")).not.toBeNull();
+  expect(
+    document.querySelector('[role="option"][aria-selected="true"]')?.textContent
+  ).toContain("Globex");
+  expect(onCreate).not.toHaveBeenCalled();
+});

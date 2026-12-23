@@ -199,3 +199,51 @@ it("creates an option from a field's search and selects it", async () => {
   await click(button("Create"));
   expect(submit.mock.calls[0]?.[0]).toMatchObject({ company: "acme" });
 });
+
+const stubs = {
+  ComboboxContent: { template: '<div role="listbox"><slot /></div>' },
+  ComboboxPortal: { template: "<div><slot /></div>" },
+};
+it("offers creation once the search has answered, so Enter picks a result", async () => {
+  let answer: (options: { value: string; label: string }[]) => void = () =>
+    undefined;
+  const wrapper = mount(RecordForm, {
+    props: {
+      locale: "en",
+      submit: async () => ({ success: true }),
+      config: {
+        id: "deals",
+        fields: [
+          {
+            name: "company",
+            label: "Company",
+            type: "select",
+            searchMinLength: 1,
+            searchDebounceMs: 0,
+            searchOptions: () =>
+              new Promise((resolve) => {
+                answer = resolve;
+              }),
+            create: { onCreate: () => ({ value: "new", label: "New" }) },
+          },
+        ],
+      },
+    } as never,
+    attachTo: document.body,
+    global: { stubs },
+  });
+  mounted.push(wrapper);
+  await settle();
+  await click(document.querySelector("[data-searchable-field]") as Element);
+  const search = document.querySelector<HTMLInputElement>(
+    ".yayaw-field-combobox-search"
+  );
+  await type(search as HTMLInputElement, "Glo");
+  expect(document.querySelector("[data-create-option]")).toBeNull();
+  answer([{ value: "globex", label: "Globex" }]);
+  await settle();
+  expect(document.querySelector("[data-create-option]")).not.toBeNull();
+  expect(document.querySelector('[role="option"]')?.textContent).toContain(
+    "Globex"
+  );
+});

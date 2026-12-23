@@ -86,6 +86,7 @@ const fieldCreate = useFieldCreate({
   text: () => query.value.trim(),
   known: () => items.value,
   open: () => opened.value,
+  searching: () => searching.value,
 });
 const creatingFromSearch = ref(false);
 const createFailure = ref<string>();

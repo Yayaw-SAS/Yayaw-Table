@@ -362,6 +362,7 @@ export function OptionCombobox({
     text: createText,
     known,
     open,
+    searching: remoteState.searching,
     busy: creating,
     begin: () => {
       const request = new AbortController();
